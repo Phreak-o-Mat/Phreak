@@ -33,13 +33,13 @@ class SpanFixtures(unittest.TestCase):
             "analog_render": (4, 2, 0, 0, 2),       # simple loop
             "phase_render": (6, 4, 0, 0, 10),      # nested loop
             "lofi_render": (7, 4, 0, 0, 4),        # siblings, no nesting
-            "sample_render": (6, 4, 0, 0, 4),      # split back edges, same head
-            "formant_render": (6, 4, 0, 0, 4),     # acyclic backward path: false positive
-            "trio_render": (5, 3, 0, 1, 3),        # callee's cost is not added
-            "trio_pass": (4, 3, 1, 0, 11),
-            "wheel_render": (5, 3, 1, 0, 11),       # outside divide gets no penalty
-            "grain_render": (4, 2, 0, 0, 2),       # ordinary instruction inside loop
-            "grain_block": (12, 10, 0, 0, 298),    # depth capped at four
+            "stab_render": (6, 4, 0, 0, 4),      # split back edges, same head
+            "cmplx_render": (6, 4, 0, 0, 4),     # acyclic backward path: false positive
+            "noise_render": (5, 3, 0, 1, 3),        # callee's cost is not added
+            "fm6_render": (4, 3, 1, 0, 11),
+            "fm6_op_run": (5, 3, 1, 0, 11),       # outside divide gets no penalty
+            "drum_render": (4, 2, 0, 0, 2),       # ordinary instruction inside loop
+            "perf_block": (12, 10, 0, 0, 298),    # depth capped at four
             "mod_begin": (3, 0, 0, 0, 0),          # no loop, even with call/divide
         }
         self.assertEqual(set(fns), set(expected))

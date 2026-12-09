@@ -20,56 +20,56 @@ lofi_render:
  308: 00 00  r2 += 1
  30a: 00 00  if r2 < r3 goto -2 <lofi_render: 308 >
  30c: 00 00  ret
-sample_render:
+stab_render:
  400: 00 00  r0 = 0
  402: 00 00  r0 += 1
- 404: 00 00  if r0 < r1 goto -2 <sample_render: 402 >
+ 404: 00 00  if r0 < r1 goto -2 <stab_render: 402 >
  406: 00 00  r2 += 1
- 408: 00 00  if r2 < r3 goto -6 <sample_render: 402 >
+ 408: 00 00  if r2 < r3 goto -6 <stab_render: 402 >
  40a: 00 00  ret
-formant_render:
- 500: 00 00  if r0 == 0 goto 6 <formant_render: 506 >
+cmplx_render:
+ 500: 00 00  if r0 == 0 goto 6 <cmplx_render: 506 >
  502: 00 00  r1 += 1
- 504: 00 00  goto 6 <formant_render: 50a >
+ 504: 00 00  goto 6 <cmplx_render: 50a >
  506: 00 00  r2 = 1
- 508: 00 00  goto -6 <formant_render: 502 >
+ 508: 00 00  goto -6 <cmplx_render: 502 >
  50a: 00 00  ret
-trio_render:
+noise_render:
  600: 00 00  r0 = 0
- 602: 00 00  call <trio_pass>
+ 602: 00 00  call <fm6_render>
  604: 00 00  r0 += 1
- 606: 00 00  if r0 < r1 goto -4 <trio_render: 602 >
+ 606: 00 00  if r0 < r1 goto -4 <noise_render: 602 >
  608: 00 00  ret
-trio_pass:
+fm6_render:
  700: 00 00  r0 = r1 / r2
  702: 00 00  r3 += 1
- 704: 00 00  if r3 < r4 goto -4 <trio_pass: 700 >
+ 704: 00 00  if r3 < r4 goto -4 <fm6_render: 700 >
  706: 00 00  ret
-wheel_render:
+fm6_op_run:
  800: 00 00  r0 = r1 / r2
  802: 00 00  r3 = r4 / r5
  804: 00 00  r6 += 1
- 806: 00 00  if r6 < r7 goto -4 <wheel_render: 802 >
+ 806: 00 00  if r6 < r7 goto -4 <fm6_op_run: 802 >
  808: 00 00  ret
-grain_render:
+drum_render:
  900: 00 00  r0 = 0
  902: 00 00  r0 += 1
- 904: 00 00  if r0 < r1 goto -2 <grain_render: 902 >
+ 904: 00 00  if r0 < r1 goto -2 <drum_render: 902 >
  906: 00 00  ret
-grain_block:
+perf_block:
  a00: 00 00  r0 = 0
  a02: 00 00  r1 = 0
  a04: 00 00  r2 = 0
  a06: 00 00  r3 = 0
  a08: 00 00  r4 = 0
  a0a: 00 00  r5 += 1
- a0c: 00 00  if r5 < r6 goto -2 <grain_block: a0a >
- a0e: 00 00  if r4 < r6 goto -6 <grain_block: a08 >
- a10: 00 00  if r3 < r6 goto -10 <grain_block: a06 >
- a12: 00 00  if r2 < r6 goto -14 <grain_block: a04 >
- a14: 00 00  if r1 < r6 goto -18 <grain_block: a02 >
+ a0c: 00 00  if r5 < r6 goto -2 <perf_block: a0a >
+ a0e: 00 00  if r4 < r6 goto -6 <perf_block: a08 >
+ a10: 00 00  if r3 < r6 goto -10 <perf_block: a06 >
+ a12: 00 00  if r2 < r6 goto -14 <perf_block: a04 >
+ a14: 00 00  if r1 < r6 goto -18 <perf_block: a02 >
  a16: 00 00  ret
 mod_begin:
- b00: 00 00  call <trio_pass>
+ b00: 00 00  call <fm6_render>
  b02: 00 00  r0 = r1 / r2
  b04: 00 00  ret

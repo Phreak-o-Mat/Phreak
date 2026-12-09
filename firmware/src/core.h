@@ -34,7 +34,7 @@ typedef struct {
 } preset_x_t;   /* TDRUM: the techno kit (eng_drum.c), DRUM's lanes and grid */
 #define ENGI_STAB 13u            /* STAB, then CMPLX (ENGI_STAB + 1), TDRUM (+ 2): after FM6 */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
-#define NENG_SHOWN (NENGINES - 1)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
+#define NENG_SHOWN (NENGINES - 7)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
                                                 * in the display order of engines.c ENGINE_ORDER */
 #define UP_SLOTS 32u             /* user presets (upreset.c) */
 

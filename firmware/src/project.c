@@ -305,8 +305,6 @@ static void proj_phys(project_t *q)
         proj_trk_t *d = &q->t[k];
         if (d->engine != ENGI_PHYS)
             continue;
-        if (!q->phys)
-            phys_legacy(&d->p[P_E0]);
         if (drum_from_phys(d->engine, &d->p[P_E0])) {
             d->engine = ENGI_DRUM;
             d->preset = 0;
@@ -1126,7 +1124,6 @@ static int project_restore_runtime(const project_t *input)
     ui.force = 1;
     proj_kept_now();
     ui_message("LOADED");
-    memset(snd_said, 0, sizeof snd_said);               /* a missing sample is said again, after LOADED */
     return 0;
 }
 /* MENU > SYSTEM > CLEAR ALL (1.8, #266): the music as a new project, loaded as one is: every track its power-on
@@ -1191,12 +1188,7 @@ static void persist_boot(void)                    /* before settings_init / pane
     if (!flash_ok)
         return;
     fl_plain_window_init();                        /* flash above 0x93000 reads as plaintext through XIP
-                                                    * (user sample sets are played from there) */
-    {
-        uint32_t k;
-        for (k = 0; k < SMP_USER_SLOTS; k++)
-            smp_user_scan(k);
-    }
+                                                    * (Phreak: no user samples any more) */
     {
         int n = st_load(OBJ_SETTINGS, &p, sizeof p);
         if (settings_import(&p, n))
