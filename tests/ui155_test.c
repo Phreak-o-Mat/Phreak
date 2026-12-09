@@ -340,7 +340,7 @@ static int clean_is(const track_t *t, uint32_t e, int16_t lvl, int16_t pan)
           t->p[P_GLIDE] == 0 && t->p[P_VOICE] == V_POLY && t->p[P_SPRD] == 0;
     for (i = 0; i < 8u; i++)
         ok &= t->p[P_E0 + i] == (e == ENGI_FM6 && i == 7u ? (int16_t)FM6_OWN : en->edit[i].def);
-    if (e == ENGI_DRUM)
+    if (e == ENGI_DRUM || (FELUCCA_STAB && e == ENGI_TDRUM))
         ok &= t->p[P_ATK] == en->presets[0].env[0] && t->p[P_SUS] == en->presets[0].env[2] &&
               t->p[P_REL] == en->presets[0].env[3];
     else
@@ -413,7 +413,7 @@ static int clean_init(void)
             printf("  CLEAN INIT on %s: not clean\n", ENGINES[e]->name);
             ok = 0;
         }
-        ok3 &= clean_sounds(t, e == ENGI_DRUM ? 36u : 60u);
+        ok3 &= clean_sounds(t, e == ENGI_DRUM || (FELUCCA_STAB && e == ENGI_TDRUM) ? 36u : 60u);
         hold(B_SAVE);                                   /* one undo: the dressed sound back */
         ok2 &= t->p[P_DIST] == 30 && t->p[P_ITYPE] == 2 && t->p[P_M1AMT] == 50 && t->p[P_ATK] == 80 && t->eng_req == e;
     }

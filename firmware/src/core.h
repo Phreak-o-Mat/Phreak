@@ -13,9 +13,6 @@
 #define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
 #define NSTEP 64
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later) */
-#ifndef FELUCCA_SLICE
-#define FELUCCA_SLICE 1          /* the SLICE engine (eng_slice.c), engine 13; FELUCCA_SLICE=0 builds without it */
-#endif
 #ifndef FELUCCA_FM4
 #define FELUCCA_FM4 0            /* the DIGITAL engine (eng_digital.c, four-operator FM): kept in the tree, not built
                                   * by default; replaced by FM6, its sounds convert (fm4_convert.c) */
@@ -28,28 +25,18 @@
                                             * second core (mod.c, voice.c SPREAD, eng_formant.c): one each with two cores,
                                             * one for all with one, as up to 1.6 */
 #define C1_PI(t) ((uint32_t)((t) - trk) % C1_NP)   /* a part's copy */
-#ifndef FELUCCA_ADPCM
-#define FELUCCA_ADPCM 0          /* the ADPCM engine (eng_adpcm.c), engine 14: not built by default (FELUCCA_ADPCM=1 builds
-                                  * it): on the FM-1 it costs about three ANALOG voices a voice (eng_adpcm.c, the figures) */
-#endif
-#if FELUCCA_ADPCM && !FELUCCA_SLICE
-#error "FELUCCA_ADPCM needs FELUCCA_SLICE (ADPCM is engine 14, after SLICE)"
-#endif
 #ifndef FELUCCA_STAB
-#define FELUCCA_STAB 1           /* the STAB, CMPLX and TDRUM engines (eng_stab.c, eng_cmplx.c, eng_drum.c), after SLICE
-                                  * and ADPCM; FELUCCA_STAB=0 builds without them */
+#define FELUCCA_STAB 1           /* the STAB, CMPLX and TDRUM engines (eng_stab.c, eng_cmplx.c, eng_drum.c), after FM6;
+                                  * FELUCCA_STAB=0 builds without them */
 #endif
-#define NENGINES (13 + FELUCCA_SLICE + FELUCCA_ADPCM + 3 * FELUCCA_STAB)   /* SLICE (13), then ADPCM (14), then STAB,
-                                                         * CMPLX, TDRUM: the other engines keep their numbers */
-#define ENGI_ADPCM 14u
+#define NENGINES (13 + 3 * FELUCCA_STAB)       /* Phreak: SLICE and ADPCM removed; STAB, CMPLX, TDRUM follow FM6 */
 #define ENGI_TDRUM (ENGI_STAB + 2u)
 /* a factory preset's track values beyond preset_t (felucca_engine.h, the engines' shared format): the chord keys and
  * the voices' stereo spread, each stored + 1 (0: the default); STAB and CMPLX have them (eng_stab.c, eng_cmplx.c) */
 typedef struct {
     uint8_t chrd, voic, sprd;    /* P_CHRD (N_CHRD: 7 = MIN7, 9 = POW), P_VOIC (0 CLOSE, 1 OPEN), P_SPRD */
 } preset_x_t;   /* TDRUM: the techno kit (eng_drum.c), DRUM's lanes and grid */
-#define ENGI_STAB (13u + FELUCCA_SLICE + FELUCCA_ADPCM)   /* STAB, then CMPLX (ENGI_STAB + 1): their numbers follow the
-                                                           * build's SLICE and ADPCM */
+#define ENGI_STAB 13u            /* STAB, then CMPLX (ENGI_STAB + 1), TDRUM (+ 2): after FM6 */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
 #define NENG_SHOWN (NENGINES - !FELUCCA_FM4)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
                                                 * in the display order of engines.c ENGINE_ORDER */

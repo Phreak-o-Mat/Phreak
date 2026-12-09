@@ -583,7 +583,7 @@ static void keys(void)
         trk[0].p[P_E0] = DK_STD;
         for (i = 0; i < 8u; i++) {
             int32_t st, n = drum_keys(&trk[0], KEY[i]);
-            uint32_t got = n < 0 ? 99u : drum_gm(trk[0].p, (uint32_t)n, &st);
+            uint32_t got = n < 0 ? 99u : drum_gm(trk[0].p, (uint32_t)n, &st, 0);
             if (got != WANT[v][i]) {
                 printf("drum_test: KEYS FAIL KICK %d KIT %d key %u: note %d plays %s, not %s\n", trk[0].p[P_E6],
                        trk[0].p[P_E0], KEY[i], n, got < DVT_COUNT ? TN[got] : "-", TN[WANT[v][i]]);
@@ -1037,7 +1037,7 @@ static void kit_keys(void)
         trk[0].p[P_E0] = (int16_t)(DK_80 + k);
         trk[0].p[P_E6] = 1;
         for (n = 0; n < 128u; n++) {
-            uint32_t t = drum_gm(trk[0].p, n, &st);
+            uint32_t t = drum_gm(trk[0].p, n, &st, 0);
             bad += t != DV_KTYPE(k + 1u, drum_lane(n));
         }
         for (i = 0; i < 8u; i++) {
@@ -1279,7 +1279,7 @@ static void retired(void)
             pr[P_E0] = (int16_t)r, pm[P_E0] = MAP[r];
             pr[P_E6] = pm[P_E6] = kick;
             for (n = 0; n < 128u; n++)
-                bad += drum_gm(pr, n, &st) != drum_gm(pm, n, &s2) || st != s2;
+                bad += drum_gm(pr, n, &st, 0) != drum_gm(pm, n, &s2, 0) || st != s2;
             for (n = 0; n < DV_NLANE; n++) {
                 const char *a, *b;
                 trk[0].p[P_E0] = (int16_t)r;
@@ -1334,7 +1334,7 @@ static void retired(void)
         for (r = 1; r < 4u; r++) {
             int32_t st;
             p[P_E0] = (int16_t)r;
-            bad += drum_gm(p, 49, &st) != DV_KTYPE(MAP[r] - DK_80 + 1u, DV_BELL);
+            bad += drum_gm(p, 49, &st, 0) != DV_KTYPE(MAP[r] - DK_80 + 1u, DV_BELL);
         }
     }
     printf("drum_test: KIT 1..3 (HAND CYM H+CYM until 1.0.4) play 66 10 77 (the same samples), the knob skips them, "

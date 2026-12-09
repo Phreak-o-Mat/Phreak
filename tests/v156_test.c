@@ -84,7 +84,7 @@ static int humanize(void)
     uint32_t i, at[32], at2[32], n, v, lo = 127, hi = 0, h;
     int16_t rnd[8];
 
-    ok = MD_VEL == MD_DEPTH + 1 && MD_TIME == MD_VEL + 1 && MD_N == MD_TIME + 1 && str_eq(N_MDST[MD_VEL], "VEL") &&
+    ok = MD_VEL == MD_DEPTH + 1 && MD_TIME == MD_VEL + 1 && MD_SPRD == MD_TIME + 1 && MD_N == MD_SPRD + 1 && str_eq(N_MDST[MD_VEL], "VEL") &&
          str_eq(N_MDST[MD_TIME], "TIME") && TP[P_M1DST].max == MD_N - 1 && MD_DEPTH == 20;
     ok &= str_eq(mod_dst_name(&trk[0], MD_VEL), "VEL") && str_eq(mod_dst_name(&trk[0], MD_TIME), "TIME");
     bad += check("HUMANIZE (#213): VEL and TIME appended after DEPTH (20): 21, 22; the names", ok);
@@ -245,9 +245,9 @@ static int kits(void)
     host_preset(t, ENGI_DRUM, 3);
     t->engine = t->eng_req;
     ok = t->p[P_E0] == DK_PERC && str_eq(drum_lane_name(t, DV_TOM), "CONGA") && str_eq(drum_lane_name(t, DV_RIM), "CLAVE");
-    ok &= drum_gm(t->p, 45, &s) == DV_KTYPE(8u, DV_TOM);
+    ok &= drum_gm(t->p, 45, &s, 0) == DV_KTYPE(8u, DV_TOM);
     t->p[P_E0] = DK_DEEP;
-    ok &= str_eq(drum_lane_name(t, DV_BELL), "CYM") && drum_gm(t->p, 36, &s) == DV_KTYPE(6u, DV_KICK);
+    ok &= str_eq(drum_lane_name(t, DV_BELL), "CYM") && drum_gm(t->p, 36, &s, 0) == DV_KTYPE(6u, DV_KICK);
     t->p[P_E0] = DK_TIGHT;
     ok &= str_eq(drum_lane_name(t, DV_BELL), "BELL");
     for (k = DK_DEEP; k <= DK_PERC; k++) {              /* each plays its 8 lanes */

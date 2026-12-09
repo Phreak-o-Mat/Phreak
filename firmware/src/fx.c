@@ -867,12 +867,6 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
 static uint16_t part_cost[NTRK];                        /* the last block's, per part */
 static const uint16_t ENG_VCOST[NENGINES] = {163, FELUCCA_FM4 ? 181 : 0, 162, 67, 70, 174, 144, 143, 189, 309, 113, 134,
                                              181,
-#if FELUCCA_SLICE
-                                             129,
-#endif
-#if FELUCCA_ADPCM
-                                             168,      /* ADPCM (ORGAN, 1693 instructions / sample at 8 notes) */
-#endif
 #if FELUCCA_STAB
                                              300, 240, 113,   /* STAB CMPLX (estimates: the host's time per voice against
                                                                * PHASE's, tests/stab_render.sh), TDRUM as DRUM */
