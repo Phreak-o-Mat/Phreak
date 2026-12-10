@@ -22,10 +22,11 @@ dv_cym_run 67
 dv_out 35
 dv_metal_mix 16
 slicer_track 556
-stab_render 142
-cmplx_render 212
-fm1_alnk0_irq 4196
-fm1_timer5_irq 14959
+stab_render 110
+cmplx_render 219
+vf_block 136
+fm1_alnk0_irq 3762
+fm1_timer5_irq 15511
 click_render 30
 mod_begin 170
 mod_voice 30
