@@ -209,7 +209,7 @@ static uint32_t param_icon(const param_desc_t *d, int32_t v)
 static uint32_t mod_src_icon(int32_t s)
 {
     static const uint8_t I[MS_N] = {ICON_MOD, ICON_LFO_WAVE, ICON_ENV, ICON_ACCENT, ICON_KEYTRACK, ICON_PROB,
-                                    ICON_MOD, ICON_MIDI, ICON_LEVEL, ICON_W_SH, ICON_GLIDE};
+                                    ICON_MOD, ICON_MIDI, ICON_LEVEL, ICON_W_SH, ICON_GLIDE, ICON_LFO_WAVE, ICON_LFO_WAVE};
     return I[clamp(s, 0, MS_N - 1)];
 }
 static uint32_t mod_dst_icon(const track_t *t, int32_t d)
@@ -222,6 +222,12 @@ static uint32_t mod_dst_icon(const track_t *t, int32_t d)
         return ICON_LFO_WAVE;
     if (d == MD_SPRD)                                  /* (SPREAD: the voices around PAN) */
         return ICON_PAN;
+    if (d >= MD_FCUT) {                                /* Phreak: the parameter's own (none on this engine: MOD's) */
+        if (d == MD_RATE2 || d == MD_RATE3)
+            return ICON_RATE;
+        id = mod_param(t, (uint32_t)d);
+        return id < P_COUNT ? param_icon(track_desc(t, id), t->p[id]) : ICON_MOD;
+    }
     if (d >= MD_VEL)                                   /* (1.5.6: VEL, TIME) */
         return d == MD_VEL ? ICON_ACCENT : ICON_TIME;
     if (d < MD_E1)

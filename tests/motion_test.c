@@ -74,23 +74,23 @@ static int compact_project(void)
 {
     int bad = 0; ui_power_on(); track_t *t = &trk[0];
     t->step[3] = (step_t){{60, 67}, 2, ST_NOTE, SF_ACCENT, 110, 0x81, 0x80, 0};
-    step_set_chance(&t->step[3], 25); t->p[P_FM1_LEVEL] = 80; t->p[P_ED_FLT] = -50;
+    step_set_chance(&t->step[3], 25); t->p[P_L3DEPTH] = -40; t->p[P_ED_FLT] = -50;
     motion_set_event(t, 3, P_REV, 110);
     static project_t before, after; static project_store_t packed, corrupt;
     uint32_t n;
     project_capture(&before);
     n = proj_pack(packed.raw, sizeof packed, &before);
     bad += check("PHR1 fits a storage object", n && n <= PROJ_STORE_MAX);
-    bad += check("PHR1 round trip preserves signed values/FM params/probability/motion", proj_import(&after, &packed, (int)n) &&
+    bad += check("PHR1 round trip preserves signed values/LFO 3 (an id past 127)/probability/motion", proj_import(&after, &packed, (int)n) &&
         !memcmp(&before, &after, sizeof before));
     corrupt = packed; corrupt.raw[0] ^= 1u;
     bad += check("a damaged magic is refused", !proj_import(&after, &corrupt, (int)n));
     corrupt = packed; corrupt.raw[4] = 2;
     bad += check("a version this firmware does not read is refused", !proj_import(&after, &corrupt, (int)n));
-    project_save(1); motion_clear(t); t->p[P_FM1_LEVEL] = 127; step_set_chance(&t->step[3], 100);
+    project_save(1); motion_clear(t); t->p[P_L3DEPTH] = 0; step_set_chance(&t->step[3], 100);
     project_load(1);
-    bad += check("actual project save/load restores motion, chance and operator settings", motion_count(t) == 1u &&
-        step_chance(&t->step[3]) == 25u && t->p[P_FM1_LEVEL] == 80);
+    bad += check("actual project save/load restores motion, chance and LFO 3's DEPTH", motion_count(t) == 1u &&
+        step_chance(&t->step[3]) == 25u && t->p[P_L3DEPTH] == -40);
     return bad;
 }
 static int loads_and_song(void)
@@ -698,7 +698,7 @@ static int auto_list(void)
         str_eq(ui.msg, "AUTOMATION FULL") && !act_ready());
     motion_clear(&trk[1]);
     for (i = 0; i < P_COUNT; i++)                        /* names: an id each, none of DIGITAL's, lanes on DRUM only */
-        if (ev_id_ok(t, i) && ((i >= P_FM1_ATK && i <= P_FM4_LEVEL) || (i >= P_LN0 && i <= P_LN7) || !motion_param(i)))
+        if (ev_id_ok(t, i) && ((i >= P_LN0 && i <= P_LN7) || !motion_param(i)))
             break;
     bad += check("  KNOB 3's list: what motion records and the sound has (no OP ENV, no DRUM lanes off DRUM)", i == P_COUNT &&
         ev_id_ok(&trk[3], P_LN0));

@@ -155,16 +155,21 @@ static int lfo(void)
     }
     bad += check("LFO 2 is no automation (motion_param), its page SYNC TRIG POL after LFO (LFO's family)",
                  !motion_param(P_LSYNC) && !motion_param(P_LTRIG) && !motion_param(P_LPOL) && !motion_param(P_SQNT) &&
-                 motion_param(P_LN7) && motion_param(P_E0) && PAGES[3].id[0] == P_LSYNC && !strcmp(PAGES[3].title, "LFO 2") &&
-                 PAGES[3].fam == FAM_LFO && PAGES[2].graph == GR_LFO && !strcmp(PAGES[4].title, "LFO DEST"));
+                 motion_param(P_LN7) && motion_param(P_E0) && PAGES[3].id[0] == P_LSYNC && !strcmp(PAGES[3].title, "LFO 1 B") &&
+                 PAGES[3].fam == FAM_LFO && PAGES[2].graph == GR_LFO && !strcmp(PAGES[5].title, "LFO 1 FIX"));
     go_page(GR_LFO);
-    ui.page++;                                       /* LFO 2 */
+    ui.page++;                                       /* LFO 1 B (Phreak) */
     page_entered();
     frame();
     turn(EN_K1, 3);
     turn(EN_K3, 1);
-    bad += check("  LFO 2's knobs: SYNC (4BAR 2BAR 1/1 ..), POL", t->p[P_LSYNC] == 3 && t->p[P_LPOL] == 1 &&
-                 !strcmp(N_LSYNC[3], "1/1"));
+    ui.page++;                                       /* LFO 1 C: FADE POL STEP */
+    page_entered();
+    frame();
+    turn(EN_K2, 1);
+    bad += check("  LFO 1 B's knobs: SYNC (4BAR 2BAR 1/1 ..), MODE; LFO 1 C's POL", t->p[P_LSYNC] == 3 && t->p[P_L1MODE] == 1 &&
+                 t->p[P_LPOL] == 1 && !strcmp(N_LSYNC[3], "1/1"));
+    t->p[P_L1MODE] = 0;
     return bad;
 }
 

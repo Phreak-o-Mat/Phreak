@@ -4,7 +4,9 @@
  * storage.c objects (OBJ_UPRESET0/1, 24 records each, A/B over four sectors: storage.c's flash map), mirrored in RAM so
  * browsing never reads flash. A record ("PHU1" banks, record version 1):
  *   engine, category (category.c CAT_*, 0: the engine's), a name;
- *   the sound's values by stable parameter id (param_ids.h): v[up_vslot(id)], ids 0..127 and the engine's 192..223;
+ *   the sound's values by stable parameter id (param_ids.h): *up_vp(r, up_vslot(id)), ids 0..127 and the engine's
+ *     192..223 in v[], ids 128..151 in vx[] (Phreak's LFOs: carved from the reserved bytes, the record's size and
+ *     version the same; a record from before them holds 0 there: LFO 3's MODE DEST DEPTH STEP, 0 = their default);
  *     UP_NONE where a value was not stored (a parameter of a later firmware's here, or one this record's firmware
  *     did not have): it loads as its engine's default. Ids never move, so a record keeps every value across firmware;
  *   a 16-step pattern: kind 0 notes (note[i][0] the step's note, 0 rest; note[i][1..] the chord's other notes, 0
@@ -21,6 +23,8 @@
 #define UP_USED 0xA5u
 #define UP_VER 1u
 #define UP_NV 160u                               /* values: stable ids 0..127, then 192..223 */
+#define UP_NVX 24u                               /* .. then 128..151 (vx[]) */
+#define UP_NALL (UP_NV + UP_NVX)
 #define UP_NONE (-32768)                         /* a value not stored: the engine's default */
 #define UP_NOTES 6u                              /* a step's notes (Phreak's chords: up to 6) */
 #define UP_BANK_MAGIC 0x31555048u                /* "PHU1" */
@@ -31,7 +35,8 @@ typedef struct {
     uint8_t kind, fm6_has, rsv0[2];              /* the pattern's kind (0 notes, 1 a DRUM grid); 1 = fm6[] holds a patch */
     uint8_t note[16][UP_NOTES], flags[16];
     uint8_t fm6[FM6_PACKED];
-    uint8_t rsv[60];                             /* room for later fields (0) */
+    int16_t vx[UP_NVX];                          /* stable ids 128..151 (Phreak: was reserved, 0) */
+    uint8_t rsv[12];                             /* room for later fields (0) */
 } up_rec_t;
 typedef struct {
     uint32_t magic;
@@ -46,7 +51,14 @@ static up_bank_t up_bank[UP_NBANK] __attribute__((section(".pool")));   /* (main
 static up_rec_t *up_rec(uint32_t k) { return &up_bank[(k % UP_SLOTS) / UP_PER_BANK].r[k % UP_PER_BANK]; }
 
 /* a stable id's place in v[], UP_NV: none */
-static uint32_t up_vslot(uint32_t id) { return id < 128u ? id : id >= PID_E0 && id < PID_E0 + 32u ? 128u + id - PID_E0 : UP_NV; }
+static uint32_t up_vslot(uint32_t id)
+{
+    return id < 128u ? id : id >= PID_E0 && id < PID_E0 + 32u ? 128u + id - PID_E0 : id < 128u + UP_NVX ? UP_NV + id - 128u
+                                                                                                         : UP_NALL;
+}
+/* a slot's value (s < UP_NALL) */
+static int16_t *up_vp(up_rec_t *r, uint32_t s) { return s < UP_NV ? &r->v[s] : &r->vx[s - UP_NV]; }
+static int16_t up_vget(const up_rec_t *r, uint32_t s) { return s < UP_NV ? r->v[s] : r->vx[s - UP_NV]; }
 
 #include "category.c"
 static uint32_t up_cat_of(const up_rec_t *r) { return r->cat && r->cat < CAT_N ? r->cat : cat_of_engine(r->engine); }
@@ -152,17 +164,17 @@ static int up_pat_empty(const up_rec_t *r)
 static void up_set_values(up_rec_t *r, const int16_t *v)
 {
     uint32_t i, s;
-    for (i = 0; i < UP_NV; i++)
-        r->v[i] = UP_NONE;
+    for (i = 0; i < UP_NALL; i++)
+        *up_vp(r, i) = UP_NONE;
     for (i = 0; i < P_COUNT; i++)
-        if ((s = up_vslot(param_id(i))) < UP_NV)
-            r->v[s] = v[i];                      /* (UP_NONE: not stored) */
+        if ((s = up_vslot(param_id(i))) < UP_NALL)
+            *up_vp(r, s) = v[i];                      /* (UP_NONE: not stored) */
 }
 /* parameter p's value as stored (UP_NONE: none) */
 static int16_t up_value(const up_rec_t *r, uint32_t p)
 {
     uint32_t s = up_vslot(param_id(p));
-    return p < P_COUNT && s < UP_NV ? r->v[s] : (int16_t)UP_NONE;
+    return p < P_COUNT && s < UP_NALL ? up_vget(r, s) : (int16_t)UP_NONE;
 }
 /* the record's values in today's P_* order, each inside its range for the record's engine; one not stored: the
  * engine's default */
@@ -172,7 +184,7 @@ static void up_values(const up_rec_t *r, int16_t *v)
     for (i = 0; i < P_COUNT; i++) {
         const param_desc_t *d = param_desc_of(r->engine % NENGINES, i);
         s = up_vslot(param_id(i));
-        v[i] = s < UP_NV && r->v[s] != UP_NONE ? (int16_t)param_fit(d, r->v[s]) : d->def;
+        v[i] = s < UP_NALL && up_vget(r, s) != UP_NONE ? (int16_t)param_fit(d, up_vget(r, s)) : d->def;
     }
 }
 

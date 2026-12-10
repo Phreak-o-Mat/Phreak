@@ -51,7 +51,7 @@ int main(void)
     /* ------------------------------------------------------------------------------- layout --- */
     ok = sizeof(up_rec_t) == 640u && sizeof(up_bank_t) <= 4u * 4096u - 256u && UP_SLOTS == 48u && UP_NBANK == 2u;
     for (i = 0; i < P_COUNT; i++)
-        ok &= up_vslot(param_id(i)) < UP_NV;
+        ok &= up_vslot(param_id(i)) < UP_NALL;          /* (Phreak: ids 128..151 in vx[]) */
     for (i = 0; i < P_COUNT; i++)
         for (k = i + 1u; k < P_COUNT; k++)
             ok &= up_vslot(param_id(i)) != up_vslot(param_id(k));

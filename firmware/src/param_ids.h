@@ -13,7 +13,6 @@
     X(P_ED_FLT, 5) \
     X(P_ED_PIT, 6) \
     X(P_ED_SHP, 7) \
-    X(P_ED_FX, 8) \
     X(P_LRATE, 9) \
     X(P_LWAVE, 10) \
     X(P_LPHASE, 11) \
@@ -66,26 +65,6 @@
     X(P_M4SRC, 58) \
     X(P_M4DST, 59) \
     X(P_M4AMT, 60) \
-    X(P_FM1_ATK, 61) \
-    X(P_FM1_DEC, 62) \
-    X(P_FM1_SUS, 63) \
-    X(P_FM1_REL, 64) \
-    X(P_FM1_LEVEL, 65) \
-    X(P_FM2_ATK, 66) \
-    X(P_FM2_DEC, 67) \
-    X(P_FM2_SUS, 68) \
-    X(P_FM2_REL, 69) \
-    X(P_FM2_LEVEL, 70) \
-    X(P_FM3_ATK, 71) \
-    X(P_FM3_DEC, 72) \
-    X(P_FM3_SUS, 73) \
-    X(P_FM3_REL, 74) \
-    X(P_FM3_LEVEL, 75) \
-    X(P_FM4_ATK, 76) \
-    X(P_FM4_DEC, 77) \
-    X(P_FM4_SUS, 78) \
-    X(P_FM4_REL, 79) \
-    X(P_FM4_LEVEL, 80) \
     X(P_CHRD, 81) \
     X(P_VOIC, 82) \
     X(P_LN0, 83) \
@@ -111,6 +90,32 @@
     X(P_ATSNS, 103) \
     X(P_ATDST, 104) \
     X(P_ATAMT, 105) \
+    X(P_L1MODE, 106) \
+    X(P_L1DEST, 107) \
+    X(P_L1DEPTH, 108) \
+    X(P_L1STEP, 109) \
+    X(P_L2RATE, 110) \
+    X(P_L2WAVE, 111) \
+    X(P_L2PHASE, 112) \
+    X(P_L2FADE, 113) \
+    X(P_L2SYNC, 114) \
+    X(P_L2TRIG, 115) \
+    X(P_L2POL, 116) \
+    X(P_L2MODE, 117) \
+    X(P_L2DEST, 118) \
+    X(P_L2DEPTH, 119) \
+    X(P_L2STEP, 120) \
+    X(P_L3RATE, 121) \
+    X(P_L3WAVE, 122) \
+    X(P_L3PHASE, 123) \
+    X(P_L3FADE, 124) \
+    X(P_L3SYNC, 125) \
+    X(P_L3TRIG, 126) \
+    X(P_L3POL, 127) \
+    X(P_L3MODE, 128) \
+    X(P_L3DEST, 129) \
+    X(P_L3DEPTH, 130) \
+    X(P_L3STEP, 131) \
     X(P_E0, 192) \
     X(P_E1, 193) \
     X(P_E2, 194) \
@@ -128,5 +133,29 @@
     X(P_E14, 206) \
     X(P_E15, 207) \
 
-/* ids of parameters that are gone (never given again): none yet */
-#define PARAM_RETIRED(X)
+/* ids of parameters that are gone (never given again). Phreak: P_ED_FX (inert since Felucca 1.0) and DIGITAL's OP ENV
+ * values (DIGITAL retired: its sounds convert to FM6 with the operator envelopes it always had, fm4_convert.c) gave their
+ * places in the P_* order to the LFOs */
+#define PARAM_RETIRED(X) \
+    X(P_ED_FX, 8) \
+    X(P_FM1_ATK, 61) \
+    X(P_FM1_DEC, 62) \
+    X(P_FM1_SUS, 63) \
+    X(P_FM1_REL, 64) \
+    X(P_FM1_LEVEL, 65) \
+    X(P_FM2_ATK, 66) \
+    X(P_FM2_DEC, 67) \
+    X(P_FM2_SUS, 68) \
+    X(P_FM2_REL, 69) \
+    X(P_FM2_LEVEL, 70) \
+    X(P_FM3_ATK, 71) \
+    X(P_FM3_DEC, 72) \
+    X(P_FM3_SUS, 73) \
+    X(P_FM3_REL, 74) \
+    X(P_FM3_LEVEL, 75) \
+    X(P_FM4_ATK, 76) \
+    X(P_FM4_DEC, 77) \
+    X(P_FM4_SUS, 78) \
+    X(P_FM4_REL, 79) \
+    X(P_FM4_LEVEL, 80)
+

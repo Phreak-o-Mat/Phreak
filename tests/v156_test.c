@@ -84,7 +84,7 @@ static int humanize(void)
     uint32_t i, at[32], at2[32], n, v, lo = 127, hi = 0, h;
     int16_t rnd[8];
 
-    ok = MD_VEL == MD_DEPTH + 1 && MD_TIME == MD_VEL + 1 && MD_SPRD == MD_TIME + 1 && MD_N == MD_SPRD + 1 && str_eq(N_MDST[MD_VEL], "VEL") &&
+    ok = MD_VEL == MD_DEPTH + 1 && MD_TIME == MD_VEL + 1 && MD_SPRD == MD_TIME + 1 && MD_FCUT == MD_SPRD + 1 && MD_N == MD_RATE3 + 1 && str_eq(N_MDST[MD_VEL], "VEL") &&
          str_eq(N_MDST[MD_TIME], "TIME") && TP[P_M1DST].max == MD_N - 1 && MD_DEPTH == 20;
     ok &= str_eq(mod_dst_name(&trk[0], MD_VEL), "VEL") && str_eq(mod_dst_name(&trk[0], MD_TIME), "TIME");
     bad += check("HUMANIZE (#213): VEL and TIME appended after DEPTH (20): 21, 22; the names", ok);

@@ -50,20 +50,59 @@ static void graph_adsr(const track_t *t, uint16_t c)
 #undef EGY
 }
 
+static void fm_dot(int32_t x, int32_t y, uint16_t c);
+/* the LFO a page shows (its first parameter's): 0..2 (LFO 1 FIX: LFO 1) */
+static uint32_t lfo_of_page(const page_t *pg)
+{
+    uint32_t n, k;
+    for (n = 0; n < 3u; n++)
+        for (k = 0; k < 11u; k++)
+            if (pg->id[0] == LFO_ID[n][k])
+                return n;
+    return 0;
+}
+/* LFO pages (Phreak: LFO n): two cycles of its wave as it plays (STEP, POL; MODE ONE: one, then held), PHS where a
+ * retrigger starts it; a dot where it is now (on the page: redrawn as it moves) and "LFO n" with its DEST top left */
 static void graph_lfo(const track_t *t, uint16_t c)
 {
-    int32_t x, cy = graph_ht / 2, a = 38 * graph_ht / 100, py = cy, uni = t->p[P_LPOL] != 0;
-    uint32_t ph = (uint32_t)t->p[P_LPHASE] << 25;
-    int32_t z = uni ? cy + a : cy;                   /* the zero line: POL UNI (LFO 2) draws 0..+1 over it */
+    uint32_t n = lfo_of_page(cur_page());
+    int32_t x, cy = graph_ht / 2, a = 38 * graph_ht / 100, py = cy, uni = LP(t, n, LK_POL) != 0, one = LP(t, n, LK_MODE) != 0;
+    uint32_t ph0 = (uint32_t)LP(t, n, LK_PHASE) << 25, w = (uint32_t)LP(t, n, LK_WAVE), cyc = PANEL_W / 2u;
+    uint32_t now = n ? t->lx[n - 1u].ph : t->lfo_ph;
+    int32_t z = uni ? cy + a : cy;                   /* the zero line: POL UNI draws 0..+1 over it */
+#define LFY(v) (uni ? z - ((v) + 32768) * a / 32768 : cy - (v) * a / 32768)
     cv_rect(PANEL_X0, z, PANEL_W, 1, T_RAISE);
-    for (x = 0; x < PANEL_W; x++) {                  /* two cycles (lfo_wave only reads the track) */
-        int32_t w = lfo_wave((track_t *)t, ph + (uint32_t)x * (0xFFFFFFFFu / (PANEL_W / 2u))), y;
-        if (t->p[P_LWAVE] == 4)
-            w = (int32_t)((x / 20 * 2654435761u) >> 16) - 32768;
-        y = uni ? z - (w + 32768) * a / 32768 : cy - w * a / 32768;
+    for (x = 0; x < PANEL_W; x++) {
+        uint32_t ph = ph0 + (uint32_t)x * (0xFFFFFFFFu / cyc), r = (uint32_t)(x / 20) * 2654435761u, v;
+        int32_t y;
+        if (one && (uint32_t)x >= cyc)               /* ONE: after its cycle, held at its end */
+            ph = 0xFFFFFFFFu;
+        if (w == 5u) {                               /* SRND: a made-up line, from one value to the next */
+            int32_t r0 = (int32_t)(r >> 16) - 32768, r1 = (int32_t)(((uint32_t)(x / 20 + 1) * 2654435761u) >> 16) - 32768;
+            v = (uint32_t)(r0 + (r1 - r0) * (x % 20) / 20);
+            if (uni)
+                v = (uint32_t)(((int32_t)v + 32768) >> 1);
+        } else
+            v = (uint32_t)lfo_value(t, n, ph, r | 1u, 0);
+        y = LFY((uni ? (int32_t)v * 2 - 32768 : (int32_t)v));
         if (x)
             cv_line_t(PANEL_X0 + x - 1, py, PANEL_X0 + x, y, c, 2);
         py = y;
+    }
+    {                                                /* now: on the first cycle, at the phase it has from PHS */
+        int32_t nx = (int32_t)((uint32_t)(now - ph0) / (0xFFFFFFFFu / cyc)), v = n ? t->lx[n - 1u].val : t->lfo_val;
+        if (one && (n ? t->lx[n - 1u].done : t->lfo_done))
+            nx = (int32_t)cyc;
+        nx = clamp(nx, 0, (int32_t)PANEL_W - 1);
+        fm_dot(PANEL_X0 + nx, LFY(uni ? v * 2 - 32768 : v), T_ACCENT);
+    }
+#undef LFY
+    if (graph_ht == 100) {                           /* (not on MENU > LARGE's strip: no room) */
+        char b[16] = {'L', 'F', 'O', ' ', (char)('1' + n), 0};
+        uint32_t d = (uint32_t)LP(t, n, LK_DEST);
+        cv_text(10, 4 - GOY, &AF_S, b, T_MID);
+        if (d && LP(t, n, LK_DEPTH) && d < NELEM(N_LDEST))
+            cv_text_r(228, 4 - GOY, &AF_S, N_LDEST[d], T_TEXT, T_SURF);
     }
 }
 
@@ -908,6 +947,8 @@ static uint32_t graph_signature(void)
     h ^= (uint32_t)pg->graph * 131u + TSEL->eng_req + song.sel * 7777u + ui.page * 1291u;
     if (strip_kind() == SK_TITLE)                    /* MENU > LARGE: the page's title (its engine, its number) */
         return h ^ 0x5A17u;
+    if (pg->graph == GR_LFO && strip_kind() == SK_NONE)   /* Phreak: the LFO's dot moves */
+        h ^= (uint32_t)(lfo_of_page(pg) ? t->lx[lfo_of_page(pg) - 1u].ph : t->lfo_ph) >> 25;
     if ((pg->graph == GR_NONE || pg->graph == GR_ARP)
 #if FELUCCA_STAB
         && !fenv_page(pg, t)                         /* (F.ENV: its curve, redrawn when a value changes) */

@@ -395,7 +395,7 @@ static void test_stored(void)
     up_set_values(&r, trk[3].p);
     up_values(&r, v);
     ok = v[P_ITYPE] == 7 && v[P_IA] == 13 && v[P_IMIX] == 103;
-    for (i = P_ITYPE; i <= P_IMIX; i++) r.v[up_vslot(param_id(i))] = UP_NONE;
+    for (i = P_ITYPE; i <= P_IMIX; i++) *up_vp(&r, up_vslot(param_id(i))) = UP_NONE;
     up_values(&r, v);
     ok &= v[P_ITYPE] == 0 && v[P_IA] == 64 && v[P_IB] == 96 && v[P_IC] == 96 && v[P_IMIX] == 127 && v[P_SPRD] == trk[3].p[P_SPRD];
     ck("user presets: the INSERT kept; a record without it: the INSERT OFF, the rest in place", ok);

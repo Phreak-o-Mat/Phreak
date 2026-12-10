@@ -914,8 +914,7 @@ static void seq_start(void)
         t->rat_left = 0;
         t->nd_late = t->nd_early = ND_NONE;
         t->nd_fired = 0;
-        if (t->p[P_LTRIG] && t->p[P_LSYNC])        /* LFO 2 FREE + SYNC: in time with the bars from PLAY */
-            t->lfo_ph = (uint32_t)t->p[P_LPHASE] << 25;
+        lfo_retrig(t, LT_FREE);                    /* LFOs FREE + SYNC: in time with the bars from PLAY; BAR */
     }
     song.tick = 0;
     beat_pos = 0; beat_n = 0;                      /* the ARP LED's beat from the top too */
@@ -1495,6 +1494,9 @@ static void events_block(uint32_t n)
         beat_pos -= beat_samples();
         beat_pos = beat_pos < beat_samples() ? beat_pos : 0u;
         beat_n = (beat_n + 1u) & 3u;
+        if (!beat_n && song.playing)                  /* a bar's first beat: the LFOs on TRIG BAR (voice.c) */
+            for (i = 0; i < NPART; i++)
+                lfo_retrig(&trk[i], LT_BAR);
     }
     if (song.playing)
         song.tick++;

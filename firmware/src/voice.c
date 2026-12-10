@@ -12,9 +12,34 @@
  * declicks it); one of the part's own is restarted in place, as before. Extra UNISON
  * voices only start when there is room. */
 static uint32_t vage;                                   /* voice ages: one clock for every part */
-static int32_t lfo_wave(track_t *t, uint32_t ph)
+/* Phreak: three LFOs per track, one set of rules (params.c LFO_ID: each one's parameters). LFO 1 is Felucca's (its
+ * state the lfo_* fields, its S&H drawn after the parts from the shared generator as before; its fixed depths LFO 1 FIX
+ * in track_render); LFO 2 and LFO 3 (lx[]) draw their S&H from their own xorshift, so the shared sequence and every
+ * render without them stay as they were. Each: RATE or SYNC (a note value of the tempo, up to 16 bars, dotted,
+ * triplets), WAVE (SIN TRI SAW SQR S&H, SRND: from the cycle before's S&H to this one's, EXP+ / EXP-: an exponential
+ * rise / fall over the cycle), PHS (where a retrigger starts it), FADE (in after a fresh phrase), TRIG (NOTE: a fresh
+ * phrase restarts it, FREE never, BAR each bar's first beat while playing), POL (BI, UNI 0..1), MODE (LOOP; ONE: one
+ * cycle, then it holds its last value until restarted; ONE with FREE restarts on a fresh phrase too), STEP (the cycle
+ * in STEP equal steps: the wave held on each), and DEST / DEPTH (mod.c lfo_slot: where it goes). Defaults (LOOP, STEP
+ * OFF, DEST OFF): LFO 1 as before, bit for bit; LFO 2 and 3 do nothing */
+enum { LK_RATE, LK_WAVE, LK_PHASE, LK_FADE, LK_SYNC, LK_TRIG, LK_POL, LK_MODE, LK_DEST, LK_DEPTH, LK_STEP };
+#define LP(t, n, k) ((t)->p[LFO_ID[n][k]])
+enum { LT_NOTE, LT_FREE, LT_BAR };
+
+/* (exp(-4 u) - e^-4) / (1 - e^-4) x 32767, u = 0, 1/32 .. 1: EXP- falls along it, EXP+ rises along it backwards */
+static const int16_t LFO_EXP[33] = {32767, 28845, 25384, 22329, 19634, 17255, 15155, 13303, 11668, 10225, 8952, 7828,
+                                    6836, 5961, 5189, 4507, 3906, 3375, 2907, 2493, 2129, 1807, 1522, 1272, 1050, 855,
+                                    683, 531, 397, 278, 174, 81, 0};
+static int32_t lfo_exp(uint32_t ph)
 {
-    switch (t->p[P_LWAVE]) {
+    uint32_t i = ph >> 27, f = (ph >> 11) & 0xFFFFu;
+    return LFO_EXP[i] + (((LFO_EXP[i + 1] - LFO_EXP[i]) * (int32_t)f) >> 16);
+}
+
+/* WAVE w at phase ph (bipolar Q15); rnd: this cycle's S&H draw, prev: the cycle before's value (SRND) */
+static int32_t lfo_shape(uint32_t w, uint32_t ph, uint32_t rnd, int32_t prev)
+{
+    switch (w) {
     case 1:
         return osc_tri(ph);
     case 2:
@@ -22,10 +47,30 @@ static int32_t lfo_wave(track_t *t, uint32_t ph)
     case 3:
         return ph < 0x80000000u ? 32767 : -32767;
     case 4:
-        return (int32_t)(t->lfo_rnd >> 16) - 32768;
+        return (int32_t)(rnd >> 16) - 32768;
+    case 5: {                                           /* SRND: as the matrix's SLEW */
+        int32_t cur = rnd ? (int32_t)(rnd >> 16) - 32768 : 0;
+        return prev + (((cur - prev) * (int32_t)(ph >> 17)) >> 15);
+    }
+    case 6:
+        return 2 * lfo_exp(~ph) - 32767;
+    case 7:
+        return 2 * lfo_exp(ph) - 32767;
     default:
         return osc_sine(ph);
     }
+}
+
+/* LFO n's value at phase ph (STEP, WAVE, POL), before its FADE */
+static int32_t lfo_value(const track_t *t, uint32_t n, uint32_t ph, uint32_t rnd, int32_t prev)
+{
+    uint32_t st = (uint32_t)LP(t, n, LK_STEP), w;
+    if (st && st < NELEM(LSTEP_N)) {                    /* STEP: the cycle's start of the step it is in */
+        uint32_t seg = 0xFFFFFFFFu / LSTEP_N[st] + 1u;
+        ph = ph / seg * seg;
+    }
+    w = lfo_shape((uint32_t)LP(t, n, LK_WAVE), ph, rnd, prev);
+    return LP(t, n, LK_POL) ? (w + 32768) >> 1 : w;     /* UNI: 0..+1 (the depths reach as far, one way only) */
 }
 
 /* the S&H value of a new LFO cycle. Parts 1..3 draw it from the shared generator (rng); part 4 has its
@@ -43,46 +88,140 @@ static uint32_t lfo_rand(track_t *t)
     return s;
 }
 
-/* LFO 2 (1.2, #154; params.c N_LSYNC): with SYNC on, one cycle lasts the note value of the tempo (fx.c div_samples:
- * BPM, or the external clock's measured tempo while it runs), whatever RATE says (the matrix's RATE too): the phase
- * advances 2^32 x CTL / cycle a block (two 32-bit divides; the 1-bit truncation of 0xFFFFFFFF drifts by less than a
- * millionth of a cycle a cycle). OFF: RATE's table, as before */
+/* SYNC (1.2, #154; params.c N_LSYNC): one cycle lasts the note value of the tempo (fx.c div_samples: BPM, or the
+ * external clock's measured tempo while it runs), whatever RATE says (the matrix's RATE too): the phase advances
+ * 2^32 x CTL / cycle a block (two 32-bit divides; the 1-bit truncation of 0xFFFFFFFF drifts by less than a millionth
+ * of a cycle a cycle). Phreak's appended values (8BAR 16BAR 1/4D 1/8D 1/16D 4T): quarters x LSYNC_Q */
 static uint32_t div_samples(uint32_t div);         /* (fx.c) */
-static __attribute__((noinline)) uint32_t lfo_sync_inc(const track_t *t)   /* (not inlined: its divides stay out of
-                                                                           * the audio ISR's loop over the tracks) */
+static uint32_t beat_samples(void);                /* (fx.c) */
+static __attribute__((noinline)) uint32_t lfo_sync_inc(uint32_t sync)   /* (not inlined: its divides stay out of
+                                                                         * the audio ISR's loop over the tracks) */
 {
     uint32_t cyc, q, r;
-    cyc = div_samples(LSYNC_DIV[(uint32_t)t->p[P_LSYNC] % NELEM(LSYNC_DIV)]);
+    if (sync < NELEM(LSYNC_DIV))
+        cyc = div_samples(LSYNC_DIV[sync]);
+    else {
+        sync = (sync - NELEM(LSYNC_DIV)) % NELEM(LSYNC_Q);
+        cyc = beat_samples() * LSYNC_Q[sync][0] / LSYNC_Q[sync][1];
+    }
     cyc = cyc ? cyc : 1u;
     q = 0xFFFFFFFFu / cyc;
     r = 0xFFFFFFFFu % cyc;
     return q * CTL + (r * CTL + CTL) / cyc;
 }
+/* LFO n's phase step this block: SYNC's, else RATE's */
+static inline uint32_t lfo_inc(const track_t *t, uint32_t n)
+{
+    uint32_t sync = (uint32_t)LP(t, n, LK_SYNC);
+    return sync ? lfo_sync_inc(sync) : LFO_INC[LP(t, n, LK_RATE) & 127];
+}
+/* FADE's ramp (in after a fresh phrase) */
+static inline int32_t lfo_fade_step(const track_t *t, uint32_t n, int32_t f)
+{
+    if (f < 32767) {
+        int32_t fd = LP(t, n, LK_FADE), step = (int32_t)(ENV_LIN[fd & 127] >> 9);
+        f = fd ? clamp(f + (step ? step : 1), 0, 32767) : 32767;
+    }
+    return f;
+}
+
+/* LFO 2 and LFO 3, a block: the phase, a new S&H on a wrap (their own xorshift), MODE ONE's stop, the value, FADE */
+static void lfo_x_tick(track_t *t)
+{
+    uint32_t n;
+    for (n = 1; n < 3u; n++) {
+        lfo_t *l = &t->lx[n - 1u];
+        if (!l->done) {
+            uint32_t old = l->ph;
+            l->ph += lfo_inc(t, n);
+            if (l->ph < old) {
+                if (LP(t, n, LK_MODE)) {                /* ONE: at the end, held */
+                    l->ph = 0xFFFFFFFFu;
+                    l->done = 1;
+                } else {
+                    uint32_t x = l->rnd ? l->rnd : 0x9E3779B9u * n;
+                    l->prev = (int16_t)(l->rnd ? (int32_t)(l->rnd >> 16) - 32768 : 0);
+                    x ^= x << 13;
+                    x ^= x >> 17;
+                    x ^= x << 5;
+                    l->rnd = x;
+                }
+            }
+        }
+        l->val = lfo_value(t, n, l->ph, l->rnd, l->prev);
+        l->fade = lfo_fade_step(t, n, l->fade);
+    }
+}
+
+/* LFO 1's phase: MODE ONE stops it at its cycle's end; returns 1 when it wrapped (a new S&H to draw) */
+static inline uint32_t lfo1_adv(track_t *t)
+{
+    uint32_t old = t->lfo_ph;
+    if (t->lfo_done)
+        return 0;
+    t->lfo_ph += lfo_inc(t, 0);
+    if (t->lfo_ph >= old)
+        return 0;
+    if (t->p[P_L1MODE]) {
+        t->lfo_ph = 0xFFFFFFFFu;
+        t->lfo_done = 1;
+        return 0;
+    }
+    return 1;
+}
+static inline void lfo1_end(track_t *t, uint32_t wrap)
+{
+    if (wrap) {
+        t->lfo_prev = (int16_t)mod_sh(t);               /* mod.c SLEW: it glides on from there */
+        t->lfo_rnd = lfo_rand(t);
+    }
+    t->lfo_val = lfo_value(t, 0, t->lfo_ph, t->lfo_rnd, t->lfo_prev);
+    t->lfo_fade = lfo_fade_step(t, 0, t->lfo_fade);
+}
+
+/* a retrigger (ev: LT_NOTE a fresh phrase, LT_BAR a bar's first beat, LT_FREE PLAY): each LFO whose TRIG takes it
+ * starts again from PHS (a fresh phrase also restarts FADE, every LFO's, as before) */
+static void lfo_retrig(track_t *t, uint32_t ev)
+{
+    uint32_t n;
+    for (n = 0; n < 3u; n++) {
+        uint32_t tr = (uint32_t)LP(t, n, LK_TRIG), go;
+        uint32_t ph = (uint32_t)LP(t, n, LK_PHASE) << 25;
+        if (ev == LT_NOTE)
+            go = tr == LT_NOTE || (tr == LT_FREE && LP(t, n, LK_MODE));
+        else if (ev == LT_BAR)
+            go = tr == LT_BAR;
+        else                                            /* PLAY: FREE + SYNC in time with the bars, BAR from the top */
+            go = (tr == LT_FREE && LP(t, n, LK_SYNC)) || tr == LT_BAR;
+        if (!go)
+            continue;
+        if (n) {
+            t->lx[n - 1u].ph = ph;
+            t->lx[n - 1u].done = 0;
+        } else {
+            t->lfo_ph = ph;
+            t->lfo_done = 0;
+        }
+    }
+    if (ev == LT_NOTE) {
+        t->lfo_fade = 0;
+        t->lx[0].fade = t->lx[1].fade = 0;
+    }
+}
 
 #if FELUCCA_CPU2
 /* the LFO's block, in two: its phase on the part's own core, in track_render (at the RATE the matrix may have moved,
  * mod.c), and the rest after the parts (fx.c mix_block, part by part as before: lfo_rand's shared generator is drawn
- * in the same order on one core or two). Nothing reads the LFO between the two */
+ * in the same order on one core or two). Nothing reads the LFO between the two. LFO 2 and 3 whole in the first */
 static void track_lfo_adv(track_t *t)
 {
-    uint32_t old = t->lfo_ph;
-    t->lfo_ph += t->p[P_LSYNC] ? lfo_sync_inc(t) : LFO_INC[t->p[P_LRATE] & 127];
-    t->lfo_wrap = t->lfo_ph < old;
+    t->lfo_wrap = (uint8_t)lfo1_adv(t);
+    lfo_x_tick(t);
 }
 static void track_lfo_end(track_t *t)
 {
-    if (t->lfo_wrap) {
-        t->lfo_wrap = 0;
-        t->lfo_prev = (int16_t)mod_sh(t);               /* mod.c SLEW: it glides on from there */
-        t->lfo_rnd = lfo_rand(t);
-    }
-    t->lfo_val = lfo_wave(t, t->lfo_ph);
-    if (t->p[P_LPOL])                                   /* UNI: 0..+1 (the depths reach as far, one way only) */
-        t->lfo_val = (t->lfo_val + 32768) >> 1;
-    if (t->lfo_fade < 32767) {
-        int32_t step = (int32_t)(ENV_LIN[t->p[P_LFADE] & 127] >> 9);
-        t->lfo_fade = t->p[P_LFADE] ? clamp(t->lfo_fade + (step ? step : 1), 0, 32767) : 32767;
-    }
+    lfo1_end(t, t->lfo_wrap);
+    t->lfo_wrap = 0;
 }
 static void track_lfo_tick(track_t *t)                  /* (both at once: the tests) */
 {
@@ -92,21 +231,11 @@ static void track_lfo_tick(track_t *t)                  /* (both at once: the te
 #else
 static void track_lfo_tick(track_t *t)                  /* (one core: the whole block in track_render, as up to 1.6) */
 {
-    uint32_t old = t->lfo_ph;
-    t->lfo_ph += t->p[P_LSYNC] ? lfo_sync_inc(t) : LFO_INC[t->p[P_LRATE] & 127];
-    if (t->lfo_ph < old) {
-        t->lfo_prev = (int16_t)mod_sh(t);               /* mod.c SLEW: it glides on from there */
-        t->lfo_rnd = lfo_rand(t);
-    }
-    t->lfo_val = lfo_wave(t, t->lfo_ph);
-    if (t->p[P_LPOL])                                   /* UNI: 0..+1 (the depths reach as far, one way only) */
-        t->lfo_val = (t->lfo_val + 32768) >> 1;
-    if (t->lfo_fade < 32767) {
-        int32_t step = (int32_t)(ENV_LIN[t->p[P_LFADE] & 127] >> 9);
-        t->lfo_fade = t->p[P_LFADE] ? clamp(t->lfo_fade + (step ? step : 1), 0, 32767) : 32767;
-    }
+    lfo1_end(t, lfo1_adv(t));
+    lfo_x_tick(t);
 }
 #endif
+
 
 /* voices the engine may use (POLY and UNISON): its cap, else all of them */
 static uint32_t trk_nvoice(const track_t *t)
@@ -410,11 +539,8 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
     vel = mod_note(t, note, vel);                       /* the matrix's VEL / KEY / RAND (1.5.6: VEL as a destination) */
     for (i = 0; i < NVOICE; i++)
         any |= t->v[i].gate;
-    if (!any) {                                        /* fresh phrase: LFO retrigger (TRIG NOTE) and fade */
-        if (!t->p[P_LTRIG])
-            t->lfo_ph = (uint32_t)t->p[P_LPHASE] << 25;
-        t->lfo_fade = 0;
-    }
+    if (!any)                                          /* fresh phrase: LFO retrigger (TRIG NOTE) and fade */
+        lfo_retrig(t, LT_NOTE);
     if (mode == V_POLY) {
         voice_t *v = voice_alloc(t, note);
         t->nmono = 0;                                   /* no stale mono stack after a mode change */

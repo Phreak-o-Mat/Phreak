@@ -503,8 +503,8 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_v(d->def);
         ed_str(d->label, 8);
         ed_str(d->unit, 8);
-        if (d->fmt == F_ENUM && d->names)                  /* up to 24 (the matrix DST has 20) */
-            for (i = 0; i <= (uint32_t)(d->max - d->min) && i < 24u; i++)
+        if (d->fmt == F_ENUM && d->names)                  /* up to 48 (Phreak: the matrix DST has 36; up to 24 before) */
+            for (i = 0; i <= (uint32_t)(d->max - d->min) && i < 48u; i++)
                 ed_str(d->names[i], 8);
         break;
     case ED_STEP_GET:
@@ -643,7 +643,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
             int16_t v[P_COUNT];
             up_values(&r, v);                              /* each value inside its range */
             for (i = 0; i < P_COUNT; i++)
-                r.v[up_vslot(param_id(i))] = v[i];
+                *up_vp(&r, up_vslot(param_id(i))) = v[i];
             rc = up_put(slot, &r) ? 2u : 0u;
         }
         ed_b(a[0]);

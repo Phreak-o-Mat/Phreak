@@ -496,7 +496,7 @@ const parse = {
   [CMD.DESC](a) {
     const r = new Reader(a);
     const o = { scope: r.b(), id: r.b(), fmt: r.b(), min: r.v(), max: r.v(), def: r.v(), label: r.s(), unit: r.s(), names: [] };
-    if (o.fmt === F.ENUM) for (let i = 0; i <= o.max - o.min && i < 24; i++) o.names.push(r.s());
+    if (o.fmt === F.ENUM) for (let i = 0; i <= o.max - o.min && i < 48 && r.i < a.length; i++) o.names.push(r.s());   /* (Phreak: up to 48; an older firmware sends 24) */
     return o;
   },
   [CMD.STEP_GET](a) {
@@ -1060,14 +1060,18 @@ function buildSlot(name, zonesIn) {
    matched by name. The old single-sound file ("felucca-patch" version 1, "Save to file") is read too. */
 const LIB = { FORMAT: "felucca-library", VERSION: 1 };
 
-/* parameter keys by id from the instrument DESCs */
-function paramKeys(pdesc, pe0, pcount) {
-  const seen = {}, out = [];
-  for (let i = 0; i < pcount; i++) {
-    if (i >= pe0) { out.push("E" + (i - pe0)); continue; }
+/* parameter keys by id from the instrument DESCs: the label, "#n" for its n-th use. Phreak (ids: the stable ids):
+   counted in stable id order, so a parameter keeps the key it had where a later one took an earlier place (the
+   LFOs in the places of DIGITAL's OP ENV values): an old file's SYNC is still LFO 1's */
+function paramKeys(pdesc, pe0, pcount, ids) {
+  const seen = {}, out = Array(pcount);
+  const order = Array.from({ length: pcount }, (_, i) => i);
+  if (Array.isArray(ids) && ids.length === pcount) order.sort((a, b) => ids[a] - ids[b]);
+  for (const i of order) {
+    if (i >= pe0) { out[i] = "E" + (i - pe0); continue; }
     const l = (pdesc[i] && pdesc[i].label) || "P" + i;
     seen[l] = (seen[l] || 0) + 1;
-    out.push(seen[l] > 1 ? `${l}#${seen[l]}` : l);
+    out[i] = seen[l] > 1 ? `${l}#${seen[l]}` : l;
   }
   return out;
 }
@@ -1084,7 +1088,8 @@ function remapParams(p, fromKeys, toKeys, pe0) {
    (common ids are only ever appended before P_E0); the rest stay null */
 function tailParams(p, n, pe0) {
   const out = Array(n).fill(null), common = Math.max(0, p.length - 8);
-  for (let i = 0; i < Math.min(common, pe0); i++) out[i] = p[i] ?? null;
+  const gone = (i) => pe0 >= 111 && (i === 8 || (i >= 61 && i <= 80));   /* Phreak: FX's, OP ENV's places hold the LFOs now */
+  for (let i = 0; i < Math.min(common, pe0); i++) out[i] = gone(i) ? null : p[i] ?? null;
   for (let k = 0; k < 8 && common + k < p.length; k++) out[pe0 + k] = p[common + k] ?? null;
   return out;
 }
@@ -1557,7 +1562,7 @@ const FM4 = (() => {
     return best;
   }
   function convert(pin, pe0 = pin.length - 8) {
-    const p = pin.slice(), v = new Array(156).fill(0), op = pe0 >= 81;
+    const p = pin.slice(), v = new Array(156).fill(0), op = pe0 >= 81 && pe0 < 111;   /* (Phreak's P_E0 111: OP ENV retired) */
     const g = (i, d) => (p[i] == null ? d : p[i]);
     const ev = Array.from({ length: 8 }, (_, i) => g(pe0 + i, EDEF[i]));
     const tv = (i) => g(i, TDEF[i]);
@@ -1642,7 +1647,7 @@ const FM4 = (() => {
     pr.env.forEach((x, i) => { p[ATK + i] = x; });
     p[ED_FLT] = pr.fenv; p[37] = pr.mono ? 2 : 0;
     pr.fx.forEach((x, i) => { p[33 + i] = x; });
-    if (pe0 >= 81) for (let i = 0; i < 20; i++) p[OPENV + i] = i % 5 === 2 || i % 5 === 4 ? 127 : 0;
+    if (pe0 >= 81 && pe0 < 111) for (let i = 0; i < 20; i++) p[OPENV + i] = i % 5 === 2 || i % 5 === 4 ? 127 : 0;
     return p;
   }
   return { PRESETS, TO_FM6, ALG, convert, presetValues };
@@ -1681,13 +1686,21 @@ function makeMockDevice(opt = {}) {
   const NONOFF = ["OFF", "ON"], NDIV = ["1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR"], NGO = ["--", "GO"], NDASH = ["--"];
   const D = (label, fmt, min, max, def, names = null, unit = "") => ({ label, fmt, min, max, def, names, unit });
   const E = (label, names, def) => D(label, F.ENUM, 0, names.length - 1, def, names);
-  const MSRC = ["OFF", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "S&H", "SLEW"];   /* (append-only: S&H SLEW, #132) */
-  const MDST = ["OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "RATE", "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "DEPTH", "VEL", "TIME", "SPRD"];   /* (DEPTH: #132; VEL TIME: 1.5.6, #213) */
+  const MSRC = ["OFF", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "S&H", "SLEW", "LFO2", "LFO3"];   /* (append-only: S&H SLEW, #132; Phreak: LFO2 LFO3) */
+  const MDST = ["OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "RATE", "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "DEPTH", "VEL", "TIME", "SPRD",
+                "F.CUT", "RESO", "F.ENV", "F.DEC", "F.DRV", "A.DEC", "KNOB1", "KNOB2", "KNOB3", "KNOB4", "RATE2", "RATE3"];   /* (DEPTH: #132; VEL TIME: 1.5.6, #213; Phreak: F.CUT ..) */
+  /* Phreak: the LFOs' lists (params.c N_LWAVE N_LSYNC N_LTRIG N_LMODE N_LDEST N_LSTEP) */
+  const LWAVE = ["SIN", "TRI", "SAW", "SQR", "S&H", "SRND", "EXP+", "EXP-"];
+  const LSYNC = ["OFF", "4BAR", "2BAR", "1/1", "1/2", "1/4", "1/8", "8T", "1/16", "16T", "1/32", "8BAR", "16BAR", "1/4D", "1/8D", "1/16D", "4T"];
+  const LTRIG = ["NOTE", "FREE", "BAR"], LMODE = ["LOOP", "ONE"], LPOL = ["BI", "UNI"];
+  const LDEST = ["OFF", "PITCH", "CUTOFF", "RESO", "F.ENV", "F.DEC", "DRIVE", "A.DEC", "PAN", "LEVEL", "SPREAD", "DELAY", "REVERB",
+                 "KNOB1", "KNOB2", "KNOB3", "KNOB4", "RATE1", "RATE2", "RATE3"];
+  const LSTEP = ["OFF", "2", "3", "4", "6", "8", "12", "16", "24", "32"];
   const TP = [
     D("LVL", F.DB, 0, 127, 104),
     D("ATK", F.TIME, 0, 127, 10), D("DEC", F.TIME, 0, 127, 70), D("SUS", F.PCT, 0, 127, 90), D("REL", F.TIME, 0, 127, 60),
-    D("FLT", F.BIPCT, -64, 63, 0), D("PIT", F.BIPCT, -64, 63, 0), D("SHP", F.BIPCT, -64, 63, 0), D("FX", F.BIPCT, -64, 63, 0),
-    D("RATE", F.LFOHZ, 0, 127, 60), E("WAVE", ["SIN", "TRI", "SAW", "SQR", "S&H"], 0), D("PHS", F.INT, 0, 127, 0), D("FADE", F.TIME, 0, 127, 0),
+    D("FLT", F.BIPCT, -64, 63, 0), D("PIT", F.BIPCT, -64, 63, 0), D("SHP", F.BIPCT, -64, 63, 0), E("MODE", LMODE, 0),   /* Phreak: P_ED_FX's place, LFO 1's MODE */
+    D("RATE", F.LFOHZ, 0, 127, 60), E("WAVE", LWAVE, 0), D("PHS", F.INT, 0, 127, 0), D("FADE", F.TIME, 0, 127, 0),
     D("PIT", F.BIPCT, -64, 63, 0), D("FLT", F.BIPCT, -64, 63, 0), D("SHP", F.BIPCT, -64, 63, 0), D("AMP", F.PCT, 0, 127, 0),
     E("MODE", ["OFF", "UP", "DN", "UPDN", "RND", "ORD", "REPEAT", "DNUP", "UP+8", "CONV", "DIVG", "PINKY", "THUMB", "WALK", "CHORD"], 0), E("RATE", NDIV, 2), D("OCT", F.INT, 1, 4, 1), D("GATE", F.PCT, 1, 127, 64),
     D("SWG", F.PCT, 0, 100, 0), D("PROB", F.PCT, 0, 127, 127), E("HOLD", NONOFF, 0), E("ORD", ["NOTE", "PLAY"], 0),
@@ -1811,19 +1824,26 @@ function makeMockDevice(opt = {}) {
     [[36, 42, 42, 42, 38, 42, 36, 42, 36, 42, 42, 36, 38, 42, 46, 42], [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]],   /* 12 BEAT (DRUM) */
     [[48, 51, 55, 60, 63, 67, 72, 75, 48, 51, 55, 60, 63, 67, 72, 75], [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]],   /* 13 ARP */
   ];
-  for (let op = 0; op < 4; op++) TP.push(D("ATK", F.TIME, 0, 127, 0), D("DEC", F.TIME, 0, 127, 0), D("SUS", F.PCT, 0, 127, 127), D("REL", F.TIME, 0, 127, 0), D("LVL", F.PCT, 0, 127, 127));
+  /* Phreak: DIGITAL's OP ENV places (61..80) hold the LFOs: LFO 1's DEST DEPTH STEP, LFO 2, LFO 3's first six (its rest before P_E0) */
+  const LFOX = () => [D("RATE", F.LFOHZ, 0, 127, 60), E("WAVE", LWAVE, 0), D("PHS", F.INT, 0, 127, 0), D("FADE", F.TIME, 0, 127, 0),
+    E("SYNC", LSYNC, 0), E("TRIG", LTRIG, 0), E("POL", LPOL, 0), E("MODE", LMODE, 0), E("DEST", LDEST, 0), D("DEPTH", F.BIPCT, -64, 63, 0), E("STEP", LSTEP, 0)];
+  TP.push(E("DEST", LDEST, 0), D("DEPTH", F.BIPCT, -64, 63, 0), E("STEP", LSTEP, 0), ...LFOX(), ...LFOX().slice(0, 6));
   TP.push(E("CHRD", ["OFF", "DIA3", "DIA7", "MAJ", "MIN", "DOM7", "MAJ7", "MIN7", "SUS4", "POW"], 0),   /* the chord keys 81, 82 */
     E("VOIC", ["CLOSE", "OPEN", "INV1", "INV2", "+OCT"], 0));
   for (const l of ["KICK", "SNARE", "CLAP", "HATCL", "HATOP", "TOM", "RIM", "BELL"]) TP.push(D(l, F.PCT, 0, 127, 127));   /* 83..90: DRUM lane levels */
-  TP.push(E("SYNC", ["OFF", "4BAR", "2BAR", "1/1", "1/2", "1/4", "1/8", "8T", "1/16", "16T", "1/32"], 0),   /* 1.2: LFO 2 (91..93) */
-    E("TRIG", ["NOTE", "FREE"], 0), E("POL", ["BI", "UNI"], 0), E("QNTZ", ["OFF", "ON"], 1),   /* and QUANTIZE (94) */
+  TP.push(E("SYNC", LSYNC, 0),   /* 1.2: LFO 2 (91..93) */
+    E("TRIG", LTRIG, 0), E("POL", LPOL, 0), E("QNTZ", ["OFF", "ON"], 1),   /* and QUANTIZE (94) */
     D("SPRD", F.PCT, 0, 127, 0),   /* SPREAD (95, #148) */
     E("INSRT", ["OFF", "SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "PHASR", "FLANG", "CHOR"], 0),   /* 1.5: the INSERT (96..100) */
     D("INS A", F.PCT, 0, 127, 64), D("INS B", F.PCT, 0, 127, 96), D("INS C", F.PCT, 0, 127, 96), D("MIX", F.PCT, 0, 127, 127),
     E("TYPE", ["LP", "BP", "HP"], 0), E("ESYNC", ["OFF", "ON"], 0),   /* 1.5: ANALOG's filter TYPE (101, #104), ENV SYNC (102, #175) */
     E("AT", ["OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"], 0), E("ATDST", MDST, 0),   /* 1.8: AFTERTOUCH (103..105) */
     D("ATAMT", F.BIPCT, -64, 63, 0));
-  const P_COUNT = 122, G_COUNT = 27, NSTEP = 64, P_E0 = 106, G_ENGSEL = 20, P_SLCR = 45;
+  TP.push(...LFOX().slice(6));                     /* Phreak: LFO 3's POL MODE DEST DEPTH STEP (106..110) */
+  const P_COUNT = 127, G_COUNT = 27, NSTEP = 64, P_E0 = 111, G_ENGSEL = 20, P_SLCR = 45;
+  /* firmware/src/param_ids.h: a parameter's stable id by its place. Phreak: place 8 (P_ED_FX's) LFO 1's MODE (106),
+     61..80 (DIGITAL's OP ENV) 107..126, 106..110 127..131; every other common one its place, P_E0 + k 192 + k */
+  const PARAM_ID = (i) => i >= P_E0 ? 192 + i - P_E0 : i === 8 ? 106 : i >= 61 && i <= 80 ? 107 + i - 61 : i >= 106 ? 127 + i - 106 : i;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const enumOrig = (d, v) => d.fmt === F.ENUM && d.names ? aliasOf(d.names, v - d.min) + d.min : v;   /* params.c enum_orig */
   /* four tracks (firmware v3), four synth parts (1.0); engine / preset / p / step below are the selected track's */
@@ -2102,7 +2122,7 @@ function makeMockDevice(opt = {}) {
       case CMD.PARAM_IDS:                            /* (param_ids.h: a common parameter's id is its index, P_E0 + k is 192 + k) */
         if (a.length) return null;
         b(P_COUNT);
-        for (let i = 0; i < P_COUNT; i++) { const id = i < P_E0 ? i : 192 + i - P_E0; b(id & 127); b(id >> 7); }
+        for (let i = 0; i < P_COUNT; i++) { const id = PARAM_ID(i); b(id & 127); b(id >> 7); }
         break;
       case CMD.GET: case CMD.SET: {
         if (a.length < 2) return null;
@@ -2160,7 +2180,7 @@ function makeMockDevice(opt = {}) {
         const d = desc(a[0], a[1]);
         if (!d) return null;
         b(a[0]); b(a[1]); b(d.fmt); v(d.min); v(d.max); v(d.def); s(d.label); s(d.unit || "");
-        if (d.fmt === F.ENUM && d.names) for (let i = 0; i <= d.max - d.min && i < 24; i++) s(d.names[i]);
+        if (d.fmt === F.ENUM && d.names) for (let i = 0; i <= d.max - d.min && i < 48; i++) s(d.names[i]);   /* (Phreak: 48, was 24) */
         break;
       }
       case CMD.STEP_GET: case CMD.STEP_SET: {
@@ -2395,7 +2415,7 @@ function makeMockDevice(opt = {}) {
   ];
   return {
     state: st, sim,
-    tables: { TP, GP, ENG, PATTERNS, P_COUNT, G_COUNT, NSTEP, P_E0, G_ENGSEL, P_SLCR, NTRK,
+    tables: { TP, GP, ENG, PATTERNS, P_COUNT, G_COUNT, NSTEP, P_E0, G_ENGSEL, P_SLCR, NTRK, PARAM_ID,
       FM6: { bank: 0, own: FM6_OWN, init: FM6.INIT_PK, factory: FM6.FACTORY_PK } },   /* test_web.mjs: == the firmware */
     stop: () => timers.forEach(clearInterval),
     access: { sysexEnabled: true, inputs: new Map([[input.id, input]]), outputs: new Map([[output.id, output]]), onstatechange: null },
@@ -3007,12 +3027,12 @@ async function load(d) {
     }
     try { d.smp = parse[CMD.SMP_INFO](await sessionRequest(d, req.smpInfo())); }
     catch (e) { if (e.message === "closed") throw e; d.smp = null; }   /* older firmware, or no flash */
-    d.keys = paramKeys(d.pdesc, d.info.pe0, d.info.pcount);
     d.ids = null;                                    /* Phreak: the stable ids (library files keep them) */
     if (d.info.paramIds) {
       try { d.ids = parse[CMD.PARAM_IDS](await sessionRequest(d, req.paramIds())); }
       catch (e) { if (e.message === "closed") throw e; }
     }
+    d.keys = paramKeys(d.pdesc, d.info.pe0, d.info.pcount, d.ids);
     await libAdopt(d);
     assertSession(d);
     if (d.info.ntrk) d.sel = parse[CMD.TRACK](await sessionRequest(d, req.track())).sel;   /* v3: the selected track */

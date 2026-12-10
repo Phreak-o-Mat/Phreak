@@ -153,7 +153,7 @@ static void test_matrix(void)
     for (i = 0; i < NELEM(DST_V12); i++)
         ok &= str_eq(N_MDST[i], DST_V12[i]);
     check("SRC / DST lists only grew: every stored value keeps its name (S&H SLEW, DEPTH appended)",
-          ok && MS_SH == 9 && MS_SLEW == 10 && MS_N == 11 && MD_DEPTH == 20 && MD_N == 24 /* (1.5.6: VEL TIME, #213; Phreak: SPRD) */ &&
+          ok && MS_SH == 9 && MS_SLEW == 10 && MS_N == 13 && MD_DEPTH == 20 && MD_N == 36 /* (1.5.6: VEL TIME, #213; Phreak: SPRD, F.CUT .. RATE3, LFO2 LFO3) */ &&
           str_eq(N_MSRC[MS_SH], "S&H") && str_eq(N_MSRC[MS_SLEW], "SLEW") && str_eq(N_MDST[MD_DEPTH], "DEPTH") &&
           TP[P_M1SRC].max == MS_N - 1 && TP[P_M1DST].max == MD_N - 1);
     check("DST names: DEPTH is not an engine parameter (E1..E8 only)", str_eq(mod_dst_name(t, MD_DEPTH), "DEPTH") &&
@@ -510,9 +510,9 @@ static void test_spread(void)
     uint64_t h1, h2;
     char msg[200];
 
-    check("SPRD: a track parameter 0..127, default 0 (as before), id 95 (1.5: the INSERT, TYPE and ESYNC after it; 1.8 AFTERTOUCH: P_E0 106, P_COUNT 114)",
-          TP[P_SPRD].min == 0 && TP[P_SPRD].max == 127 && TP[P_SPRD].def == 0 && P_SPRD == 95 && P_SPRD + 11 == P_E0 &&
-          P_E0 == 106 && P_COUNT == 122 && str_eq(TP[P_SPRD].label, "SPRD") && motion_param(P_SPRD));
+    check("SPRD: a track parameter 0..127, default 0 (as before), id 95 (1.5: the INSERT, TYPE and ESYNC after it; 1.8 AFTERTOUCH; Phreak: LFO 3's last five, P_E0 111, P_COUNT 127)",
+          TP[P_SPRD].min == 0 && TP[P_SPRD].max == 127 && TP[P_SPRD].def == 0 && P_SPRD == 95 && P_SPRD + 16 == P_E0 &&
+          P_E0 == 111 && P_COUNT == 127 && param_id(P_SPRD) == 95 && str_eq(TP[P_SPRD].label, "SPRD") && motion_param(P_SPRD));
     h1 = phrase_child(0, 1, sp_mono0);
     h2 = phrase_child(0, 1, sp_mono127);
     check("MONO: SPRD 127 plays bit for bit as SPRD 0 (one voice: on PAN)", h1 && h1 == h2);

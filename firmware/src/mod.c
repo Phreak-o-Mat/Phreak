@@ -50,15 +50,20 @@
  * presets read and write t->p from the main loop, which the ISR preempts; TIMER5 only fills the MIDI rings),
  * and the engines read t->p as before. An engine reads its parameters in note_on (events_block) unmodulated.
  * Nothing active (every slot with SRC, DST or AMT at 0): no work, and the sound is bit-identical. */
-enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR, MS_SH, MS_SLEW, MS_N };
+enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR, MS_SH, MS_SLEW, MS_LFO2, MS_LFO3,
+       MS_N };   /* Phreak: LFO2 LFO3 (voice.c lx[]), with their FADE, as LFO */
 enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY, MD_REV, MD_RATE, MD_VIB, MD_E1,
-       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_SPRD, MD_N };   /* MD_SPRD (Phreak-o-Mat): SPREAD, per block */
+       MD_DEPTH = MD_E1 + 8, MD_VEL, MD_TIME, MD_SPRD,  /* MD_SPRD (Phreak-o-Mat): SPREAD, per block */
+       MD_FCUT, MD_RESO, MD_FENV, MD_FDEC, MD_FDRV,     /* Phreak, per block: vfilt.c's CUTOFF RESO ENV DEC DRIVE (none */
+       MD_ADEC, MD_KNOB1, MD_RATE2 = MD_KNOB1 + 4, MD_RATE3,   /* on another engine); ENV's DEC; the engine's KNOB 1..4 */
+       MD_N };                                          /* (HOME's); LFO 2's, LFO 3's RATE */
 /* (append-only: the stored values keep their meaning) */
-#define MD_BLOCK(d) ((d) < MD_VEL || (d) == MD_SPRD)           /* a per-track destination mod_begin applies (not VEL, TIME) */
+#define MD_BLOCK(d) ((d) < MD_VEL || (d) >= MD_SPRD)           /* a per-track destination mod_begin applies (not VEL, TIME) */
 _Static_assert(NELEM(N_MSRC) == MS_N && NELEM(N_MDST) == MD_N, "N_MSRC / N_MDST == MS_* / MD_*");
-_Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M4AMT + 1 == P_FM1_ATK, "matrix slots: 3 ids each");
+_Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11, "matrix slots: 3 ids each");
 #define NMSLOT 4u
 #define NMSLOT_ALL (NMSLOT + 1u)  /* + 1.8's AFTERTOUCH (VOICE 3): a slot of its own, its source AT (P_ATDST, P_ATAMT) */
+#define NMSLOT_LFO (NMSLOT_ALL + 3u)   /* + Phreak's LFOs' own DEST / DEPTH, a slot each (lfo_slot) */
 #define MS_VOICE(s) ((s) >= MS_ENV && (s) <= MS_RAND)             /* a value per voice */
 #define MS_BIPOLAR(s) ((s) == MS_LFO || (s) == MS_KEY || (s) == MS_RAND || (s) >= MS_SH)
 #define MD_ENGINE(d) ((d) >= MD_E1 && (d) < MD_E1 + 8)           /* E1..E8: P_E0..P_E7 */
@@ -70,13 +75,34 @@ static inline int32_t ms_amt(const int16_t *p, uint32_t k) { return k < NMSLOT ?
 /* the slots to look at: AFTERTOUCH's only while it routes (the matrix's own loops as before otherwise) */
 static inline uint32_t ms_n(const int16_t *p) { return NMSLOT + (p[P_ATDST] && p[P_ATAMT]); }
 
-/* the track parameter of a per-block destination */
-static uint32_t mod_param(uint32_t d)
+/* Phreak: the engine has vfilt.c's filter (EDIT 3 FILTER, EDIT 4 F.ENV) */
+static inline int mod_vf(const track_t *t)
+{
+#if FELUCCA_STAB
+    const engine_t *e = ENGINES[t->engine];
+    return e == &ENG_STAB || e == &ENG_CMPLX;
+#else
+    (void)t;
+    return 0;
+#endif
+}
+
+/* the track parameter of a per-block destination; 0xFF: none on this engine (F.CUT .. F.DRV without the filter) */
+static uint32_t mod_param(const track_t *t, uint32_t d)
 {
     static const uint8_t ID[MD_E1] = {[MD_PAN] = P_PAN, [MD_DIST] = P_DIST, [MD_CHO] = P_CHOR, [MD_DLY] = P_DLY,
                                       [MD_REV] = P_REV, [MD_RATE] = P_LRATE, [MD_VIB] = P_LD_PIT};
+    static const uint8_t VF[5] = {P_E8, P_E9, P_E10, P_E13, P_E11};   /* (vfilt.c VF_CUT RESO ENVAMT DEC DRIVE) */
     if (d == MD_SPRD)
         return P_SPRD;
+    if (d >= MD_FCUT && d <= MD_FDRV)
+        return mod_vf(t) ? VF[d - MD_FCUT] : 0xFFu;
+    if (d == MD_ADEC)
+        return P_DEC;
+    if (d >= MD_KNOB1 && d < MD_KNOB1 + 4u)
+        return ENGINES[t->engine]->knob[d - MD_KNOB1];
+    if (d == MD_RATE2 || d == MD_RATE3)
+        return d == MD_RATE2 ? P_L2RATE : P_L3RATE;
     return MD_ENGINE(d) ? P_E0 + d - MD_E1 : ID[d];
 }
 
@@ -88,8 +114,8 @@ typedef struct {                 /* a part's, while mix_part renders it (one per
     int32_t ldep;                /* DEPTH: the track LFO's gain (Q15; 32767 = none, track_render leaves it alone) */
     uint8_t vsrc[NMSLOT_ALL], vdst[NMSLOT_ALL];
     int8_t vamt[NMSLOT_ALL];
-    uint8_t kid[NMSLOT_ALL];     /* per-block: the parameter, its stored value */
-    int16_t keep[NMSLOT_ALL];
+    uint8_t kid[NMSLOT_LFO];     /* per-block: the parameter, its stored value */
+    int16_t keep[NMSLOT_LFO];
 } modw_t;
 #if FELUCCA_CPU2
 static modw_t mod_w[NTRK];
@@ -114,6 +140,17 @@ static int32_t mod_key(uint32_t note) { return clamp(((int32_t)note - 60) * 512,
 /* S&H: the value of the LFO's cycle (voice.c lfo_rand; 0 before its first one ends), bipolar */
 static int32_t mod_sh(const track_t *t) { return t->lfo_rnd ? (int32_t)(t->lfo_rnd >> 16) - 32768 : 0; }
 
+/* LFO n's output now (Q15, with its FADE; LFO 1 without the matrix's DEPTH) */
+static inline int32_t lfo_out(const track_t *t, uint32_t n)
+{
+    return n ? mulq15(t->lx[n - 1u].val, t->lx[n - 1u].fade) : mulq15(t->lfo_val, t->lfo_fade);
+}
+/* a source as AMP / TIME read it: an LFO with POL UNI is 0..1 (as ENV), not bipolar */
+static inline uint32_t ms_uni(const int16_t *p, uint32_t s)
+{
+    return (s == MS_LFO && p[P_LPOL]) || (s == MS_LFO2 && p[P_L2POL]) || (s == MS_LFO3 && p[P_L3POL]) ? MS_ENV : s;
+}
+
 /* source s of the track: the per-track ones, the per-voice ones of the latest note-on */
 static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
 {
@@ -124,6 +161,10 @@ static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
         return t->lfo_prev + (((mod_sh(t) - t->lfo_prev) * (int32_t)(t->lfo_ph >> 17)) >> 15);
     case MS_LFO:
         return lfo;
+    case MS_LFO2:
+        return lfo_out(t, 1);
+    case MS_LFO3:
+        return lfo_out(t, 2);
     case MS_ENV:
         return t->m_env;
     case MS_VEL:
@@ -173,7 +214,7 @@ static __attribute__((noinline)) int32_t mod_depth(const track_t *t, int32_t lfo
     for (k = 0; k < NMSLOT; k++) {
         uint32_t s = (uint32_t)p[P_M1SRC + 3u * k];
         if (p[P_M1DST + 3u * k] == MD_DEPTH && p[P_M1AMT + 3u * k] && s && s < MS_N)
-            g = mulq15(g, mod_gain(s == MS_LFO && p[P_LPOL] ? MS_ENV : s, mod_tsrc(t, s, lfo), p[P_M1AMT + 3u * k]));
+            g = mulq15(g, mod_gain(ms_uni(p, s), mod_tsrc(t, s, lfo), p[P_M1AMT + 3u * k]));
     }
     if (p[P_ATDST] == MD_DEPTH && p[P_ATAMT])           /* 1.8: AFTERTOUCH's */
         g = mulq15(g, mod_gain(MS_AT, mod_tsrc(t, MS_AT, lfo), p[P_ATAMT]));
@@ -187,7 +228,7 @@ static inline __attribute__((always_inline)) void mod_slot(track_t *t, modw_t *m
 {
     const int16_t *p = t->p;
     uint32_t j;
-    if (!s || !d || !a || s >= MS_N || (d >= MD_DEPTH && d != MD_SPRD))
+    if (!s || !d || !a || s >= MS_N || d >= MD_N || (d >= MD_DEPTH && d < MD_SPRD))
         return;
     if (d <= MD_AMP) {                                  /* per voice */
         mw->amp |= d == MD_AMP;
@@ -196,15 +237,19 @@ static inline __attribute__((always_inline)) void mod_slot(track_t *t, modw_t *m
             mw->vdst[mw->nv] = (uint8_t)d;
             mw->vamt[mw->nv++] = (int8_t)a;
         } else {                                        /* (a UNI LFO, 0..1, takes AMP as ENV does) */
-            mod_voice_add(s == MS_LFO && p[P_LPOL] ? MS_ENV : s, d, mod_tsrc(t, s, lfo), a, &mw->pit, &mw->cut,
+            mod_voice_add(ms_uni(p, s), d, mod_tsrc(t, s, lfo), a, &mw->pit, &mw->cut,
                           &mw->shp, &mw->gain);
         }
         return;
     }
     {                                                   /* per block: AMT 64 = the whole range */
-        uint32_t id = mod_param(d);
-        const param_desc_t *pd = id >= P_E0 ? eng_edit(ENGINES[t->engine], id - P_E0) : &TP[id];
-        int32_t x = mod_tsrc(t, s, lfo);
+        uint32_t id = mod_param(t, d);
+        const param_desc_t *pd;
+        int32_t x;
+        if (id >= P_COUNT)
+            return;
+        pd = id >= P_E0 ? eng_edit(ENGINES[t->engine], id - P_E0) : &TP[id];
+        x = mod_tsrc(t, s, lfo);
         for (j = 0; j < mw->nk && mw->kid[j] != id; j++)
             ;
         if (j == mw->nk) {
@@ -217,19 +262,40 @@ static inline __attribute__((always_inline)) void mod_slot(track_t *t, modw_t *m
     }
 }
 
+/* Phreak: LFO n's own slot (its DEST, params.c N_LDEST, by its DEPTH): the matrix's destination it is. CUTOFF: the
+ * filter's CUTOFF where the engine has vfilt.c's (F.CUT), else the voices' cutoff (CUT); DRIVE: the filter's, else
+ * the track's DIST; LEVEL: the voices' amplitude (AMP: a tremolo, smooth over the block); RESO F.ENV F.DEC: none
+ * without the filter. 0: none */
+static uint32_t lfo_dst(const track_t *t, uint32_t n)
+{
+    static const uint8_t D[20] = {MD_OFF, MD_PITCH, MD_CUT, MD_RESO, MD_FENV, MD_FDEC, MD_FDRV, MD_ADEC, MD_PAN,
+                                  MD_AMP, MD_SPRD, MD_DLY, MD_REV, MD_KNOB1, MD_KNOB1 + 1, MD_KNOB1 + 2,
+                                  MD_KNOB1 + 3, MD_RATE, MD_RATE2, MD_RATE3};
+    uint32_t v = (uint32_t)t->p[LFO_ID[n][8]], d;
+    if (!t->p[LFO_ID[n][9]] || v >= NELEM(D))
+        return 0;
+    d = D[v];
+    if (d == MD_CUT && mod_vf(t))
+        return MD_FCUT;
+    if (d == MD_FDRV && !mod_vf(t))
+        return MD_DIST;
+    return d;
+}
+
 /* before a part's block (fx.c mix_part): the per-track offsets, the per-block destinations into t->p.
  * 0 = no slot active (then nothing changed) */
 static __attribute__((noinline)) int mod_begin(track_t *t)
 {
     const int16_t *p = t->p;
-    int32_t lfo, off[NMSLOT_ALL];
+    int32_t lfo, off[NMSLOT_LFO];
     uint32_t k, j, at = p[P_ATDST] && p[P_ATAMT] && MD_BLOCK(p[P_ATDST]);
+    uint32_t ld = (p[P_L1DEST] && p[P_L1DEPTH]) | (p[P_L2DEST] && p[P_L2DEPTH]) | (p[P_L3DEST] && p[P_L3DEPTH]);
     modw_t *mw = &MOD(t);
     mw->on = 0;
     for (k = 0; k < NMSLOT; k++)                        /* (VEL and TIME: at the notes, not here) */
         if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k] && MD_BLOCK(p[P_M1DST + 3u * k]))
             break;
-    if (k == NMSLOT && !at)
+    if (k == NMSLOT && !at && !ld)
         return 0;
     lfo = mulq15(t->lfo_val, t->lfo_fade);              /* (the LFO of the block before: track_render ticks it) */
     mw->on = 1;
@@ -244,6 +310,9 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
         mod_slot(t, mw, off, lfo, (uint32_t)p[P_M1SRC + 3u * k], (uint32_t)p[P_M1DST + 3u * k], p[P_M1AMT + 3u * k]);
     if (at)                                             /* 1.8: AFTERTOUCH's */
         mod_slot(t, mw, off, lfo, MS_AT, (uint32_t)p[P_ATDST], p[P_ATAMT]);
+    if (ld)                                             /* Phreak: the LFOs' own DEST / DEPTH */
+        for (k = 0; k < 3u; k++)
+            mod_slot(t, mw, off, lfo, k ? MS_LFO2 + k - 1u : MS_LFO, lfo_dst(t, k), p[LFO_ID[k][9]]);
     for (j = 0; j < mw->nk; j++) {
         uint32_t id = mw->kid[j];
         const param_desc_t *pd = id >= P_E0 ? eng_edit(ENGINES[t->engine], id - P_E0) : &TP[id];
@@ -323,7 +392,7 @@ static __attribute__((noinline)) int32_t mod_at_note(const track_t *t, uint32_t 
         if (d == MD_VEL) {
             sum += (((x * a) >> 6) * 127) >> 15;
         } else {
-            int32_t u = MS_BIPOLAR(s) && !(s == MS_LFO && p[P_LPOL]) ? (x + 32768) >> 1 : x;
+            int32_t u = MS_BIPOLAR(s) && ms_uni(p, s) == s ? (x + 32768) >> 1 : x;
             u = clamp(u, 0, 32767);
             sum += a > 0 ? (u * a) >> 6 : ((32767 - u) * -a) >> 6;
         }
@@ -378,6 +447,12 @@ static __attribute__((noinline)) void mod_midi(track_t *t, uint32_t st, uint32_t
 static const char *mod_dst_name(const track_t *t, int32_t v)
 {
     v = clamp(v, 0, MD_N - 1);
+    if (v >= MD_KNOB1 && v < MD_KNOB1 + 4) {           /* Phreak: KNOB n by its parameter's label */
+        uint32_t id = mod_param(t, (uint32_t)v);
+        const char *l = id < P_COUNT ? track_desc(t, id)->label : 0;
+        if (l && l[0] && l[0] != '-')
+            return l;
+    }
     if (MD_ENGINE(v)) {
         const char *l = track_desc(t, P_E0 + (uint32_t)(v - MD_E1))->label;
         if (l && l[0] && l[0] != '-')

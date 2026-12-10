@@ -48,7 +48,7 @@ typedef struct {
 enum {                          /* per-track parameters */
     P_LEVEL,
     P_ATK, P_DEC, P_SUS, P_REL,
-    P_ED_FLT, P_ED_PIT, P_ED_SHP, P_ED_FX,     /* P_ED_FX: unused, kept for the formats / protocol */
+    P_ED_FLT, P_ED_PIT, P_ED_SHP, P_L1MODE,    /* Phreak: P_ED_FX's place (its id retired): LFO 1's MODE */
     P_LRATE, P_LWAVE, P_LPHASE, P_LFADE,
     P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP,
     P_AMODE, P_ARATE, P_AOCT, P_AGATE,
@@ -63,10 +63,13 @@ enum {                          /* per-track parameters */
     P_M2SRC, P_M2DST, P_M2AMT,                 /* new common parameters go just before P_E0 (user presets */
     P_M3SRC, P_M3DST, P_M3AMT,                 /* and projects map by count) */
     P_M4SRC, P_M4DST, P_M4AMT,
-    P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_REL, P_FM1_LEVEL,
-    P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, P_FM2_REL, P_FM2_LEVEL,
-    P_FM3_ATK, P_FM3_DEC, P_FM3_SUS, P_FM3_REL, P_FM3_LEVEL,
-    P_FM4_ATK, P_FM4_DEC, P_FM4_SUS, P_FM4_REL, P_FM4_LEVEL,
+    /* Phreak: the places of DIGITAL's OP ENV values (P_FM1_ATK .. P_FM4_LEVEL, their ids retired: param_ids.h) hold
+     * Phreak's LFOs (voice.c lfo_*): LFO 1's DEST DEPTH STEP, LFO 2 and LFO 3 each RATE WAVE PHASE FADE SYNC TRIG POL
+     * MODE DEST DEPTH STEP (LFO 3's last five just before P_E0). The editor protocol names a parameter by its place
+     * in 7 bits: the count stays below 128 */
+    P_L1DEST, P_L1DEPTH, P_L1STEP,
+    P_L2RATE, P_L2WAVE, P_L2PHASE, P_L2FADE, P_L2SYNC, P_L2TRIG, P_L2POL, P_L2MODE, P_L2DEST, P_L2DEPTH, P_L2STEP,
+    P_L3RATE, P_L3WAVE, P_L3PHASE, P_L3FADE, P_L3SYNC, P_L3TRIG,
     P_CHRD, P_VOIC,                            /* chord keys (chord.c): one key plays a chord; its voicing */
     P_LN0, P_LN1, P_LN2, P_LN3, P_LN4, P_LN5, P_LN6, P_LN7,   /* DRUM lane levels (eng_drum.c, #97): KICK .. BELL */
     P_LSYNC, P_LTRIG, P_LPOL,                  /* 1.2 (#154): LFO SYNC (OFF, a note value), TRIG (NOTE, FREE), POL (BI, UNI) */
@@ -76,10 +79,12 @@ enum {                          /* per-track parameters */
     P_FTYPE,                                   /* 1.5 (#104): ANALOG's filter TYPE, LP (as before) / BP / HP (eng_analog.c) */
     P_ESYNC,                                   /* 1.5 (#175): ENV SYNC: ATK DEC REL as note values of the tempo (voice.c) */
     P_ATSNS, P_ATDST, P_ATAMT,                 /* 1.8: AFTERTOUCH: the keys' pressure (keytouch.c) and its routing (mod.c) */
+    P_L3POL, P_L3MODE, P_L3DEST, P_L3DEPTH, P_L3STEP,   /* Phreak: LFO 3's rest (see P_L1DEST) */
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
     P_E8, P_E9, P_E10, P_E11, P_E12, P_E13, P_E14, P_E15,   /* Phreak: EDIT 3 / EDIT 4 (engines that have them) */
     P_COUNT
 };
+_Static_assert(P_COUNT <= 128, "the editor protocol names a parameter by its place, in 7 bits (editor.c ed_b)");
 
 enum {                          /* global parameters */
     G_BPM, G_SWING, G_CLOCK, G_TUNE,
@@ -241,18 +246,31 @@ typedef struct { uint8_t place, param; int8_t value; } motion_event_t;
 typedef struct { uint8_t count, on, rsv[2]; motion_event_t event[MOTION_MAX]; } motion_store_t;
 _Static_assert(sizeof(motion_store_t) == 388u, "motion disk layout (FUN10)");
 
+/* Phreak: LFO 2 and LFO 3's state (voice.c lfo_x_tick): as LFO 1's lfo_* fields; their S&H their own generator */
+typedef struct {
+    uint32_t ph;                 /* the phase */
+    int32_t val;                 /* the wave (Q15; POL UNI 0..1), before FADE */
+    int32_t fade;                /* FADE's ramp after a fresh phrase (Q15) */
+    uint32_t rnd;                /* the S&H value of this cycle (its own xorshift) */
+    int16_t prev;                /* .. of the cycle before (WAVE SRND glides from it) */
+    uint8_t done;                /* MODE ONE: its cycle has run */
+    uint8_t rsv;
+} lfo_t;
+
 typedef struct track {
     int16_t p[P_COUNT];
     uint8_t engine, preset;      /* engine: what the audio ISR renders */
     uint8_t eng_req;             /* engine the UI asked for (the ISR switches at a block start) */
     uint8_t user;                /* user preset slot + 1 the sound came from (UI), 0 = none */
     voice_t v[NVOICE];
-    /* LFO */
+    /* LFO 1 */
     uint32_t lfo_ph;
     int32_t lfo_val;             /* Q15 */
     int32_t lfo_fade;            /* Q15 ramp after note-on */
     uint32_t lfo_rnd;
     int16_t lfo_prev;            /* the S&H value of the cycle before (mod.c SLEW glides from it to lfo_rnd's) */
+    uint8_t lfo_done;            /* MODE ONE: its one cycle has run (it holds its last value) */
+    lfo_t lx[2];                 /* Phreak: LFO 2, LFO 3 (voice.c lfo_x_tick) */
     /* keyboard / arp input: held notes in press order */
     uint8_t held[16];
     uint8_t nheld;
@@ -305,9 +323,9 @@ typedef struct track {
     uint8_t lfo_wrap;            /* the LFO's phase wrapped this block: its S&H is drawn after the parts (voice.c) */
     uint32_t esync_k[3];         /* ATK's step, DEC's and REL's coefficient (Q16) this block (voice.c esync_coef) */
     uint8_t spread_on;           /* SPREAD this block (fx.c mix_part, voice.c track_render) */
-    uint8_t rsv_sz[15];          /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH grew it by 14) */
+    uint8_t rsv_sz[11];          /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH grew it by 14, Phreak's LFOs) */
 #else
-    uint8_t rsv_sz[12];          /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH took 2 of it) */
+    uint8_t rsv_sz[8];          /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH took 2 of it; Phreak's LFOs) */
 #endif
     int16_t armp, aholdp;        /* P_AMODE / P_AHOLD as last seen by the ISR */
     /* engine switch (voice.c engine_block): the old engine's voices fade out, then it switches */

@@ -190,7 +190,7 @@ int main(void)
                 for (i = 0; i < P_COUNT; i++) {
                     const param_desc_t *d = param_desc_of(ENGI_DIGITAL, i);
                     if (i == P_ATK || i == P_DEC || i == P_SUS || i == P_REL || i == P_ED_FLT ||
-                        (i >= P_FM1_ATK && i <= P_FM4_LEVEL && (c & 1u)) || (i >= P_E0 && i < P_E7)) {
+                        (i >= P_E0 && i < P_E7)) {
                         seed = seed * 1103515245u + 12345u;
                         p[i] = (int16_t)(d->min + (int32_t)((seed >> 8) % (uint32_t)(d->max - d->min + 1)));
                     }

@@ -35,7 +35,7 @@ static uint32_t fm4_convert_ref(int16_t *p, uint8_t *v)
     v[FP_ALG] = FM4_ALG[alg].alg;
     car = fm6_carriers(v[FP_ALG]);
     for (k = 0; k < 4u; k++) {
-        const int16_t *e = &p[P_FM1_ATK + k * 5u];
+        const int16_t *e = FM4_OPE;                   /* (Phreak: DIGITAL's OP ENV values retired, their defaults) */
         uint32_t slot = 6u - FM4_ALG[alg].op[k], share = FM4_ALG[alg].share[k], r;
         uint8_t *o = v + slot * FP_OP;
         int flat = !e[0] && !e[1] && e[2] == 127 && !e[3];
@@ -152,8 +152,6 @@ static uint32_t fm4_convert_ref(int16_t *p, uint8_t *v)
     for (k = 0; k < 7u; k++)                           /* FM6's macros: the patch as it is */
         p[P_E0 + k] = 0;
     p[P_E7] = FM4_TO_FM6[near];
-    for (k = P_FM1_ATK; k <= P_FM4_LEVEL; k++)
-        p[k] = (k - P_FM1_ATK) % 5u == 2u || (k - P_FM1_ATK) % 5u == 4u ? 127 : 0;
     return FM4_TO_FM6[near];
 }
 
@@ -215,9 +213,6 @@ int main(void)
                     p[P_ED_FLT] = (int16_t)fenv;
                     p[P_SUS] = SUS[s];
                     p[P_ATK] = ATK[a];
-                    if ((idx + (int32_t)a) & 1)            /* half of them with the op envelopes varied */
-                        for (i = P_FM1_ATK; i <= P_FM4_LEVEL; i++)
-                            p[i] = rnd_in(i);
                     p[P_E5] = rnd_in(P_E5);
                     p[P_E6] = (int16_t)(s & 1u ? rnd_in(P_E6) : 0);
                     diff += !same(p);
@@ -228,11 +223,6 @@ int main(void)
     for (k = 0; k < 400000u; k++) {
         for (i = 0; i < P_COUNT; i++)
             p[i] = rnd_in(i);
-        if (k & 1u)                                    /* the flat default op envelope (0 0 127 0) half the time */
-            for (i = 0; i < 4u; i++) {
-                p[P_FM1_ATK + i * 5u] = p[P_FM1_ATK + i * 5u + 1u] = p[P_FM1_ATK + i * 5u + 3u] = 0;
-                p[P_FM1_ATK + i * 5u + 2u] = 127;
-            }
         if ((k & 6u) == 2u)                            /* and INDEX + FLT ENV == 0 often */
             p[P_ED_FLT] = (int16_t)-clamp(p[P_E4], 0, 64);
         diff += !same(p);

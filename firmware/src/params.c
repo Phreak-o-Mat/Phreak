@@ -1,12 +1,29 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Parameter descriptors, formatting and the page table. */
-static const char *const N_LWAVE[] = {"SIN", "TRI", "SAW", "SQR", "S&H"};
+static const char *const N_LWAVE[] = {"SIN", "TRI", "SAW", "SQR", "S&H", "SRND", "EXP+", "EXP-"};   /* (append-only;
+                                                       * Phreak: SRND S&H gliding, EXP+ rising faster, EXP- a decay) */
 /* LFO 2 (1.2, #154). SYNC: OFF (RATE), or one cycle per note value of the tempo, longest first (LSYNC_DIV: its N_DIV);
  * TRIG: NOTE restarts it at PHS on a fresh phrase (as before), FREE never; POL: BI -1..+1 (as before), UNI 0..+1 */
-static const char *const N_LSYNC[] = {"OFF", "4BAR", "2BAR", "1/1", "1/2", "1/4", "1/8", "8T", "1/16", "16T", "1/32"};
+static const char *const N_LSYNC[] = {"OFF", "4BAR", "2BAR", "1/1", "1/2", "1/4", "1/8", "8T", "1/16", "16T", "1/32",
+                                     "8BAR", "16BAR", "1/4D", "1/8D", "1/16D", "4T"};   /* (Phreak: 8BAR .. appended) */
 static const uint8_t LSYNC_DIV[11] = {0, 9, 8, 7, 6, 0, 1, 4, 2, 5, 3};
-static const char *const N_LTRIG[] = {"NOTE", "FREE"};
+/* Phreak's appended SYNC values (11..): the cycle in quarter notes, num / den (voice.c lfo_sync_inc) */
+static const uint8_t LSYNC_Q[6][2] = {{32, 1}, {64, 1}, {3, 2}, {3, 4}, {3, 8}, {2, 3}};
+static const char *const N_LTRIG[] = {"NOTE", "FREE", "BAR"};   /* Phreak: BAR, from PHS on each bar's first beat */
+/* Phreak: the LFOs' MODE, DEST (where its own DEPTH goes: mod.c lfo_dst), STEP (the cycle in STEP equal steps) */
+static const char *const N_LMODE[] = {"LOOP", "ONE"};
+static const char *const N_LDEST[] = {"OFF", "PITCH", "CUTOFF", "RESO", "F.ENV", "F.DEC", "DRIVE", "A.DEC", "PAN",
+                                      "LEVEL", "SPREAD", "DELAY", "REVERB", "KNOB1", "KNOB2", "KNOB3", "KNOB4",
+                                      "RATE1", "RATE2", "RATE3"};
+static const char *const N_LSTEP[] = {"OFF", "2", "3", "4", "6", "8", "12", "16", "24", "32"};
+static const uint8_t LSTEP_N[10] = {0, 2, 3, 4, 6, 8, 12, 16, 24, 32};
+/* each LFO's parameters: RATE WAVE PHS FADE SYNC TRIG POL MODE DEST DEPTH STEP (voice.c LK_*) */
+static const uint8_t LFO_ID[3][11] = {
+    {P_LRATE, P_LWAVE, P_LPHASE, P_LFADE, P_LSYNC, P_LTRIG, P_LPOL, P_L1MODE, P_L1DEST, P_L1DEPTH, P_L1STEP},
+    {P_L2RATE, P_L2WAVE, P_L2PHASE, P_L2FADE, P_L2SYNC, P_L2TRIG, P_L2POL, P_L2MODE, P_L2DEST, P_L2DEPTH, P_L2STEP},
+    {P_L3RATE, P_L3WAVE, P_L3PHASE, P_L3FADE, P_L3SYNC, P_L3TRIG, P_L3POL, P_L3MODE, P_L3DEST, P_L3DEPTH, P_L3STEP},
+};
 static const char *const N_LPOL[] = {"BI", "UNI"};
 static const char *const N_AMODE[] = {"OFF", "UP", "DN", "UPDN", "RND", "ORD", "REPEAT",   /* (append-only: seq.c AM_*) */
                                        "DNUP", "UP+8", "CONV", "DIVG", "PINKY", "THUMB", "WALK", "CHORD"};
@@ -67,9 +84,12 @@ static const char *const N_IRATE[] = {"689", "919", "1.1k", "1.4k", "1.8k", "2.2
 /* modulation matrix (mod.c): sources, destinations (E1..E8 = P_E0..P_E7: shown with the engine's labels).
  * Append-only (stored values keep their meaning): S&H SLEW and DEPTH (#132) came after EXPR and E8; VEL and TIME
  * (1.5.6, #213: at the note) after DEPTH */
-static const char *const N_MSRC[] = {"OFF", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "S&H", "SLEW"};
+static const char *const N_MSRC[] = {"OFF", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "S&H", "SLEW",
+                                     "LFO2", "LFO3"};   /* (Phreak: LFO 2, LFO 3) */
 static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "DIST", "CHO", "DLY", "REV", "RATE",
-                                     "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "DEPTH", "VEL", "TIME", "SPRD"};
+                                     "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "DEPTH", "VEL", "TIME", "SPRD",
+                                     "F.CUT", "RESO", "F.ENV", "F.DEC", "F.DRV", "A.DEC", "KNOB1", "KNOB2", "KNOB3",
+                                     "KNOB4", "RATE2", "RATE3"};   /* (Phreak: F.CUT .. RATE3; F.*: vfilt.c's engines) */
 /* 1.8: AFTERTOUCH SENS, the keys' pressure (keytouch.c): OFF (the keys send none; the routing still takes MIDI's), 1 the
  * firmest lean for full pressure .. 10 the lightest */
 static const char *const N_ATSNS[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"};
@@ -93,7 +113,6 @@ static const param_desc_t TP[P_COUNT] = {
     [P_ED_FLT] = PD("FLT", F_BIPCT, -64, 63, 0),
     [P_ED_PIT] = PD("PIT", F_BIPCT, -64, 63, 0),
     [P_ED_SHP] = PD("SHP", F_BIPCT, -64, 63, 0),
-    [P_ED_FX] = PD("FX", F_BIPCT, -64, 63, 0),
     [P_LRATE] = PD("RATE", F_LFOHZ, 0, 127, 60),
     [P_LWAVE] = PE("WAVE", N_LWAVE, 0),
     [P_LPHASE] = PD("PHS", F_INT, 0, 127, 0),
@@ -138,16 +157,6 @@ static const param_desc_t TP[P_COUNT] = {
                  [P_M##k##AMT] = PD("AMT" #k, F_BIPCT, -64, 63, 0)
     MSLOT(1), MSLOT(2), MSLOT(3), MSLOT(4),
 #undef MSLOT
-/* the OP ENV / OP LEVEL values of DIGITAL (ids 61..80): with FELUCCA_FM4 its operator envelopes; without it
- * inert, on no page and in no editor layout, read only when a DIGITAL sound converts (fm4_convert.c). Their labels
- * stay: the editor's library files key parameters by label ("ATK#2" ..), so an old file's values still find them */
-#define FMOP(k) [P_FM##k##_ATK] = PD("ATK", F_TIME, 0, 127, 0), \
-                [P_FM##k##_DEC] = PD("DEC", F_TIME, 0, 127, 0), \
-                [P_FM##k##_SUS] = PD("SUS", F_PCT, 0, 127, 127), \
-                [P_FM##k##_REL] = PD("REL", F_TIME, 0, 127, 0), \
-                [P_FM##k##_LEVEL] = PD("LVL", F_PCT, 0, 127, 127)
-    FMOP(1), FMOP(2), FMOP(3), FMOP(4),
-#undef FMOP
     [P_CHRD] = PE("CHRD", N_CHRD, 0),
     [P_VOIC] = PE("VOIC", N_VOIC, 0),
 /* the DRUM engine's lane levels (eng_drum.c, #97): 100 % = the kit as designed (the sound before 1.1) */
@@ -173,6 +182,21 @@ static const param_desc_t TP[P_COUNT] = {
      * DEST OFF = as before */
     [P_ATSNS] = PE("AT", N_ATSNS, 0),
     [P_ATDST] = PE("ATDST", N_MDST, 0),
+    /* Phreak: LFO 1's new values (OFF / LOOP: as before), LFO 2 and LFO 3 (DEST OFF: nothing; voice.c, mod.c) */
+    [P_L1MODE] = PE("MODE", N_LMODE, 0),
+    [P_L1DEST] = PE("DEST", N_LDEST, 0),
+    [P_L1DEPTH] = PD("DEPTH", F_BIPCT, -64, 63, 0),
+    [P_L1STEP] = PE("STEP", N_LSTEP, 0),
+#define LFOX(n) \
+    [P_L##n##RATE] = PD("RATE", F_LFOHZ, 0, 127, 60), [P_L##n##WAVE] = PE("WAVE", N_LWAVE, 0), \
+    [P_L##n##PHASE] = PD("PHS", F_INT, 0, 127, 0), [P_L##n##FADE] = PD("FADE", F_TIME, 0, 127, 0), \
+    [P_L##n##SYNC] = PE("SYNC", N_LSYNC, 0), [P_L##n##TRIG] = PE("TRIG", N_LTRIG, 0), \
+    [P_L##n##POL] = PE("POL", N_LPOL, 0), [P_L##n##MODE] = PE("MODE", N_LMODE, 0), \
+    [P_L##n##DEST] = PE("DEST", N_LDEST, 0), [P_L##n##DEPTH] = PD("DEPTH", F_BIPCT, -64, 63, 0), \
+    [P_L##n##STEP] = PE("STEP", N_LSTEP, 0)
+    LFOX(2),
+    LFOX(3),
+#undef LFOX
     [P_ATAMT] = PD("ATAMT", F_BIPCT, -64, 63, 0),
 };
 
@@ -239,15 +263,12 @@ static const param_desc_t GP[G_COUNT] = {
 static const uint8_t PARAM_ID1[P_COUNT] = { PARAM_IDS(PARAM_ID_AT) };
 #undef PARAM_ID_AT
 static uint32_t param_id(uint32_t p) { return p < P_COUNT && PARAM_ID1[p] ? PARAM_ID1[p] - 1u : 0xFFu; }
-/* the P_* parameter of a stable id, P_COUNT: none this firmware has */
-static uint32_t param_of_id(uint32_t id)
-{
-    uint32_t p;
-    for (p = 0; p < P_COUNT; p++)
-        if (PARAM_ID1[p] == id + 1u)
-            return p;
-    return P_COUNT;
-}
+/* the P_* parameter of a stable id, P_COUNT: none this firmware has. A table (the ISR's MIDI LEARN reads it too:
+ * midi_control.c ml_id); Phreak's LFOs made a common parameter's id differ from its place */
+#define PARAM_OF_ID_AT(p, id) [id] = (p) + 1u,
+static const uint8_t PARAM_OF_ID1[256] = { PARAM_IDS(PARAM_OF_ID_AT) };
+#undef PARAM_OF_ID_AT
+static uint32_t param_of_id(uint32_t id) { return id < 256u && PARAM_OF_ID1[id] ? PARAM_OF_ID1[id] - 1u : P_COUNT; }
 
 static const param_desc_t PD_NONE = PD("-", F_INT, 0, 0, 0);
 static const param_desc_t *eng_edit(const engine_t *e, uint32_t k)
@@ -481,9 +502,18 @@ static const page_t PAGES[] = {
     {"ENV", FAM_ENV, SC_TRACK, GR_ADSR, {P_ATK, P_DEC, P_SUS, P_REL}},
     {"ENV DEST", FAM_ENV, SC_TRACK, GR_NONE, {P_ED_FLT, P_ED_PIT, P_ED_SHP, P_ESYNC}},   /* (P_ED_FX: nothing reads it);
                                                                              * 1.5: ESYNC, ENV's times as note values */
-    {"LFO", FAM_LFO, SC_TRACK, GR_LFO, {P_LRATE, P_LWAVE, P_LPHASE, P_LFADE}},
-    {"LFO 2", FAM_LFO, SC_TRACK, GR_LFO, {P_LSYNC, P_LTRIG, P_LPOL, 0xFF}},   /* 1.2: SYNC TRIG POL */
-    {"LFO DEST", FAM_LFO, SC_TRACK, GR_NONE, {P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP}},
+    /* Phreak: three LFOs, three pages each (RATE WAVE DEST DEPTH; SYNC TRIG MODE PHS; FADE POL STEP), LFO 1's fixed
+     * depths (Felucca's LFO DEST) after its own */
+    {"LFO 1", FAM_LFO, SC_TRACK, GR_LFO, {P_LRATE, P_LWAVE, P_L1DEST, P_L1DEPTH}},
+    {"LFO 1 B", FAM_LFO, SC_TRACK, GR_LFO, {P_LSYNC, P_LTRIG, P_L1MODE, P_LPHASE}},
+    {"LFO 1 C", FAM_LFO, SC_TRACK, GR_LFO, {P_LFADE, P_LPOL, P_L1STEP, 0xFF}},
+    {"LFO 1 FIX", FAM_LFO, SC_TRACK, GR_LFO, {P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP}},
+    {"LFO 2", FAM_LFO, SC_TRACK, GR_LFO, {P_L2RATE, P_L2WAVE, P_L2DEST, P_L2DEPTH}},
+    {"LFO 2 B", FAM_LFO, SC_TRACK, GR_LFO, {P_L2SYNC, P_L2TRIG, P_L2MODE, P_L2PHASE}},
+    {"LFO 2 C", FAM_LFO, SC_TRACK, GR_LFO, {P_L2FADE, P_L2POL, P_L2STEP, 0xFF}},
+    {"LFO 3", FAM_LFO, SC_TRACK, GR_LFO, {P_L3RATE, P_L3WAVE, P_L3DEST, P_L3DEPTH}},
+    {"LFO 3 B", FAM_LFO, SC_TRACK, GR_LFO, {P_L3SYNC, P_L3TRIG, P_L3MODE, P_L3PHASE}},
+    {"LFO 3 C", FAM_LFO, SC_TRACK, GR_LFO, {P_L3FADE, P_L3POL, P_L3STEP, 0xFF}},
     {"MOD", FAM_LFO, SC_TRACK, GR_MOD, {0xFF, P_M1SRC, P_M1DST, P_M1AMT}},   /* KNOB 1: the slot (mod_ui_slot) */
     {"FX", FAM_FX, SC_TRACK, GR_FX, {P_DIST, P_CHOR, P_DLY, P_REV}},
     {"SLICER", FAM_FX, SC_TRACK, GR_SLCR, {P_SLCR, P_SLPAT, P_SLRATE, P_SLDEPTH}},
@@ -504,11 +534,6 @@ static const page_t PAGES[] = {
     {"OPERATOR", FAM_EDIT, SC_TRACK, GR_FMOP, {0xFF, 0xFF, 0xFF, 0xFF}},    /* FM6 only: KNOB 1 the operator, then its */
     {"OP ENV", FAM_EDIT, SC_TRACK, GR_FMENV, {0xFF, 0xFF, 0xFF, 0xFF}},     /* bytes of the track's patch (ui_fm6op.c): */
     {"OPERATOR 2", FAM_EDIT, SC_TRACK, GR_FMOP2, {0xFF, 0xFF, 0xFF, 0xFF}}, /* CRS FINE LEVEL / STG RATE LEVEL / MODE DTUN VEL */
-    {"OP1 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_REL}},
-    {"OP2 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, P_FM2_REL}},
-    {"OP3 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM3_ATK, P_FM3_DEC, P_FM3_SUS, P_FM3_REL}},
-    {"OP4 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM4_ATK, P_FM4_DEC, P_FM4_SUS, P_FM4_REL}},
-    {"OP LEVEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_LEVEL, P_FM2_LEVEL, P_FM3_LEVEL, P_FM4_LEVEL}},
     {"VOICE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, P_GLIDE, P_GLMODE, P_PRIO}},
     {"VOICE 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_ALLOC, P_DETUNE, P_PAN, P_MUTE}},
     {"VOICE 3", FAM_EDIT, SC_TRACK, GR_NONE, {P_SPRD, P_ATSNS, P_ATDST, P_ATAMT}},   /* #148: SPREAD; 1.8: AFTERTOUCH */

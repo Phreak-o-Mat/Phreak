@@ -1021,12 +1021,19 @@ color2 = (3, 4, 10), ...
 
 ## Phreak: every parameter, stable ids (82)
 
-Phreak's editor protocol carries every track parameter: `INFO`'s count is P_COUNT (122: the common parameters, then
-the engine's sixteen, P_E0..P_E15, EDIT 1..4), and `DUMP`, `TRACK_DUMP`, `DESC`, `GET` / `SET`, `TRACK_PARAM`, `UP_GET` /
-`UP_PUT` and `LEARN_*` take all of them (an engine parameter an engine does not have: DESC `-`, min = max = 0). The wire ids
-stay the firmware's P_* indices (they fit 7 bits); what a parameter **is** across firmware versions is its stable id
-(`firmware/src/param_ids.h`, 0..255: a common parameter's id is its index, P_E0 + k is 192 + k; an id is never moved
-or given to another parameter). The device's own stores (projects PHR1, user presets PHU1, MIDI LEARN) keep stable ids.
+Phreak's editor protocol carries every track parameter: `INFO`'s count is P_COUNT (127: the common parameters, then
+the engine's sixteen, P_E0..P_E15 at 111..126, EDIT 1..4), and `DUMP`, `TRACK_DUMP`, `DESC`, `GET` / `SET`, `TRACK_PARAM`,
+`UP_GET` / `UP_PUT` and `LEARN_*` take all of them (an engine parameter an engine does not have: DESC `-`, min = max = 0).
+The wire ids stay the firmware's P_* indices, in 7 bits (P_COUNT stays below 128); what a parameter **is** across firmware
+versions is its stable id (`firmware/src/param_ids.h`, 0..255: P_E0 + k is 192 + k; an id is never moved or given to
+another parameter). The device's own stores (projects PHR1, user presets PHU1, MIDI LEARN) keep stable ids.
+
+**The three LFOs (Phreak):** the places of `P_ED_FX` (8) and of DIGITAL's OP ENV values (61..80) hold the LFOs, their old
+ids retired: place 8 is LFO 1's MODE (id 106), 61..80 LFO 1's DEST DEPTH STEP, LFO 2's RATE WAVE PHS FADE SYNC TRIG POL
+MODE DEST DEPTH STEP, LFO 3's RATE .. TRIG (ids 107..126), 106..110 LFO 3's POL MODE DEST DEPTH STEP (127..131); every
+other common parameter's id is its place. `DESC` sends an enum's names up to 48 (Phreak: the matrix's DST has 36; 24
+before). The web editor numbers a repeated label (`SYNC#2`) in stable id order, so an older file's keys still name the
+same parameters; a Felucca file's FX and OP ENV values land nowhere.
 INFO ends with `49 01 P_COUNT`; then:
 
 | cmd | Request args | Reply args |

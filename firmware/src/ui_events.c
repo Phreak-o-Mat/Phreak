@@ -57,7 +57,7 @@ static int ev_id_ok(const track_t *t, uint32_t id)
     const param_desc_t *d;
     if (ev_sid(id))
         return 1;
-    if (id >= P_COUNT || !motion_param(id) || id == P_ED_FX || (id >= P_FM1_ATK && id <= P_FM4_LEVEL))
+    if (id >= P_COUNT || !motion_param(id))
         return 0;
     if (id >= P_LN0 && id <= P_LN7)
         return drum_track(t);
@@ -68,7 +68,10 @@ static int ev_id_ok(const track_t *t, uint32_t id)
  * would say two things (ENV ATK, ENV FLT: ENV DEST's, LFO FLT: LFO DEST's) */
 static void ev_name(const track_t *t, uint32_t id, char *b)
 {
-    const char *pre = id >= P_ATK && id <= P_ED_SHP ? "ENV " : id >= P_LRATE && id <= P_LD_AMP ? "LFO " : "";
+    const char *pre = id >= P_ATK && id <= P_ED_SHP ? "ENV " : (id >= P_LRATE && id <= P_LD_AMP) || id == P_L1DEPTH ? "LFO "
+                      : id == P_L2RATE || id == P_L2WAVE || id == P_L2PHASE || id == P_L2FADE || id == P_L2DEPTH ? "LFO2 "
+                      : id == P_L3RATE || id == P_L3WAVE || id == P_L3PHASE || id == P_L3FADE || id == P_L3DEPTH ? "LFO3 " : "";
+                                                     /* (Phreak's LFOs: the values automation takes, motion.c) */
     if (ev_sid(id)) {
         str_cpy(b, id == EV_CHANCE ? "CHANCE" : id == EV_RATCH ? "RATCH" : id == EV_VEL ? "VEL" : "NUDGE", 12);
         return;

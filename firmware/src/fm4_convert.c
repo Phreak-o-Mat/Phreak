@@ -32,7 +32,7 @@
  *                                  (FDBK x 0.0158 cycles of op 4's sine, whatever its level) over that operator's
  *                                  output at the sustain, rounded. From FDBK 20 (FM4_FB_NOISE: DIGITAL's op 4 turns
  *                                  to noise) the operator is held up by at most 18 dB so that FM6's gets there too
- *   op ATK DEC SUS REL LEVEL       (P_FM1_ATK .. P_FM4_LEVEL, the OP ENV pages) the op's EG on top of the above:
+ *   op ATK DEC SUS REL LEVEL       (DIGITAL's OP ENV values: Phreak retired them, FM4_OPE's defaults) the op's EG on top of the above:
  *                                  attack the longer one, decay towards the product of the sustains over the
  *                                  longer decay, release in parallel (1 / (1 / a + 1 / b)), REL 0 a cut; LEVEL
  *                                  the output level. The flat default (0 0 127 0) changes nothing (as DIGITAL)
@@ -208,6 +208,9 @@ static uint32_t fm4_nearest(const int16_t *e)
 
 /* p: a track's values as DIGITAL has them (P_COUNT) -> v: its FM6 patch (FP_SIZE + 1 bytes); p's EDIT values become
  * FM6's (see the top) and the OP ENV values their defaults. -> the FM6 factory preset of PTCH */
+/* DIGITAL's OP ENV values as every preset had them (Phreak retired the parameters: ids 61..80, param_ids.h): ATK DEC SUS
+ * REL LEVEL, the flat default that changes nothing */
+static const int16_t FM4_OPE[5] = {0, 0, 127, 0, 127};
 static uint32_t fm4_convert(int16_t *p, uint8_t *v)
 {
     uint32_t alg = (uint32_t)p[P_E0] & 7u, car, k, near = fm4_nearest(&p[P_E0]);
@@ -233,7 +236,7 @@ static uint32_t fm4_convert(int16_t *p, uint8_t *v)
     v[FP_ALG] = FM4_ALG[alg].alg;
     car = fm6_carriers(v[FP_ALG]);
     for (k = 0; k < 4u; k++) {
-        const int16_t *e = &p[P_FM1_ATK + k * 5u];
+        const int16_t *e = FM4_OPE;
         uint32_t slot = 6u - FM4_ALG[alg].op[k], share = FM4_ALG[alg].share[k], r;
         uint8_t *o = v + slot * FP_OP;
         int flat = !e[0] && !e[1] && e[2] == 127 && !e[3];
@@ -350,8 +353,6 @@ static uint32_t fm4_convert(int16_t *p, uint8_t *v)
     for (k = 0; k < 7u; k++)                           /* FM6's macros: the patch as it is */
         p[P_E0 + k] = 0;
     p[P_E7] = FM4_TO_FM6[near];
-    for (k = P_FM1_ATK; k <= P_FM4_LEVEL; k++)
-        p[k] = (k - P_FM1_ATK) % 5u == 2u || (k - P_FM1_ATK) % 5u == 4u ? 127 : 0;
     return FM4_TO_FM6[near];
 }
 
@@ -372,6 +373,4 @@ static void fm4_preset_values(int16_t *p, uint32_t k)
     p[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;
     for (i = 0; i < 4u; i++)
         p[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
-    for (i = P_FM1_ATK; i <= P_FM4_LEVEL; i++)
-        p[i] = (i - P_FM1_ATK) % 5u == 2u || (i - P_FM1_ATK) % 5u == 4u ? 127 : 0;
 }

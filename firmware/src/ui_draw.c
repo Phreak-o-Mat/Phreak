@@ -1294,7 +1294,8 @@ static void draw_columns(void)
             draw_column(c, d->label, mod_dst_name(TSEL, *vp), "", *vp ? VAL(c) : T_DIM, -1, mod_dst_icon(TSEL, *vp));
             continue;
         }
-        if (vp == &TSEL->p[P_LRATE] && TSEL->p[P_LSYNC]) {   /* LFO 2 SYNC on: RATE does nothing, DIM (1.2) */
+        if ((vp == &TSEL->p[P_LRATE] && TSEL->p[P_LSYNC]) || (vp == &TSEL->p[P_L2RATE] && TSEL->p[P_L2SYNC]) ||
+            (vp == &TSEL->p[P_L3RATE] && TSEL->p[P_L3SYNC])) {   /* an LFO's SYNC on: its RATE does nothing, DIM (1.2) */
             draw_column(c, d->label, val, unit, T_DIM, RATIO(d, *vp), param_icon(d, *vp));
             continue;
         }

@@ -2567,14 +2567,12 @@ static int test_product_ux(void)
     bad += check("1.2: SEQ held on HOME is SEQ TOOLS (no SONG, no tap on release)", ok && ui.home && !ui.layer);
     ui_power_on(); open_family(FAM_EDIT);
     ok = 1;
-    for (i = 0; i < 8u; i++) { open_family(FAM_EDIT); ok &= page_visible(ui.page) && !(cur_page()->id[0] >= P_FM1_ATK && cur_page()->id[0] <= P_FM4_LEVEL); }
-    bad += check("operator envelope pages are hidden on non-DIGITAL instruments", ok);
+    for (i = 0; i < 8u; i++) { open_family(FAM_EDIT); ok &= page_visible(ui.page) && strncmp(cur_page()->title, "OP LEVEL", 8); }
+    bad += check("EDIT's taps show its visible pages (Phreak: DIGITAL's OP ENV pages gone)", ok);
     set_engine_of(TSEL, ENGI_DIGITAL); open_family(FAM_EDIT); ok = TSEL->eng_req == ENGI_FM6;
-    for (i = 0; i < 12u; i++) { ok &= !(cur_page()->id[0] >= P_FM1_ATK && cur_page()->id[0] <= P_FM4_LEVEL); open_family(FAM_EDIT); }
     for (i = 0; i < NPAGES; i++)
-        if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] >= P_FM1_ATK && PAGES[i].id[0] <= P_FM4_LEVEL)
-            ok &= !page_visible(i);
-    bad += check("DIGITAL retired: engine 1 asked for loads FM6; the OP ENV / OP LEVEL pages never show", ok);
+        ok &= !str_eq(PAGES[i].title, "OP1 ENV") && !str_eq(PAGES[i].title, "OP LEVEL");
+    bad += check("DIGITAL retired: engine 1 asked for loads FM6; no OP ENV / OP LEVEL pages (Phreak: their ids retired)", ok);
     ui_power_on(); go_auto_add(EV_CHANCE, 0); press(B_OCTUP); turn(EN_K4, 15);
     bad += check("CHANCE is per step and starts at backward-compatible 100 percent", step_chance(&TSEL->step[0]) == 65 && step_chance(&TSEL->step[1]) == 100);
     turn(EN_K4, -1000); ok = step_chance(&TSEL->step[0]) == 0;
@@ -3261,9 +3259,7 @@ static int test_edit_cycle(void)
         set_engine_of(TSEL, 0); frame();
         bad += check("LANES 2 of a track no longer DRUM falls back to EDIT 1", str_eq(cur_page()->title, "EDIT 1"));
     }
-    go_title("OP2 ENV"); ui.fam_last[FAM_EDIT] = ui.page;
-    set_engine_of(TSEL, 0); frame();
-    bad += check("an OP page of a track no longer DIGITAL falls back to EDIT 1", str_eq(cur_page()->title, "EDIT 1"));
+    /* (DIGITAL's OP ENV pages: gone with their parameters, Phreak) */
     go_title("EDIT 2"); ui.fam_last[FAM_EDIT] = ui.page;
     go_home(); press(B_EDIT);
     bad += check("EDIT remembers its last page (as every family)", str_eq(cur_page()->title, "EDIT 2"));
@@ -6383,9 +6379,9 @@ static int test_layer_lock(void)
     go_title("ENV"); frame();
     press(B_GLO); press(B_GLO); frames(100);
     press(B_LFO);
-    ok = !ui.lock && !ui.layer && str_eq(cur_page()->title, "LFO");
+    ok = !ui.lock && !ui.layer && str_eq(cur_page()->title, "LFO 1");
     press(B_SCL); press(B_SCL); frames(100);
-    ok &= ui.lock == LAYER_SCL && str_eq(cur_page()->title, "LFO");
+    ok &= ui.lock == LAYER_SCL && str_eq(cur_page()->title, "LFO 1");
     press(B_HOME); frames(16);
     ok &= !ui.lock && !ui.layer && ui.home;
     press(B_GLO); press(B_GLO); frames(100);
@@ -8310,10 +8306,8 @@ static int test_help(void)
     bad += check("1.5 MENU > SYSTEM > HELP: OFF by default, ON a bit of its own (ui_prefs2 bit 3)", ok);
 
     ok = 1;
-    for (i = 0; i < NPAGES; i++) {                     /* every page but DIGITAL's OP1..4 ENV / OP LEVEL (FM4 only) */
+    for (i = 0; i < NPAGES; i++) {                     /* every page */
         uint8_t h = ui.home, pg = ui.page;
-        if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] >= P_FM1_ATK && PAGES[i].id[0] <= P_FM4_LEVEL)
-            continue;
         ui.home = 0; ui.page = (uint8_t)i;
         if (!help_page()) { printf("  help: no hint for %s\n", PAGES[i].title); ok = 0; }
         else ok &= help_fits(help_page());

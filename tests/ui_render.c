@@ -733,7 +733,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_DETAIL, S_DETAIL_PLAYING, S_DETAIL_REST, S_DETAIL_DRUM, S_ROLL_MARKS, S_DRUM_MARKS, S_HELP_DETAIL,
        S_DETAIL_COND, S_DETAIL_FILL, S_AUTO_COND, S_GLO_FILL, S_SEQ_EUCLID, S_SEQ_EUCLID_DRUM, S_SEQ_EUCLID_64,
        S_MENU_SELECT, S_PROJECT_ERASE, S_CONFIRM_ERASE_PROJ, S_TOOLS_CLEAN, S_CONFIRM_CLEAN,
-       S_MENU_MIDI_TRACK, S_MENU_MIDI_TCH_UNUSED, S_MENU_MIDI_AUTO, S_HOME_TRACKS_MIDI, S_MIXER_MIDI, S_EDIT_PHASE_FOLD, S_STEP_REC, S_LIVE_REC, S_EDIT_STAB_FENV, S_EDIT_CMPLX_FENV, S_COUNT };
+       S_MENU_MIDI_TRACK, S_MENU_MIDI_TCH_UNUSED, S_MENU_MIDI_AUTO, S_HOME_TRACKS_MIDI, S_MIXER_MIDI, S_EDIT_PHASE_FOLD, S_STEP_REC, S_LIVE_REC, S_EDIT_STAB_FENV, S_EDIT_CMPLX_FENV, S_LFO2_STEP, S_LFO3_ONE, S_COUNT };
 /* screens of what Phreak removed (DIGITAL's, SAMPLE WHEEL GRAIN PHYS, SLICE's, the missing-sample message): skipped */
 static int song_gone(uint32_t s);
 #define S_GONE(s) ((s) == S_OP_ENV || ((s) >= S_ALG1 && (s) <= S_OP_LEVEL) || (s) == S_MESSAGE_NOFILE || \
@@ -768,7 +768,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "detail_cond", "detail_fill", "auto_cond", "layer_glo_fill", "layer_seq_euclid", "layer_seq_euclid_drum",
     "layer_seq_euclid_64",
     "menu_select", "project_erase", "confirm_erase_project", "tools_clean", "confirm_clean",
-    "menu_midi_track", "menu_midi_channels_unused", "menu_midi_auto_select", "home_tracks_midi", "mixer_midi", "edit_phase_fold", "step_rec", "live_rec", "edit_stab_fenv", "edit_cmplx_fenv"};
+    "menu_midi_track", "menu_midi_channels_unused", "menu_midi_auto_select", "home_tracks_midi", "mixer_midi", "edit_phase_fold", "step_rec", "live_rec", "edit_stab_fenv", "edit_cmplx_fenv", "lfo2_step", "lfo3_one"};
 
 /* the STEP page's piano roll (ui_graph.c graph_roll) on track 1, stopped unless said: an empty pattern; ACID in
  * A minor; POLY chords (Am7 F C G, tied); a line with ties, slides and accents in C major; LEN 32 on its second
@@ -1031,7 +1031,7 @@ static void setup(int s)
         go_title("ENV"); ui.hot_col = 0; ui.hot_t = 30; break;
     case S_ENV_DEST_SYNC: TSEL->p[P_ESYNC] = 1; go_title("ENV DEST"); break;
     case S_FILTER: TSEL->p[P_FTYPE] = 1; go_title("FILTER"); break;   /* 1.5: ANALOG's TYPE CUT RES KTR */
-    case S_LFO: go_title("LFO"); break;
+    case S_LFO: go_title("LFO 1"); break;
     case S_MOD: TSEL->p[P_M1SRC] = 1; TSEL->p[P_M1DST] = 2; TSEL->p[P_M1AMT] = 40; TSEL->p[P_M2SRC] = 6;
         TSEL->p[P_M2DST] = 14; TSEL->p[P_M2AMT] = -64; mod_ui_slot = 1; go_title("MOD"); break;
     case S_FX: go_title("FX"); break;
@@ -1068,7 +1068,7 @@ static void setup(int s)
     case S_HELP_HOME: ui_prefs2 |= PREF_HELP >> 16; go_home(); break;
     case S_HELP_USER: song.playing = 0; ui_prefs2 |= PREF_HELP >> 16; go_page(GR_USER); break;
     case S_HELP_GRID: drum(0); ui_prefs2 |= PREF_HELP >> 16; go_page(GR_ROLL); break;
-    case S_HELP_LFO: ui_prefs2 |= PREF_HELP >> 16; go_title("LFO"); break;
+    case S_HELP_LFO: ui_prefs2 |= PREF_HELP >> 16; go_title("LFO 1"); break;
     case S_HELP_GLO: ui_prefs2 |= PREF_HELP >> 16; go_home(); ui.help_t = 0; ui.layer = LAYER_GLO; break;
     case S_HELP_SEQ: ui_prefs2 |= PREF_HELP >> 16; go_page(GR_ROLL); ui.help_t = 0; ui.layer = LAYER_SEQ; break;
     case S_MENU_HELP: ui_prefs2 |= PREF_HELP >> 16; ui.menu = 1; ui.menu_sel = MI_HELP; break;
@@ -1141,6 +1141,12 @@ static void setup(int s)
 #if FELUCCA_STAB
     case S_EDIT_STAB_FENV:                           /* Phreak: F.ENV, the cutoff's path (ui_graph.c graph_fenv) */
         eng(ENGI_STAB); TSEL->p[VF_TYPE] = VF_LP24; TSEL->p[VF_ENVAMT] = 40; TSEL->p[VF_ATK] = 20; go_title("EDIT 4"); break;
+    case S_LFO2_STEP:                                /* Phreak: LFO 2, a 1/1 saw in 8 steps on the cutoff */
+        TSEL->p[P_L2WAVE] = 2; TSEL->p[P_L2SYNC] = 3; TSEL->p[P_L2STEP] = 5; TSEL->p[P_L2DEST] = 2; TSEL->p[P_L2DEPTH] = 40;
+        go_title("LFO 2"); break;
+    case S_LFO3_ONE:                                 /* .. LFO 3, EXP- once (MODE ONE), UNI, on the pan */
+        TSEL->p[P_L3WAVE] = 7; TSEL->p[P_L3MODE] = 1; TSEL->p[P_L3POL] = 1; TSEL->p[P_L3DEST] = 8; TSEL->p[P_L3DEPTH] = -30;
+        go_title("LFO 3 B"); break;
     case S_EDIT_CMPLX_FENV:                          /* .. ENV down */
         eng(ENGI_STAB + 1u); TSEL->p[VF_TYPE] = VF_LP12; TSEL->p[VF_CUT] = 100; TSEL->p[VF_ENVAMT] = -50; go_title("EDIT 4"); break;
 #endif
@@ -1148,7 +1154,7 @@ static void setup(int s)
         eng(1); TSEL->p[P_E0] = (int16_t)(s - S_ALG1);      /* the 8 DIGITAL charts; FB on the odd ones, IDX high .. 0 */
         TSEL->p[P_E6] = (s - S_ALG1) & 1 ? 40 : 0; TSEL->p[P_E4] = (int16_t)((S_ALG8 - s) * 18);
         go_title("EDIT 2"); break;
-    case S_OP_LEVEL: eng(1); TSEL->p[P_E0] = 1; TSEL->p[P_FM4_LEVEL] = 0; go_title("OP LEVEL");   /* op 4 silent, op 3 hot */
+    case S_OP_LEVEL: eng(1); TSEL->p[P_E0] = 1; go_title("OP LEVEL");   /* (gone: DIGITAL's OP LEVEL page) */
         ui.hot_col = 2; ui.hot_t = 30; break;
     /* FM6's algorithm charts: 1 as it is; 5 with FB +3 just turned; 22 on EDIT 2, DTUN just turned (the carriers);
      * 32 with operator 6 at output level 0, MLVL just turned (no routes: nothing in ACCENT but nothing either) */
@@ -1480,7 +1486,7 @@ static void setup(int s)
         break;
     }
     case S_AUTO_ADD_VEL: go_auto_add(EV_VEL, 3); break;
-    case S_LFO2: TSEL->p[P_LSYNC] = 6; TSEL->p[P_LTRIG] = 1; TSEL->p[P_LPOL] = 1; go_title("LFO 2"); break;
+    case S_LFO2: TSEL->p[P_LSYNC] = 6; TSEL->p[P_LTRIG] = 1; TSEL->p[P_LPOL] = 1; go_title("LFO 1 B"); break;
     case S_USER_FOOT: song.playing = 0; up_store(3, "MY BASS"); ui.uslot = 3; go_page(GR_USER); break;   /* EDIT NAME lit */
     default: break;
     }

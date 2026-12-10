@@ -434,8 +434,7 @@ static int page_visible(uint32_t i)
         return TSEL->eng_req % NENGINES == ENGI_FM6;
     if (PAGES[i].scope == SC_ENGINE && PAGES[i].id[0] >= P_E8 && PAGES[i].id[0] <= P_E15)   /* EDIT 3 / 4 (Phreak): */
         return eng_has_edit(ENGINES[TSEL->eng_req % NENGINES], PAGES[i].id[0] - P_E0);   /* engines that have them */
-    return !(PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] >= P_FM1_ATK &&
-             PAGES[i].id[0] <= P_FM4_LEVEL);
+    return 1;
 }
 
 static uint32_t page_first(uint32_t fam)

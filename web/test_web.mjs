@@ -55,19 +55,21 @@ async function editorMock() {
   const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
   ok(info.nengines === 16 && info.engines[1] === "-" && info.engines[12] === "FM6" && info.engines[13] === "STAB"
  && info.engines[14] === "CMPLX" && info.engines[15] === "TDRUM" && [4, 5, 6, 7, 8, 9].every((k) => info.engines[k] === "-")
- && info.engines[10] === "DRUM" && info.engines[11] === "NOISE" && info.pcount === 122 && info.pe0 === 106,
+ && info.engines[10] === "DRUM" && info.engines[11] === "NOISE" && info.pcount === 127 && info.pe0 === 111,
     "editor: INFO");
   {   /* Phreak: INFO 49 01 P_COUNT, PARAM_IDS: the stable ids; a library file keeps them and maps by them */
     const ids = E.parse[E.CMD.PARAM_IDS](await rq(E.req.paramIds()));
-    ok(info.paramIds === 122 && ids.length === 122 && ids[0] === 0 && ids[105] === 105 && ids[106] === 192 && ids[121] === 207,
-      "editor: PARAM_IDS (Phreak): common ids = index, EDIT 1..4 = 192..207");
-    const keys = Array.from({ length: 122 }, (_, i) => "K" + i), p = Array.from({ length: 122 }, (_, i) => i * 3);
+    ok(info.paramIds === 127 && ids.length === 127 && ids[0] === 0 && ids[7] === 7 && ids[8] === 106 && ids[60] === 60 &&
+       ids[61] === 107 && ids[80] === 126 && ids[81] === 81 && ids[105] === 105 && ids[106] === 127 && ids[110] === 131 &&
+       ids[111] === 192 && ids[126] === 207 && new Set(ids).size === 127,
+      "editor: PARAM_IDS (Phreak): stable ids (8, 61..80: the LFOs' 106..; 106..110: 127..131), EDIT 1..4 = 192..207");
+    const keys = Array.from({ length: 127 }, (_, i) => "K" + i), p = Array.from({ length: 127 }, (_, i) => i * 3);
     const file = JSON.parse(JSON.stringify(E.libraryFile("library", [{ name: "X", engine: 0, engineName: "ANALOG", p }],
-      { keys, ids, engines: info.engines, pe0: 106 })));
-    /* a later firmware: a new common parameter (id 106) before P_E0, so every engine parameter one place on */
-    const ids2 = [...ids.slice(0, 106), 106, ...ids.slice(106)], keys2 = [...keys.slice(0, 106), "NEW", ...keys.slice(106)];
-    const q = E.readLibraryFile(file, { keys: keys2, ids: ids2, engines: info.engines, pe0: 107 }).patches[0].p;
-    ok(file.paramIds.length === 122 && q.length === 123 && q[105] === p[105] && q[106] === null && q[107] === p[106] && q[122] === p[121],
+      { keys, ids, engines: info.engines, pe0: 111 })));
+    /* a later firmware: a new common parameter (id 132) before P_E0, so every engine parameter one place on */
+    const ids2 = [...ids.slice(0, 111), 132, ...ids.slice(111)], keys2 = [...keys.slice(0, 111), "NEW", ...keys.slice(111)];
+    const q = E.readLibraryFile(file, { keys: keys2, ids: ids2, engines: info.engines, pe0: 112 }).patches[0].p;
+    ok(file.paramIds.length === 127 && q.length === 128 && q[110] === p[110] && q[111] === null && q[112] === p[111] && q[127] === p[126],
       "library file: stable ids kept; read by a later layout: each value at its id's place, the new one unset");
   }
   let descs = 0;
@@ -94,9 +96,10 @@ async function editorMock() {
     const md = [];
     for (let i = 49; i < 61; i++) md.push(E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))));
     ok(md.map((d) => d.label).join() === "SRC1,DST1,AMT1,SRC2,DST2,AMT2,SRC3,DST3,AMT3,SRC4,DST4,AMT4"
-      && md[0].names.join() === "OFF,LFO,ENV,VEL,KEY,RAND,MODW,AT,EXPR,S&H,SLEW" && md[1].names.length === 24
+      && md[0].names.join() === "OFF,LFO,ENV,VEL,KEY,RAND,MODW,AT,EXPR,S&H,SLEW,LFO2,LFO3" && md[1].names.length === 36
+      && md[1].names[24] === "F.CUT" && md[1].names[35] === "RATE3"
       && md[1].names[11] === "VIB" && md[1].names[19] === "E8" && md[1].names[20] === "DEPTH" && md[1].names[21] === "VEL" && md[1].names[22] === "TIME" && md[1].names[23] === "SPRD" && md[2].min === -64 && md[2].max === 63 && md.every((d) => d.def === 0),
-      "editor: matrix parameters 49..60 over DESC (24 DST names: DEPTH, 1.5.6 VEL TIME, Phreak SPRD appended; S&H SLEW)");
+      "editor: matrix parameters 49..60 over DESC (36 DST names: DEPTH, 1.5.6 VEL TIME, Phreak SPRD F.CUT .. RATE3 appended; S&H SLEW LFO2 LFO3)");
     await rq(E.req.set(0, 52, 1));
     await rq(E.req.set(0, 53, 12));
     await rq(E.req.set(0, 54, -30));
@@ -401,7 +404,7 @@ function mockTables() {
   });
   cmp("PATTERNS", T.PATTERNS, fw.PATTERNS);
   if (fw.IDS) cmp("stable ids (the mock's PARAM_IDS rule == param_ids.h)",
-    Array.from({ length: T.P_COUNT }, (_, i) => (i < T.P_E0 ? i : 192 + i - T.P_E0)), fw.IDS);
+    Array.from({ length: T.P_COUNT }, (_, i) => T.PARAM_ID(i)), fw.IDS);
   const m2 = E.makeMockDevice({ auto: false });   /* the mock's power-on sounds: its parts 1..4, track 4's beat */
   cmp("power-on sounds", m2.state.tracks.map((t) => [t.engine, t.preset]), fw.TRK_DEF.map((x) => x.slice(0, 2)));
   fw.TRK_DEF.forEach((x, k) => {
@@ -498,18 +501,21 @@ async function editorFm4() {
   want = E.FM4.convert(digital(5, d0.p), info.pe0);
   ok(d.engine === 12 && d.preset === 4 && eq(d.p, owned(want.p)) && E.FM6.name(E.FM6.unpack(await fm6Of())) === "PAD",
     "DIGITAL retired: PRESET 1 5 (its PAD) -> FM6, the converted patch named PAD, SLOT OWN, preset FM6 PAD");
-  /* library files of DIGITAL sounds: today's 114 parameters (P_E0 106), 91 (P_E0 83: before the DRUM lane levels),
-     89 (P_E0 81), 69 (P_E0 61, no OP ENV) */
+  /* library files of DIGITAL sounds: today's layout, 91 (P_E0 83: before the DRUM lane levels), 89 (P_E0 81), 69 (P_E0 61,
+     no OP ENV). Phreak retired DIGITAL's OP ENV values (places 61..80, FX at 8: the LFOs hold them now): an old file's
+     land nowhere, the conversion takes their defaults */
   const PC = info.pcount, PE = info.pe0;
   const base = Array.from({ length: PC }, (_, i) => (i < PE ? pdesc[i].def : 0));
   const pad = E.FM4.presetValues(base.slice(), 5, PE);
-  pad[61] = 20; pad[64] = 100;                      /* op 1 ATK, LVL: an OP ENV edit */
   const E8 = PE + 8;                                /* (Felucca's files: the engine's 8) */
-  const keys91 = [...keys.slice(0, 83), ...keys.slice(PE, E8)];
-  const keys89 = [...keys.slice(0, 81), ...keys.slice(PE, E8)], keys69 = [...keys.slice(0, 61), ...keys.slice(PE, E8)];
-  const p91 = [...pad.slice(0, 83), ...pad.slice(PE, E8)];
-  const p89 = [...pad.slice(0, 81), ...pad.slice(PE, E8)], p69 = [...pad.slice(0, 61), ...pad.slice(PE, E8)];
-  const noLanes = (q) => q.map((v, i) => (i >= 83 && i < PE ? null : v));
+  const legKey = (i) => (i === 8 ? "FX" : i >= 61 && i <= 80 ? `${["ATK", "DEC", "SUS", "REL", "LVL"][(i - 61) % 5]}#${2 + ((i - 61) / 5 | 0)}` : keys[i]);
+  const legVal = (i) => (i === 8 ? 0 : i === 61 ? 20 : i === 64 ? 100 : i >= 61 && i <= 80 ? ((i - 61) % 5 === 2 || (i - 61) % 5 === 4 ? 127 : 0) : pad[i]);
+  const leg = (n) => [Array.from({ length: n }, (_, i) => legKey(i)), Array.from({ length: n }, (_, i) => legVal(i))];
+  const [k91, v91] = leg(83), [k89, v89] = leg(81), [k69, v69] = leg(61);   /* (op 1 ATK 20, LVL 100: an OP ENV edit) */
+  const keys91 = [...k91, ...keys.slice(PE, E8)], keys89 = [...k89, ...keys.slice(PE, E8)], keys69 = [...k69, ...keys.slice(PE, E8)];
+  const p91 = [...v91, ...pad.slice(PE, E8)], p89 = [...v89, ...pad.slice(PE, E8)], p69 = [...v69, ...pad.slice(PE, E8)];
+  const gone = (q) => q.map((v, i) => (i === 8 || (i >= 61 && i <= 80) ? null : v));
+  const noLanes = (q) => gone(q).map((v, i) => (i >= 83 && i < PE ? null : v));
   const engines = info.engines.map((n, i) => (i === 1 ? "DIGITAL" : n));   /* (the files' firmware had DIGITAL) */
   const file = (pc, labels, p) => ({ format: "felucca-library", version: 1, kind: "library", pCount: pc, pE0: pc - 8, paramLabels: labels,
     engines, patches: [{ name: "OLD PAD", engine: 1, engineName: "DIGITAL", params: p, pattern: null, tags: [] }] });
@@ -520,14 +526,14 @@ async function editorFm4() {
   const r69 = E.readLibraryFile(file(69, keys69, p69), ctx).patches[0];
   const one = E.readLibraryFile({ format: "felucca-patch", version: 1, engine: 1, engineName: "DIGITAL", p: p89 }, ctx).patches[0];
   const conv = (p) => E.FM4.convert(p, PE);
-  const flat = pad.slice(); for (let i = 61; i <= 80; i++) flat[i] = i % 5 === 3 || i % 5 === 0 ? 127 : 0;   /* (61: ATK) */
+  const flat = pad.slice();                         /* (Phreak: no OP ENV values to flatten) */
   const isFm6 = (r, p) => r && r.engine === 12 && r.engineName === "FM6" && eq(r.fm6, E.FM6.pack(conv(p).voice)) &&
     eq(r.p.map((v) => v ?? 0), conv(p).p.map((v) => v ?? 0));
   ok(isFm6(r91, pad), `library file: a DIGITAL patch (${PC} parameters) imports as FM6 with the converted patch`);
   ok(isFm6(rOld, noLanes(pad)), "library file: .. of 91 parameters (1.0.x, no lane levels then)");
   ok(isFm6(r89, noLanes(pad).map((v, i) => (i === 81 || i === 82 ? null : v))) && isFm6(one, noLanes(pad).map((v, i) => (i === 81 || i === 82 ? null : v))),
-    "library file: .. of 89 parameters (labelled, and a single-patch file): the OP ENV edit carried");
-  ok(isFm6(r69, flat.map((v, i) => (i >= 61 && i < PE ? null : v))), "library file: .. of 69 parameters (no OP ENV then: the defaults)");
+    "library file: .. of 89 parameters (labelled, and a single-patch file): the OP ENV edit dropped (retired), the rest carried");
+  ok(isFm6(r69, flat.map((v, i) => (i === 8 || (i >= 61 && i < PE) ? null : v))), "library file: .. of 69 parameters (no OP ENV then: the defaults)");
   const back = E.readLibraryFile(JSON.parse(js(E.libraryFile("library", [r91], ctx))), ctx).patches[0];
   ok(eq(back.fm6, r91.fm6) && eq(back.fm4, r91.fm4) && back.engineName === "FM6", "library file: the converted patch and its DIGITAL values round trip");
   /* a library stored on DIGITAL firmware, then a device without it: libAdopt converts its DIGITAL sounds (the layout
@@ -608,7 +614,7 @@ async function editorLibrarian() {
   const info = E.parse[C.INFO](await rq(E.req.info()));
   const pdesc = [];
   for (let i = 0; i < info.pcount; i++) pdesc.push(E.parse[C.DESC](await rq(E.req.desc(0, i))));
-  const keys = E.paramKeys(pdesc, info.pe0, info.pcount);
+  const keys = E.paramKeys(pdesc, info.pe0, info.pcount, E.parse[C.PARAM_IDS](await rq(E.req.paramIds())));
   ok(keys[6] === "PIT" && keys[13] === "PIT#2" && keys[info.pe0] === "E0" && new Set(keys).size === keys.length, "librarian: parameter keys unique (label#n, E0..E7)");
 
   const b = await E.bank.list(rq);
@@ -692,11 +698,12 @@ async function editorLibrarian() {
   const ctx = { keys, engines: info.engines, firmware: info.version, pe0: info.pe0 };
   const pts = [cap, { ...bass, engineName: info.engines[bass.engine], tags: ["bass", "device"] }];
   const file = JSON.parse(JSON.stringify(E.libraryFile("library", pts, ctx)));
-  ok(file.format === "felucca-library" && file.version === 1 && file.pCount === 122 && file.paramLabels.length === 122 && file.paramLabels[81] === "CHRD" && file.paramLabels[82] === "VOIC" &&
+  ok(file.format === "felucca-library" && file.version === 1 && file.pCount === 127 && file.paramLabels.length === 127 && file.paramLabels[81] === "CHRD" && file.paramLabels[82] === "VOIC" &&
     file.paramLabels[83] === "KICK" && file.paramLabels[90] === "BELL" && file.paramLabels.slice(91, 96).join() === "SYNC,TRIG,POL,QNTZ,SPRD" &&
     file.paramLabels.slice(96, 106).join() === "INSRT,INS A,INS B,INS C,MIX,TYPE,ESYNC,AT,ATDST,ATAMT" &&
+    file.paramLabels[17] === "MODE" && file.paramLabels[8] === "MODE#2" && file.paramLabels[68] === "SYNC#2" &&
     file.engines.length === 16,
-    "library file: versioned, with P_COUNT, labels and engines");
+    "library file: versioned, with P_COUNT, labels (by stable id: an old parameter keeps its key) and engines");
   const back = E.readLibraryFile(file, ctx);
   ok(back.patches.length === 2 && !back.skipped && eq(back.patches[0].p, cap.p) && eq(back.patches[1].p, bass.p)
     && js(back.patches[1].pattern) === js(bass.pattern) && back.patches[1].tags.join() === "bass,device" && back.patches[1].engineName === "PHASE",
@@ -706,54 +713,32 @@ async function editorLibrarian() {
   const eng2 = ["PHASE", "ANALOG", "SAMPLE"];
   const fut = E.readLibraryFile(file, { keys: keys2, engines: eng2 });
   const p0 = fut.patches[0].p;
-  ok(fut.patches.length === 2 && p0.length === 123 && p0[5] === null && p0[6] === cap.p[5] && p0[122] === cap.p[121]
+  ok(fut.patches.length === 2 && p0.length === 128 && p0[5] === null && p0[6] === cap.p[5] && p0[127] === cap.p[126]
     && fut.patches[0].engine === 1 && fut.patches[1].engine === 0, "library file: other ids / engine order mapped by label and name");
   const lost = E.readLibraryFile({ ...file, patches: [{ ...file.patches[0], engineName: "WAVETABLE" }] }, ctx);
   ok(lost.patches.length === 0 && lost.skipped === 1, "library file: a patch for an unknown engine is skipped");
   const bankFile = E.libraryFile("bank", [{ ...g, engineName: "ANALOG", slot: 10 }], ctx);
   ok(bankFile.kind === "bank" && bankFile.patches[0].slot === 10 && E.readLibraryFile(bankFile, ctx).patches[0].slot === 10, "library file: bank export keeps slot numbers");
-  {   /* files from the 69-parameter firmware (P_E0 61): the engine's 8 land on E0..E7 (106..113), FM op ENV, the
-         chord keys and the lane levels stay unset */
-    const p69 = [...cap.p.slice(0, 61), ...cap.p.slice(106, 114)];
-    const sp = E.readLibraryFile({ format: "felucca-patch", version: 1, engine: cap.engine, engineName: info.engines[cap.engine], p: p69 }, ctx).patches[0].p;
-    const keys69 = [...keys.slice(0, 61), ...keys.slice(106, 114)];
-    const lp = E.readLibraryFile({ ...file, pCount: 69, paramLabels: keys69, patches: [{ ...file.patches[0], params: p69 }] }, ctx).patches[0].p;
-    const nk = E.readLibraryFile({ ...file, paramLabels: undefined, patches: [{ ...file.patches[0], params: p69 }] }, ctx).patches[0].p;
-    const good = (q) => q.length === 122 && eq(q.slice(0, 61), cap.p.slice(0, 61)) && eq(q.slice(106, 114), cap.p.slice(106, 114)) && q.slice(61, 106).every((v) => v === null) && q.slice(114).every((v) => v === null);
-    ok(good(sp) && good(lp) && good(nk), "library file: 69-parameter files (patch, labelled, unlabelled) map the engine's 8 to 106..113");
-  }
-  {   /* files from the 89-parameter firmware (P_E0 81, before the chord keys): the engine's 8 land on 106..113, the FM
-         op ENV in place, CHRD VOIC unset (left as the track has them), the lane levels unset */
-    const p89 = [...cap.p.slice(0, 81), ...cap.p.slice(106, 114)];
-    const keys89 = [...keys.slice(0, 81), ...keys.slice(106, 114)];
-    const sp = E.readLibraryFile({ format: "felucca-patch", version: 1, engine: cap.engine, engineName: info.engines[cap.engine], p: p89 }, ctx).patches[0].p;
-    const lp = E.readLibraryFile({ ...file, pCount: 89, pE0: 81, paramLabels: keys89, patches: [{ ...file.patches[0], params: p89 }] }, ctx).patches[0].p;
-    const nk = E.readLibraryFile({ ...file, paramLabels: undefined, patches: [{ ...file.patches[0], params: p89 }] }, ctx).patches[0].p;
-    const good = (q) => q.length === 122 && eq(q.slice(0, 81), cap.p.slice(0, 81)) && q.slice(81, 106).every((v) => v === null) && eq(q.slice(106, 114), cap.p.slice(106, 114)) && q.slice(114).every((v) => v === null);
-    ok(keys89[81] === "E0" && good(sp) && good(lp) && good(nk),
-      "library file: 89-parameter files (patch, labelled, unlabelled) map the engine's 8 to 106..113, the chord keys unset");
-  }
-  {   /* files from 1.0.x (91 parameters, P_E0 83, before the DRUM lane levels): the engine's 8 land on 106..113, the
-         chord keys in place, the lane levels unset (a sound load sets them to 100 %) */
-    const p91 = [...cap.p.slice(0, 83), ...cap.p.slice(106, 114)];
-    const keys91 = [...keys.slice(0, 83), ...keys.slice(106, 114)];
-    const sp = E.readLibraryFile({ format: "felucca-patch", version: 1, engine: cap.engine, engineName: info.engines[cap.engine], p: p91 }, ctx).patches[0].p;
-    const lp = E.readLibraryFile({ ...file, pCount: 91, pE0: 83, paramLabels: keys91, patches: [{ ...file.patches[0], params: p91 }] }, ctx).patches[0].p;
-    const nk = E.readLibraryFile({ ...file, paramLabels: undefined, patches: [{ ...file.patches[0], params: p91 }] }, ctx).patches[0].p;
-    const good = (q) => q.length === 122 && eq(q.slice(0, 83), cap.p.slice(0, 83)) && q.slice(83, 106).every((v) => v === null) && eq(q.slice(106, 114), cap.p.slice(106, 114)) && q.slice(114).every((v) => v === null);
-    ok(keys91[83] === "E0" && good(sp) && good(lp) && good(nk),
-      "library file: 91-parameter files (1.0.x: patch, labelled, unlabelled) map the engine's 8 to 106..113, the lane levels unset");
-  }
-  {   /* files from 1.2 .. 1.4 (104 parameters, P_E0 96, before 1.5's INSERT, filter TYPE and ENV SYNC): the engine's 8 land
-         on 106..113, SPREAD and the rest in place, the INSERT, TYPE, ESYNC unset (a sound load sets them to OFF, LP, OFF) */
-    const p104 = [...cap.p.slice(0, 96), ...cap.p.slice(106, 114)];
-    const keys104 = [...keys.slice(0, 96), ...keys.slice(106, 114)];
-    const sp = E.readLibraryFile({ format: "felucca-patch", version: 1, engine: cap.engine, engineName: info.engines[cap.engine], p: p104 }, ctx).patches[0].p;
-    const lp = E.readLibraryFile({ ...file, pCount: 104, pE0: 96, paramLabels: keys104, patches: [{ ...file.patches[0], params: p104 }] }, ctx).patches[0].p;
-    const nk = E.readLibraryFile({ ...file, paramLabels: undefined, patches: [{ ...file.patches[0], params: p104 }] }, ctx).patches[0].p;
-    const good = (q) => q.length === 122 && eq(q.slice(0, 96), cap.p.slice(0, 96)) && q.slice(96, 106).every((v) => v === null) && eq(q.slice(106, 114), cap.p.slice(106, 114)) && q.slice(114).every((v) => v === null);
-    ok(keys104[96] === "E0" && good(sp) && good(lp) && good(nk),
-      "library file: 104-parameter files (1.2 .. 1.4: patch, labelled, unlabelled) map the engine's 8 to 106..113, the INSERT, TYPE, ESYNC unset");
+  {   /* files of Felucca's layouts (no stable ids), common parameters at their places, the engine's 8 last: 69 (P_E0 61),
+         89 (81: the FM op ENV 61..80, before the chord keys), 91 (83: before the DRUM lane levels), 104 (96: before 1.5's
+         INSERT, TYPE, ESYNC). Their place 8 is FX and 61..80 DIGITAL's OP ENV (labels FX, ATK#2 ..): Phreak retired those,
+         its LFOs hold the places now, so none of those values lands anywhere (patch, labelled, unlabelled); every other
+         common value in place, the engine's 8 on E0..E7 (111..118), the rest unset */
+    const PE0 = info.pe0, gone = (i) => i === 8 || (i >= 61 && i <= 80);
+    const opKeys = [2, 3, 4, 5].flatMap((k) => ["ATK", "DEC", "SUS", "REL", "LVL"].map((l) => `${l}#${k}`));   /* (LEVEL is LVL) */
+    for (const [n, ce, what] of [[69, 61, "the FM op ENV, chord keys, lane levels"], [89, 81, "the chord keys"], [91, 83, "the lane levels"],
+                                 [104, 96, "the INSERT, TYPE, ESYNC"]]) {
+      const legacy = (i) => (i === 8 ? 77 : i >= 61 && i <= 80 ? 99 : cap.p[i]);   /* (FX, OP ENV: values of their own) */
+      const pl = [...Array.from({ length: ce }, (_, i) => legacy(i)), ...cap.p.slice(PE0, PE0 + 8)];
+      const kl = [...Array.from({ length: ce }, (_, i) => (i === 8 ? "FX" : i >= 61 && i <= 80 ? opKeys[i - 61] : keys[i])), ...keys.slice(PE0, PE0 + 8)];
+      const sp = E.readLibraryFile({ format: "felucca-patch", version: 1, engine: cap.engine, engineName: info.engines[cap.engine], p: pl }, ctx).patches[0].p;
+      const lp = E.readLibraryFile({ ...file, pCount: n, pE0: ce, paramIds: undefined, paramLabels: kl, patches: [{ ...file.patches[0], params: pl }] }, ctx).patches[0].p;
+      const nk = E.readLibraryFile({ ...file, pCount: n, paramIds: undefined, paramLabels: undefined, patches: [{ ...file.patches[0], params: pl }] }, ctx).patches[0].p;
+      const good = (q) => q.length === 127 && q.every((v, i) => (i < ce ? v === (gone(i) ? null : cap.p[i])
+        : i >= PE0 && i < PE0 + 8 ? v === cap.p[i] : v === null));
+      ok(kl[ce] === "E0" && good(sp) && good(lp) && good(nk),
+        `library file: ${n}-parameter files (patch, labelled, unlabelled) map the engine's 8 to ${PE0}..${PE0 + 7}; FX, OP ENV nowhere; ${what} unset`);
+    }
   }
   const old = E.readLibraryFile({ format: "felucca-patch", version: 1, engine: 0, preset: 4, engineName: "ANALOG", presetName: "ACID", p: d2.p, steps: E.stepsFromPattern(cap.pattern) }, ctx);
   ok(old.patches.length === 1 && eq(old.patches[0].p, d2.p) && js(old.patches[0].pattern) === js(cap.pattern), "library file: reads the old \"Save to file\" format");
@@ -858,7 +843,7 @@ async function editorLive() {
   const dump = E.parse[C.DUMP](await pend, info);
   const ch = ev.pushes.find((f) => f.cmd === C.CHANGED);
   const cv = ch && E.parse[C.CHANGED](ch.a);
-  ok(dump.p.length === 122 && ch && ch.pending === C.DUMP && cv.scope === 0 && cv.id === 9 && cv.value === kn.value && !ev.unknown.length,
+  ok(dump.p.length === 127 && ch && ch.pending === C.DUMP && cv.scope === 0 && cv.id === 9 && cv.value === kn.value && !ev.unknown.length,
     "live: CHANGED while DUMP waits -> push handler, reply still matched");
   const rl = m.sim.reload();
   m.sim.step(3);

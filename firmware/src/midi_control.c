@@ -245,18 +245,9 @@ static uint32_t *const ml_tab;              /* favorites.learn (midi_learn.c: a 
 static volatile uint8_t *const ml_io;       /* ui.ml.io (midi_learn.c; not globals here: the ISR's data keeps its layout) */
 #define ml_arm (ml_io[0])                   /* the UI waits for a CC (MIDI LEARN with a parameter picked) */
 #define ml_heard (ml_io[1])                 /* .. the CC that came meanwhile, + 1 (0 none) */
-/* an entry's code (stable id + 1) -> P_* id, P_COUNT: none this firmware knows. Without a search (the ISR): a common
- * parameter's stable id is its P_* index, an engine parameter's PID_E0 + k is P_E0 + k (param_ids.h; checked by
- * tests/project_test.c against param_of_id) */
-static uint32_t ml_id(uint32_t code)
-{
-    uint32_t id = code - 1u;
-    if (!code)
-        return P_COUNT;
-    if (id >= PID_E0)
-        return id - PID_E0 < P_COUNT - P_E0 ? P_E0 + id - PID_E0 : P_COUNT;
-    return id < P_E0 ? id : P_COUNT;
-}
+/* an entry's code (stable id + 1) -> P_* id, P_COUNT: none this firmware knows. Without a search (the ISR): params.c's
+ * table of the stable ids (checked by tests/project_test.c against param_of_id) */
+static uint32_t ml_id(uint32_t code) { return code ? param_of_id(code - 1u) : P_COUNT; }
 static int ml_free_cc(uint32_t cc)          /* (CC1 6 38 64 98..101 120..127: midi_control's own) */
 {
     return cc && cc < 120u && cc != 1u && cc != 6u && cc != 11u && cc != 32u && cc != 38u && cc != 64u &&
