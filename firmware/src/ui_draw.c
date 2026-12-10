@@ -289,7 +289,7 @@ static void head_msg(int32_t x, int32_t maxw)
  * b: the letter (b[1] '*' or 0); 0 = none */
 static int head_slot(char *b)
 {
-    uint32_t k = song.sel % NTRK, s;
+    uint32_t k = song.sel % NTRK;
     b[1] = b[2] = 0;
     if (!pat_from[k] || pat_from[k] > NPROJ)
         return 0;
