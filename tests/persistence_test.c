@@ -108,9 +108,9 @@ static void mig_rec(up_bank_t *b, uint32_t i, uint32_t engine, int16_t slot, cha
     up_rec_t *r = &b->r[i];
     uint32_t k;
     memset(r, 0, sizeof *r);
-    r->used = UP_USED; r->ver = UP_VER; r->engine = (uint8_t)engine; r->np = P_COUNT;
+    r->used = UP_USED; r->ver = UP_VER; r->engine = (uint8_t)engine; r->np = P_NSTORE;
     r->name[0] = tag;
-    for (k = 0; k < P_COUNT; k++) up_set_value(r, k, param_desc_of(engine, k)->def);
+    for (k = 0; k < P_NSTORE; k++) up_set_value(r, k, param_desc_of(engine, k)->def);
     up_set_value(r, P_E7, slot);
     up_set_value(r, P_E0, (int16_t)(tag & 7));          /* (each record another sound) */
 }
@@ -561,7 +561,7 @@ int main(void)
     {   /* FUN7 itself refuses a step outside its fields: a damaged slot is empty, the tracks stay */
         step_t keep = trk[0].step[0];
         old = proj_slot[0];
-        proj_slot[0].raw[68 + P_COUNT + 2 + 4] = 7;               /* track 1 step 1: n = 7 */
+        proj_slot[0].raw[68 + P_NSTORE + 2 + 4] = 7;               /* track 1 step 1: n = 7 */
         bad += check("damaged FUN7 slot (hash ok, n > 4) is refused", (memcpy(proj_slot[0].raw + PROJ_STORE_SIZE - 4,
                       &(uint32_t){proj_hash(proj_slot[0].raw, PROJ_STORE_SIZE - 4)}, 4), !project_used(0)));
         st_save(OBJ_PROJECT0, &proj_slot[0], sizeof proj_slot[0]);
@@ -593,7 +593,7 @@ int main(void)
                       trk[0].step[0].time == ST_REST && trk[0].step[0].note[0] == 127u &&
                       !trk[0].step[0].note[1] && trk[0].step[0].acc == 5u && project_used(3));
         bad += check("FUN5 load clamps a parameter into its range", trk[0].p[P_LEVEL] == TP[P_LEVEL].max);
-        for (i = 0; i < P_COUNT; i++) {
+        for (i = 0; i < P_NSTORE; i++) {
             uint32_t e;
             for (e = 0; e < NENGINES; e++)
                 if (param_desc_of(e, i)->min < -64 || param_desc_of(e, i)->max > 127) {
@@ -612,7 +612,7 @@ int main(void)
     memset(&r, 0, sizeof r);
     r.used = UP_USED;
     r.ver = UP_VER;
-    r.np = P_COUNT;
+    r.np = P_NSTORE;
     memcpy(r.name, "First", 6);
     erase_error = 1;
     bank = up_bank[1];

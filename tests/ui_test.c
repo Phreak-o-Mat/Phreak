@@ -507,10 +507,10 @@ static int test_sound_loads(void)
         int16_t keep[P_COUNT];
         uint32_t k;
         memset(&r, 0, sizeof r);
-        r.used = UP_USED; r.ver = UP_VER; r.engine = ENGI_SAMPLE; r.np = P_COUNT;
+        r.used = UP_USED; r.ver = UP_VER; r.engine = ENGI_SAMPLE; r.np = P_NSTORE;
         memcpy(r.name, "OLD PERC", 8);
         host_legacy_sample_perc(t);
-        for (k = 0; k < P_COUNT; k++)
+        for (k = 0; k < P_NSTORE; k++)
             up_set_value(&r, k, t->p[k]);
         up_migrate(&r);
         *up_rec(7) = r;
@@ -4776,9 +4776,9 @@ static int test_fm4_retired(void)
         r.used = UP_USED;
         r.ver = UP_VER;
         r.engine = ENGI_DIGITAL;
-        r.np = P_COUNT;
+        r.np = P_NSTORE;
         memcpy(r.name, "OLD PAD", 7);
-        for (i = 0; i < P_COUNT; i++)
+        for (i = 0; i < P_NSTORE; i++)
             up_set_value(&r, i, p[i]);
         up_put(7, &r);
     }
@@ -9743,6 +9743,13 @@ int main(void)
     bad += test_no_flash();
     bad += test_ux18();
     bad += test_fm4_retired();
+    {   /* Phreak: every parameter has its stable id, and the id finds it again (params.c PARAM_ID1) */
+        uint32_t p, ok = 1;
+        for (p = 0; p < P_COUNT; p++)
+            ok &= param_id(p) < 256u && param_of_id(param_id(p)) == p;
+        bad += check("stable ids: every parameter has one; id -> parameter", ok && param_id(P_E0) == 192u &&
+                     param_id(P_E15) == 207u && param_of_id(191u) == P_COUNT && param_id(P_COUNT) == 0xFFu);
+    }
 
     if (getenv("UI_SCREEN_DIR")) chain_screens(getenv("UI_SCREEN_DIR"));
     printf(bad ? "ui: %d FAILED\n" : "ui: all passed\n", bad);

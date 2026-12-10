@@ -527,7 +527,7 @@ static void engine_block(track_t *t)
     eng_mem_claim(t);                                   /* (an engine set directly: power-on, a test) */
     if (t->engine != ENGI_FM6)                          /* the audio-owned effective patch expires outside FM6 */
         fm6_eff_drop(t);
-    for (i = 0; i < 8u; i++)                            /* the engine's own values, for a later fade */
+    for (i = 0; i < 16u; i++)                           /* the engine's own values, for a later fade */
         t->pe_old[i] = t->p[P_E0 + i];
 }
 
@@ -683,7 +683,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     bend16 = bend >= 0 ? bend / 16 : -((-bend + 15) / 16);
     bend_fine = (bend - bend16 * 16) * 2367 / 2560;
     uint32_t nr = 0, fade = t->xf_on && t->xf;
-    int16_t pe_new[8];
+    int16_t pe_new[16];
     for (i = 0; i < n; i++)
         out[i] = 0;
     if (MOD(t).on && MOD(t).ldep < 32767)                     /* the matrix's DEPTH (mod.c) */
@@ -691,7 +691,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     if (T_SPREAD(t))
         SPREAD_CLEAR(t);
     if (fade)                                           /* engine switch: the old engine, its own values */
-        for (i = 0; i < 8u; i++) {
+        for (i = 0; i < 16u; i++) {
             pe_new[i] = t->p[P_E0 + i];
             t->p[P_E0 + i] = t->pe_old[i];
         }
@@ -761,7 +761,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     if (e->post)                                        /* the engine's own effect over the part (ADPCM: its echo) */
         nr += e->post(t, out, n);
     if (fade) {
-        for (i = 0; i < 8u; i++)
+        for (i = 0; i < 16u; i++)
             t->p[P_E0 + i] = pe_new[i];
         t->xf--;
     }

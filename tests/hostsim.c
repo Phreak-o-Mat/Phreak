@@ -93,7 +93,7 @@ static void host_preset_values(track_t *t, uint32_t e, uint32_t pi, const preset
     uint32_t i;
     t->eng_req = (uint8_t)e;
     t->preset = (uint8_t)pi;
-    for (i = 0; i < 8u; i++)
+    for (i = 0; i < 16u; i++)
         t->p[P_E0 + i] = p->e[i];
     t->p[P_ATK] = p->env[0];
     t->p[P_DEC] = p->env[1];

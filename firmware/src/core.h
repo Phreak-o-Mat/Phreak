@@ -75,6 +75,7 @@ enum {                          /* per-track parameters */
     P_ESYNC,                                   /* 1.5 (#175): ENV SYNC: ATK DEC REL as note values of the tempo (voice.c) */
     P_ATSNS, P_ATDST, P_ATAMT,                 /* 1.8: AFTERTOUCH: the keys' pressure (keytouch.c) and its routing (mod.c) */
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
+    P_E8, P_E9, P_E10, P_E11, P_E12, P_E13, P_E14, P_E15,   /* Phreak: EDIT 3 / EDIT 4 (engines that have them) */
     P_COUNT
 };
 
@@ -97,6 +98,10 @@ enum {                          /* global parameters */
     G_COUNT
 };
 
+/* Phreak: the parameters the stores of today (FUN10 projects, user presets, the editor protocol) carry: every one
+ * up to P_E7. EDIT 3 / EDIT 4 (P_E8..P_E15) come into the stores with Phreak's own format (stable ids) */
+#define P_NSTORE (P_E0 + 8u)
+
 /* stored parameters of an older layout -> today's P_* order. A store keeps np = the P_COUNT it was
  * written with; common parameters are only ever added just before P_E0, so the first np - 8 are
  * P_LEVEL.. in order and the last 8 are P_E0..P_E7; the parameters a store does not have take def[]
@@ -108,6 +113,8 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
         out[i] = i < nc ? in[i] : def[i];
     for (i = 0; i < 8u; i++)
         out[P_E0 + i] = in[nc + i];
+    for (i = P_E0 + 8u; i < P_COUNT; i++)          /* (Phreak's EDIT 3 / 4: no store of this layout has them) */
+        out[i] = def[i];
 }
 
 /* engine indices the stores name (engines.c ENGINES[]: append-only) */
@@ -322,7 +329,7 @@ typedef struct track {
     int16_t armp, aholdp;        /* P_AMODE / P_AHOLD as last seen by the ISR */
     /* engine switch (voice.c engine_block): the old engine's voices fade out, then it switches */
     uint8_t xf_on, xf;           /* fading; blocks of the fade still to render */
-    int16_t pe_old[8];           /* P_E0..P_E7 of the sounding engine: the fade renders with these */
+    int16_t pe_old[16];          /* P_E0..P_E15 of the sounding engine: the fade renders with these */
     uint8_t xp_n, xp_note[4], xp_vel[4];   /* note-ons during the fade, played on the new engine */
     /* modulation matrix (mod.c): MIDI performance controllers of the track's channel, 0..127 */
     uint8_t mw, at;              /* CC1 mod wheel, channel aftertouch */

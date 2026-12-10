@@ -85,7 +85,7 @@ static uint32_t ed_eng(const track_t *t) { return t->eng_req % NENGINES; }
  * track was selected (v3: RELOAD and STEP_CHANGED carry the selected track). Pushes
  * go out only into a half-empty SysEx ring, so they never wait. */
 #define ED_PUSH_MAX 4u                                   /* frames per pass */
-#define ED_NV (P_COUNT + G_COUNT)
+#define ED_NV (P_NSTORE + G_COUNT)
 /* v4: the parameters of the tracks that are not selected which TRACK_CHANGED follows (the mixer) */
 static const uint8_t ED_TIDS[3] = {P_LEVEL, P_PAN, P_MUTE};
 #define ED_NT (NTRK * 3u)
@@ -101,7 +101,7 @@ static struct {
     uint32_t tpos;
 } ed_w;
 
-static int16_t *ed_val(uint32_t i) { return i < P_COUNT ? &TSEL->p[i] : &song.g[i - P_COUNT]; }
+static int16_t *ed_val(uint32_t i) { return i < P_NSTORE ? &TSEL->p[i] : &song.g[i - P_NSTORE]; }
 static uint32_t ed_step_sig(const step_t *s)
 {
     return ((uint32_t)s->note[0] | (uint32_t)s->note[1] << 7 | (uint32_t)s->note[2] << 14 | (uint32_t)s->note[3] << 21) ^
@@ -141,7 +141,7 @@ static void ed_load_after(const ed_load_t *b)
     sync_reload = 0;
     ed_w.eng = (uint8_t)ed_eng(TSEL);
     ed_w.preset = TSEL->preset;
-    for (i = 0; i < P_COUNT; i++)                        /* the load's values; a pending push of another stays */
+    for (i = 0; i < P_NSTORE; i++)                        /* the load's values; a pending push of another stays */
         if (TSEL->p[i] != b->p[i])
             ed_w.v[i] = TSEL->p[i];
 }
@@ -202,8 +202,8 @@ static void ed_sync(void)                                /* main loop */
         ed_w.v[k] = v;
         ed_w.t[k] = (uint16_t)now;
         ed_begin(ED_CHANGED);
-        ed_b(k < P_COUNT ? 0u : 1u);
-        ed_b(k < P_COUNT ? k : k - P_COUNT);
+        ed_b(k < P_NSTORE ? 0u : 1u);
+        ed_b(k < P_NSTORE ? k : k - P_NSTORE);
         ed_v(v);
         ed_send();
         n++;
@@ -234,7 +234,7 @@ static const param_desc_t *ed_tdesc(const track_t *t, uint32_t id) { return para
 /* descriptor and value slot of (scope, id): scope 0 = the selected track, 1 = global */
 static const param_desc_t *ed_desc(uint32_t scope, uint32_t id, int16_t **vp)
 {
-    if (scope == 0 && id < P_COUNT) {
+    if (scope == 0 && id < P_NSTORE) {
         *vp = &TSEL->p[id];
         return ed_tdesc(TSEL, id);
     }
@@ -421,7 +421,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     case ED_INFO:
         ed_str("FELUCCA " FELUCCA_VERSION, 24);
         ed_b(NENGINES);
-        ed_b(P_COUNT);
+        ed_b(P_NSTORE);
         ed_b(G_COUNT);
         ed_b(NSTEP);
         ed_b(P_E0);
@@ -466,7 +466,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
                 }
             }
             ui.force = 1;
-            ed_w.v[a[0] ? P_COUNT + a[1] : a[1]] = *vp;   /* the editor's own change: no push */
+            ed_w.v[a[0] ? P_NSTORE + a[1] : a[1]] = *vp;   /* the editor's own change: no push */
         }
         ed_b(a[0]);
         ed_b(a[1]);
@@ -477,7 +477,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
             ed_w.v[i] = *ed_val(i);
         ed_b(ed_eng(TSEL));
         ed_b(TSEL->preset);
-        for (i = 0; i < P_COUNT; i++)
+        for (i = 0; i < P_NSTORE; i++)
             ed_v(motion_base_value(TSEL, i));
         for (i = 0; i < G_COUNT; i++)
             ed_v(song.g[i]);
@@ -590,7 +590,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
             ed_b(up_used(i) ? up_cat(i) : 0u);
         break;
     }
-    case ED_UP_GET: {                                      /* slot -> slot, used, engine, name, P_COUNT x v14, 16 x (note,
+    case ED_UP_GET: {                                      /* slot -> slot, used, engine, name, P_NSTORE x v14, 16 x (note,
                                                             * flags), (v5) kind [, 16 x hi], (1.2) category
                                                             * (upreset.c up_parse) */
         int16_t v[P_COUNT];
@@ -609,7 +609,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(u);
         ed_b(u ? r->engine : 0u);
         ed_str(nm, 12);
-        for (i = 0; i < P_COUNT; i++)
+        for (i = 0; i < P_NSTORE; i++)
             ed_v(u ? v[i] : 0);
         for (i = 0; i < 16u; i++) {
             ed_b(u ? r->note[i] & 0x7Fu : 0u);
@@ -632,7 +632,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         if (!rc) {
             int16_t v[P_COUNT];
             up_values(&r, v);                              /* each value inside its range */
-            for (i = 0; i < P_COUNT; i++)
+            for (i = 0; i < P_NSTORE; i++)
                 up_set_value(&r, i, v[i]);                 /* the record's own form (v4: a byte each) */
             rc = up_put(slot, &r) ? 2u : 0u;
         }
@@ -725,13 +725,13 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(t->p[P_MUTE] != 0);
         break;
     }
-    case ED_TRACK_DUMP:                                    /* track -> track, engine, preset, P_COUNT x v14 */
+    case ED_TRACK_DUMP:                                    /* track -> track, engine, preset, P_NSTORE x v14 */
         if (na < 1u || a[0] >= NTRK)
             return;
         ed_b(a[0]);
         ed_b(ed_eng(&trk[a[0]]));
         ed_b(trk[a[0]].preset);
-        for (i = 0; i < P_COUNT; i++)
+        for (i = 0; i < P_NSTORE; i++)
             ed_v(motion_base_value(&trk[a[0]], i));
         break;
     case ED_TRACK_STEP: {                                  /* track, index [, step] -> track, index, step (as STEP_GET) */
@@ -750,7 +750,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     }
     case ED_TRACK_PARAM: {                                 /* track, id [, v14] -> track, id, v14 */
         track_t *t;
-        if (na < 2u || a[0] >= NTRK || a[1] >= P_COUNT)
+        if (na < 2u || a[0] >= NTRK || a[1] >= P_NSTORE)
             return;
         t = &trk[a[0]];
         d = ed_tdesc(t, a[1]);

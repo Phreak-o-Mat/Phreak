@@ -231,12 +231,38 @@ static const param_desc_t GP[G_COUNT] = {
     [G_DRREV] = PD("-", F_INT, 0, 0, 0),
 };
 
+/* EDIT k of engine e (Phreak: k < 16); one the engine does not have (no label: EDIT 3 / 4 of most) reads as "-", 0 */
+/* Phreak: the stable id of every parameter (param_ids.h), + 1 (0: none: a parameter without one, which
+ * tests/param_ids_test.py refuses) */
+#include "param_ids.h"
+#define PARAM_ID_AT(p, id) [p] = (id) + 1u,
+static const uint8_t PARAM_ID1[P_COUNT] = { PARAM_IDS(PARAM_ID_AT) };
+#undef PARAM_ID_AT
+static uint32_t param_id(uint32_t p) { return p < P_COUNT && PARAM_ID1[p] ? PARAM_ID1[p] - 1u : 0xFFu; }
+/* the P_* parameter of a stable id, P_COUNT: none this firmware has */
+static uint32_t param_of_id(uint32_t id)
+{
+    uint32_t p;
+    for (p = 0; p < P_COUNT; p++)
+        if (PARAM_ID1[p] == id + 1u)
+            return p;
+    return P_COUNT;
+}
+
+static const param_desc_t PD_NONE = PD("-", F_INT, 0, 0, 0);
+static const param_desc_t *eng_edit(const engine_t *e, uint32_t k)
+{
+    return k < 16u && e->edit[k].label ? &e->edit[k] : &PD_NONE;
+}
+static int eng_has_edit(const engine_t *e, uint32_t k) { return k < 16u && e->edit[k].label != 0; }
+
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
-    if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
+    if (id >= P_E0 && id <= P_E15) {                  /* the engine asked for (t->engine follows after a fade) */
         const engine_t *e = ENGINES[eng_idx(t->eng_req)];
-        const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
-        return d ? d : &e->edit[id - P_E0];
+        const param_desc_t *d = e->desc && eng_has_edit(e, id - P_E0) ? e->desc(t, id - P_E0) : 0;   /* a mode-
+                                                                       * dependent label / names */
+        return d ? d : eng_edit(e, id - P_E0);
     }
     if (id >= P_IA && id <= P_IC)                     /* the INSERT's values as its TYPE names them */
         return ins_desc(t->p[P_ITYPE], id - P_IA);
@@ -249,7 +275,7 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
  * only; range and default are the same): what the editor protocol, user presets and projects use */
 static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
-    return id >= P_E0 ? &ENGINES[e]->edit[id - P_E0] : &TP[id];
+    return id >= P_E0 ? eng_edit(ENGINES[e], id - P_E0) : &TP[id];
 }
 
 /* a retired F_ENUM value kept as an alias, so stored values stay valid: SAMPLE SET and GRAIN SRC 1, once
@@ -470,6 +496,8 @@ static const page_t PAGES[] = {
     {"CHORD", FAM_SCL, SC_TRACK, GR_CHORD, {P_CHRD, P_VOIC, 0xFF, 0xFF}},   /* SCL again: the chord keys (chord.c) */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
+    {"EDIT 3", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E8, P_E9, P_E10, P_E11}},     /* Phreak: an engine with EDIT 9..12 */
+    {"EDIT 4", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E12, P_E13, P_E14, P_E15}},   /* (ui.c page_visible) */
     {"FILTER", FAM_EDIT, SC_TRACK, GR_NONE, {P_FTYPE, P_E4, P_E5, P_E7}},   /* ANALOG only (1.5, #104): TYPE CUT RES KTR */
     {"LANES", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, P_LN3}},   /* DRUM only: the lane levels */
     {"LANES 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN4, P_LN5, P_LN6, P_LN7}},

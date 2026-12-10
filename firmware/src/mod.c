@@ -203,7 +203,7 @@ static inline __attribute__((always_inline)) void mod_slot(track_t *t, modw_t *m
     }
     {                                                   /* per block: AMT 64 = the whole range */
         uint32_t id = mod_param(d);
-        const param_desc_t *pd = id >= P_E0 ? &ENGINES[t->engine]->edit[id - P_E0] : &TP[id];
+        const param_desc_t *pd = id >= P_E0 ? eng_edit(ENGINES[t->engine], id - P_E0) : &TP[id];
         int32_t x = mod_tsrc(t, s, lfo);
         for (j = 0; j < mw->nk && mw->kid[j] != id; j++)
             ;
@@ -246,7 +246,7 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
         mod_slot(t, mw, off, lfo, MS_AT, (uint32_t)p[P_ATDST], p[P_ATAMT]);
     for (j = 0; j < mw->nk; j++) {
         uint32_t id = mw->kid[j];
-        const param_desc_t *pd = id >= P_E0 ? &ENGINES[t->engine]->edit[id - P_E0] : &TP[id];
+        const param_desc_t *pd = id >= P_E0 ? eng_edit(ENGINES[t->engine], id - P_E0) : &TP[id];
         t->p[id] = (int16_t)clamp(mw->keep[j] + off[j], pd->min, pd->max);
     }
     return 1;

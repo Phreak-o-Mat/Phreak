@@ -493,8 +493,13 @@ static int proj_engines_ok(const project_t *q)
  * project */
 static int proj_import(project_t *q, const void *b, int n)
 {
+    uint32_t t, i;
     if (!proj_import_any(q, b, n) || !proj_engines_ok(q))
         return 0;
+    for (t = 0; t < NTRK; t++)                          /* Phreak: EDIT 3 / 4, which no store holds yet: defaults */
+        for (i = P_NSTORE; i < P_COUNT; i++)
+            q->t[t].p[i] = param_desc_of(q->t[t].engine, i)->def;
+    q->sum = proj_sum(q);
     proj_fm4(q);
     proj_perc(q);
     return 1;
@@ -617,11 +622,11 @@ static int proj_pack(project_store_t *out, const project_t *q)
     for (t = 0; t < NTRK; t++)
         for (i = 0; i < FM6_PACKED; i++)
             if (q->fm6[t][i] > 127u) return 0;
-    if (!chain_valid(&q->chain) || !motion_valid(&q->motion) || P_COUNT > 127u) return 0;
+    if (!chain_valid(&q->chain) || !motion_valid(&q->motion) || P_NSTORE > 127u) return 0;
     memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
-    memcpy(b + 8, q->g, sizeof q->g); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = P_COUNT;
+    memcpy(b + 8, q->g, sizeof q->g); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = P_NSTORE;
     for (t = 0; t < NTRK; t++) {
-        for (i = 0; i < P_COUNT; i++) {
+        for (i = 0; i < P_NSTORE; i++) {
             if (q->t[t].p[i] < -64 || q->t[t].p[i] > 127) return 0;
             b[pos++] = (uint8_t)(q->t[t].p[i] + 64);
         }
@@ -664,8 +669,8 @@ static int proj_motion_ids(motion_store_t *m, uint32_t np)
     for (i = 0; i < m->count && i < MOTION_MAX; i++) {
         uint32_t id = MOTION_ID(&m->event[i]);
         if (id >= np) return 0;
-        if (np < P_COUNT && id >= np - 8u)
-            m->event[i].param = (uint8_t)((m->event[i].param & MOTION_LOCK) | (id + P_COUNT - np));
+        if (np < P_NSTORE && id >= np - 8u)
+            m->event[i].param = (uint8_t)((m->event[i].param & MOTION_LOCK) | (id + P_NSTORE - np));
     }
     return 1;
 }
@@ -700,7 +705,7 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
     memcpy(&magic, b, 4); memcpy(&size, b + 4, 4); memcpy(&sum, b + st - 4u, 4);
     if (magic != (v7 ? PROJ_MAGIC_V7 : st == PROJ_STORE_V8 ? PROJ_MAGIC_V8 : st == PROJ_STORE_V9 ? PROJ_MAGIC_V9 : PROJ_MAGIC) ||
         size != st || sum != proj_hash(b, st - 4u) ||
-        np < 8u || np > P_COUNT || 68u + NTRK * (np + 2u + NSTEP * 9u) + chn + mot > end)
+        np < 8u || np > P_NSTORE || 68u + NTRK * (np + 2u + NSTEP * 9u) + chn + mot > end)
         return 0;
     memset(q, 0, sizeof *q); q->magic = PROJ_MAGIC; q->size = sizeof *q;
     memcpy(q->g, b + 8, sizeof q->g); q->sel = b[62]; q->parts = b[63]; q->phys = b[64];

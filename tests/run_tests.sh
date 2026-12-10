@@ -13,8 +13,7 @@
 #                   (tests/target_budget.txt, +10 %; exact, static).
 #   voices          the budget of 8, steal fades, MONO / LEGATO / UNISON keep their note, the VOICE cap,
 #                   no hanging notes on any MIDI / key routing.
-# FELUCCA-ENGINES (engines/tests, MIT): ANALOG LOFI TRIO WHEEL NOISE PHASE on their own host against their golden renders,
-#                   once with their own tables and once with build/gen's (the two generators agree).
+# (FELUCCA-ENGINES: vendored in firmware/engines, Phreak; ANALOG LOFI NOISE PHASE are in regress's golden renders)
 # ENGINE MEMORY (tests/union_test.c, 1.5): engine switches on a part (every pair and A -> B -> A of the engines that
 #                   share the part's state region, with others), hashed against 1.4's (tests/union_golden.txt).
 # UI renders (tests/ui_render.c): every screen in every palette from the real drawing code: the layout lint (no text
@@ -189,6 +188,7 @@ fail=0
 run() { echo "== $1"; shift; "$@" || fail=1; }
 
 run "package flash boundaries (synthetic SDK)" python3 tests/fm1pkg_test.py
+run "Phreak stable parameter ids: complete, unique, frozen" python3 tests/param_ids_test.py
 run "package flash boundaries (Python -O, synthetic SDK)" python3 -O tests/fm1pkg_test.py
 
 $CC -o "$OUT/storage_test" tests/storage_test.c
@@ -406,12 +406,7 @@ if [ -f build/gen/felucca_tables.h ]; then
         run "second core under ThreadSanitizer: 4 parts of every preset, mixes" \
             env TSAN_OPTIONS=halt_on_error=1 "$OUT/dualcore_tsan"
     fi
-    # Felucca-Engines (firmware/engines, MIT): its own test, then its standalone host built with Felucca's generated
-    # tables against its golden renders (the same hashes: build/gen/felucca_tables.h has the engines' tables)
-    run "Felucca-Engines: its own tables, host and golden renders" sh firmware/engines/tests/run.sh
-    $CC -O2 -w '-DFE_TABLES_H="felucca_tables.h"' -Ibuild/gen -o "$OUT/fe_host" firmware/engines/tests/fe_host.c
-    "$OUT/fe_host" > "$OUT/fe_renders.txt" || fail=1
-    run "Felucca-Engines with Felucca's tables: the engines' golden renders" diff -u firmware/engines/tests/golden.txt "$OUT/fe_renders.txt"
+    # (Felucca-Engines is vendored in firmware/engines since Phreak: its renders are in regress's golden list)
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/union_test" tests/union_test.c -lm
     run "engine memory (1.5): every switch between the engines with per-part state sounds as in 1.4 (720 sequences)" \
         "$OUT/union_test" tests/union_golden.txt

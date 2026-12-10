@@ -39,7 +39,7 @@ static uint32_t put_frame(uint8_t *a, uint32_t slot, uint32_t eng, const char *n
     for (i = 0; name[i]; i++)
         a[n++] = (uint8_t)name[i];
     a[n++] = 0;
-    for (i = 0; i < P_COUNT; i++) {
+    for (i = 0; i < P_NSTORE; i++) {
         uint32_t u = (uint32_t)(base + (int32_t)i + 8192);
         a[n++] = u & 127u;
         a[n++] = (u >> 7) & 127u;
@@ -65,7 +65,7 @@ int main(void)
     bad += check("UP_PUT parses", up_parse(a, n, &r, &slot) == 0 && slot == 5u && r.engine == 2u &&
                                       up_valid(&r) && !memcmp(r.name, "Bass One", 8) && !r.name[8]);
     ok = 1;
-    for (i = 0; i < P_COUNT; i++)
+    for (i = 0; i < P_NSTORE; i++)
         ok &= up_value(&r, i) == (int16_t)(-40 + (int32_t)i);
     bad += check("UP_PUT values (negative v14 too)", ok);
     bad += check("pattern: rest drops flags, tie has no note",
@@ -188,7 +188,7 @@ int main(void)
         d.engine = ENGI_PHYS;
         m.engine = ENGI_PHYS;                               /* MEMB: stays PHYS */
         o.engine = ENGI_PHYS;
-        o.np = P_COUNT - 2u;                                /* an older layout: E0 at np - 8 */
+        o.np = P_NSTORE - 2u;                                /* an older layout: E0 at np - 8 */
         for (k = 0; k < 8u; k++) {
             up_set_value(&d, P_E0 + k, OLD[k]);
             up_set_value(&m, P_E0 + k, (int16_t)(k ? 9 : 2));
@@ -225,7 +225,7 @@ int main(void)
         up_rec_t d = r, m = r, o = r, before;
         uint32_t k;
         d.engine = m.engine = o.engine = ENGI_SAMPLE;
-        o.np = P_COUNT - 2u;                                /* an older layout: E0 at np - 8 */
+        o.np = P_NSTORE - 2u;                                /* an older layout: E0 at np - 8 */
         for (k = 0; k < 8u; k++) {
             up_set_value(&d, P_E0 + k, (int16_t)(k ? 30 + k : SMP_SET_PERC));
             up_set_value(&m, P_E0 + k, (int16_t)(k ? 30 + k : 2));   /* FLUTE: stays SAMPLE */
@@ -261,10 +261,10 @@ int main(void)
     }
 
     /* map by count: a record from a build with 2 parameters fewer */
-    for (i = 0; i < P_COUNT; i++)
+    for (i = 0; i < P_NSTORE; i++)
         def[i] = (int16_t)(1000 + i);
-    r.np = P_COUNT - 2u;
-    for (i = 0; i < P_COUNT; i++)
+    r.np = P_NSTORE - 2u;
+    for (i = 0; i < P_NSTORE; i++)
         up_set_value(&r, i, (int16_t)i);
     up_params(&r, v, def);
     ok = 1;
@@ -272,8 +272,8 @@ int main(void)
         ok &= v[i] == (i < P_E0 - 2u ? (int16_t)i : def[i]);
     for (i = 0; i < 8u; i++)
         ok &= v[P_E0 + i] == (int16_t)(P_E0 - 2u + i);
-    bad += check("np < P_COUNT: mapped by count", ok);
-    /* a record saved before the SLICER (P_COUNT 53, P_E0 45): the four SLICER parameters (just
+    bad += check("np < P_NSTORE: mapped by count", ok);
+    /* a record saved before the SLICER (P_NSTORE 53, P_E0 45): the four SLICER parameters (just
      * before P_E0) take their defaults, everything else keeps its id */
     r.ver = 2;
     r.np = 53;
@@ -282,7 +282,7 @@ int main(void)
     up_params(&r, v, def);
     ok = P_SLCR == 45 && P_SLDEPTH + 1 == P_M1SRC && P_M4AMT + 1 == P_FM1_ATK && P_FM4_LEVEL + 1 == P_CHRD &&
          P_VOIC + 1 == P_LN0 && P_LN7 + 1 == P_LSYNC && P_SQNT + 1 == P_SPRD && P_SPRD + 1 == P_ITYPE &&
-         P_IMIX + 1 == P_FTYPE && P_ESYNC + 3 == P_ATAMT && P_ATAMT + 1 == P_E0 && P_E0 == 106 && P_COUNT == 114;
+         P_IMIX + 1 == P_FTYPE && P_ESYNC + 3 == P_ATAMT && P_ATAMT + 1 == P_E0 && P_E0 == 106 && P_NSTORE == 114;
     for (i = 0; i < 45u; i++)
         ok &= v[i] == (int16_t)(2000 + i);
     for (i = P_SLCR; i < P_E0; i++)
@@ -290,7 +290,7 @@ int main(void)
     for (i = 0; i < 8u; i++)
         ok &= v[P_E0 + i] == (int16_t)(2000 + 45 + i);
     bad += check("old record (np 53): SLICER and matrix defaults, E0..E7 kept", ok);
-    /* a record saved before the modulation matrix (P_COUNT 57, P_E0 49): the twelve matrix parameters (just
+    /* a record saved before the modulation matrix (P_NSTORE 57, P_E0 49): the twelve matrix parameters (just
      * before P_E0) take their defaults (every slot OFF), the SLICER and everything else keep their ids */
     r.np = 57;
     for (i = 0; i < 57u; i++)
@@ -304,7 +304,7 @@ int main(void)
     for (i = 0; i < 8u; i++)
         ok &= v[P_E0 + i] == (int16_t)(3000 + 49 + i);
     bad += check("old record (np 57): SLICER kept, matrix defaults, E0..E7 kept", ok);
-    /* records of versions 4 (packed bytes) and 5 (a drum grid) saved before the DRUM lane levels (1.0.x: P_COUNT 91,
+    /* records of versions 4 (packed bytes) and 5 (a drum grid) saved before the DRUM lane levels (1.0.x: P_NSTORE 91,
      * P_E0 83), before the chord keys (89, P_E0 81) and before the FM operator ENVs (69, P_E0 61): their engine
      * values land on today's E0..E7 (91..98), the lane levels (100 %) and the chord keys their defaults (OFF, CLOSE), the
      * operator parameters too for 69 */
@@ -333,14 +333,14 @@ int main(void)
         bad += check("v4 / v5 records of 91, 89 and 69 parameters: E0..E7 at P_E0, lane levels and chord keys defaults", ok);
     }
     r.ver = UP_VER;
-    r.np = P_COUNT;
-    for (i = 0; i < P_COUNT; i++)
+    r.np = P_NSTORE;
+    for (i = 0; i < P_NSTORE; i++)
         up_set_value(&r, i, (int16_t)i);
     up_params(&r, v, def);
     ok = 1;
-    for (i = 0; i < P_COUNT; i++)
+    for (i = 0; i < P_NSTORE; i++)
         ok &= v[i] == (int16_t)i;
-    bad += check("np == P_COUNT: as stored", ok);
+    bad += check("np == P_NSTORE: as stored", ok);
 
     {   /* steps -> pattern (UP_STORE) */
         step_t st[NSTEP];
@@ -364,7 +364,7 @@ int main(void)
         a[n++] = 0;
         for (i = 0; i < 16u; i++) a[n++] = 0;
         a[n++] = CAT_KEYS;
-        ok = !up_parse(a, n, &r, &slot) && up_cat_of(&r) == CAT_KEYS && UP_CAT_AT >= P_COUNT && r.np == P_COUNT;
+        ok = !up_parse(a, n, &r, &slot) && up_cat_of(&r) == CAT_KEYS && UP_CAT_AT >= P_NSTORE && r.np == P_NSTORE;
         a[n - 1u] = CAT_N;
         ok &= up_parse(a, n, &got, &slot) == 1;
         n = put_frame(a, 17, ENGI_DRUM, "KIT", 0);

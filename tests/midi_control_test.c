@@ -745,7 +745,7 @@ static int learn_test(void)
     ok = ml_entry(16, 2, P_LEVEL) && !ml_cc_of(0, P_E5) && msg_is("T1 RES CC CLEARED");
     press(B_OCTDN);
     ok &= ml_entry(16, 2, P_LEVEL) && msg_is("NO CC TO CLEAR");
-    ml_drop(16, NTRK, P_COUNT);
+    ml_drop(16, NTRK, P_NSTORE);
     bad += check("  OCT- keeps CC16 learned on another parameter", ok);
 
     /* full: ML_N; a CC never learned */
@@ -795,8 +795,8 @@ static int learn_test(void)
 
     /* the stored codes with 1.5's parameters (the INSERT 96..100, TYPE 101, ESYNC 102, P_E0 103): a common parameter
      * id + 1, below ML_E0; an engine one ML_E0 + k whatever P_E0 is; every id back as it went in */
-    ok = P_E0 == 106u && P_COUNT == 114u && P_E0 < ML_E0;   /* (1.8: AFTERTOUCH's three before P_E0) */
-    for (i = 0; i < P_COUNT; i++)
+    ok = P_E0 == 106u && P_NSTORE == 114u && P_E0 < ML_E0;   /* (1.8: AFTERTOUCH's three before P_E0) */
+    for (i = 0; i < P_NSTORE; i++)
         ok &= ml_id(ml_code(i)) == i && (i < P_E0 ? ml_code(i) == i + 1u && ml_code(i) < ML_E0 : ml_code(i) == ML_E0 + i - P_E0);
     ok &= ml_id(0) == P_COUNT && ml_id(P_E0 + 1u) == P_COUNT && ml_id(ML_E0 - 1u) == P_COUNT;   /* (no such parameter) */
     memset(favorites.factory[14], 0, 32);
@@ -899,7 +899,7 @@ static int pc_test(void)
             if (!memcmp(was.p, dr->p, sizeof was.p))
                 break;
             ok &= dr->p[P_E0] > last && enum_orig(d, dr->p[P_E0]) == dr->p[P_E0] && dr->preset == was.preset;
-            for (k = 0; k < P_COUNT; k++)
+            for (k = 0; k < P_NSTORE; k++)
                 ok &= k == P_E0 || dr->p[k] == was.p[k];
             last = dr->p[P_E0];
         }

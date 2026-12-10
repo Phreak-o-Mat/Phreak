@@ -435,6 +435,8 @@ static int page_visible(uint32_t i)
         return ENGINES[TSEL->eng_req % NENGINES] == &ENG_ANALOG;
     if (PAGES[i].graph >= GR_FMOP && PAGES[i].graph <= GR_FMENV)
         return TSEL->eng_req % NENGINES == ENGI_FM6;
+    if (PAGES[i].scope == SC_ENGINE && PAGES[i].id[0] >= P_E8 && PAGES[i].id[0] <= P_E15)   /* EDIT 3 / 4 (Phreak): */
+        return eng_has_edit(ENGINES[TSEL->eng_req % NENGINES], PAGES[i].id[0] - P_E0);   /* engines that have them */
     return !(PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] >= P_FM1_ATK &&
              PAGES[i].id[0] <= P_FM4_LEVEL);
 }
@@ -1344,8 +1346,8 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     for (i = 0; i < P_E0; i++)                        /* the rest of the sound to its defaults: a preset */
         if (!param_kept(i))                           /* sounds the same after any edit */
             t->p[i] = TP[i].def;
-    for (i = 0; i < 8u; i++)
-        t->p[P_E0 + i] = (int16_t)e->presets[pi].e[i];
+    for (i = 0; i < 16u; i++)                         /* (EDIT 3 / 4 the engine lacks: 0) */
+        t->p[P_E0 + i] = eng_has_edit(e, i) ? (int16_t)e->presets[pi].e[i] : 0;
     t->p[P_ATK] = e->presets[pi].env[0];
     t->p[P_DEC] = e->presets[pi].env[1];
     t->p[P_SUS] = e->presets[pi].env[2];
@@ -1386,8 +1388,8 @@ static void set_engine_of(track_t *t, uint32_t ei)
     load_begin(t, UNDO_SOUND);
     fm1_irq_off();
     t->eng_req = (uint8_t)(ei % NENGINES);
-    for (i = 0; i < 8u; i++)
-        t->p[P_E0 + i] = e->edit[i].def;
+    for (i = 0; i < 16u; i++)
+        t->p[P_E0 + i] = eng_edit(e, i)->def;
     apply_preset_to(t, 0);
     fm1_irq_on();
     load_end(t);
@@ -1417,8 +1419,8 @@ static void clean_engine_of(track_t *t)
     for (i = 0; i < P_E0; i++)
         if (!param_kept(i))
             t->p[i] = TP[i].def;
-    for (i = 0; i < 8u; i++)
-        t->p[P_E0 + i] = e->edit[i].def;
+    for (i = 0; i < 16u; i++)
+        t->p[P_E0 + i] = eng_edit(e, i)->def;
     if ((ei == ENGI_DRUM || (FELUCCA_STAB && ei == ENGI_TDRUM)) && e->npresets) {
         t->p[P_ATK] = e->presets[0].env[0];
         t->p[P_DEC] = e->presets[0].env[1];

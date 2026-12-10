@@ -69,7 +69,7 @@ int main(void)
     uint32_t e, i, k;
     int32_t v[16];
     printf("{\"P_COUNT\":%d,\"G_COUNT\":%d,\"NSTEP\":%d,\"P_E0\":%d,\"G_ENGSEL\":%d,\"P_SLCR\":%d,\"NTRK\":%d,\n",
-           P_COUNT, G_COUNT, NSTEP, P_E0, G_ENGSEL, P_SLCR, NTRK);
+           P_NSTORE, G_COUNT, NSTEP, P_E0, G_ENGSEL, P_SLCR, NTRK);
     printf("\"TP\":");
     js_descs(TP, P_E0);                                  /* P_E0.. are the engine's */
     printf(",\n\"GP\":");
@@ -162,10 +162,10 @@ int main(void)
         uint32_t c, seed = 12345u;
         for (c = 0; c < 48u; c++) {
             int16_t p[P_COUNT];
-            int32_t w[FP_SIZE + P_COUNT];
+            int32_t w[FP_SIZE + P_NSTORE];
             uint8_t fv[FP_SIZE + 1u];
             uint32_t pr;
-            for (i = 0; i < P_COUNT; i++)
+            for (i = 0; i < P_NSTORE; i++)
                 p[i] = param_desc_of(ENGI_DIGITAL, i)->def;
             if (c < FM4_NPRESETS) {
                 fm4_preset_values(p, c);
@@ -174,7 +174,7 @@ int main(void)
                 p[P_E1] = 1; p[P_E2] = 3; p[P_E3] = (int16_t)(c & 1 ? 5 : 1);
                 p[P_E4] = 64; p[P_E5] = 70; p[P_E6] = (int16_t)(c < 16u ? 12 : 30);
             } else {
-                for (i = 0; i < P_COUNT; i++) {
+                for (i = 0; i < P_NSTORE; i++) {
                     const param_desc_t *d = param_desc_of(ENGI_DIGITAL, i);
                     if (i == P_ATK || i == P_DEC || i == P_SUS || i == P_REL || i == P_ED_FLT ||
                         (i >= P_FM1_ATK && i <= P_FM4_LEVEL && (c & 1u)) || (i >= P_E0 && i < P_E7)) {
@@ -183,15 +183,15 @@ int main(void)
                     }
                 }
             }
-            for (i = 0; i < P_COUNT; i++)
+            for (i = 0; i < P_NSTORE; i++)
                 w[i] = p[i];
             printf("%s\n {\"p\":", c ? "," : "");
-            js_ints(w, P_COUNT);
+            js_ints(w, P_NSTORE);
             pr = fm4_convert(p, fv);
-            for (i = 0; i < P_COUNT; i++)
+            for (i = 0; i < P_NSTORE; i++)
                 w[i] = p[i];
             printf(",\"preset\":%u,\"out\":", pr);
-            js_ints(w, P_COUNT);
+            js_ints(w, P_NSTORE);
             for (i = 0; i < FP_SIZE; i++)
                 w[i] = fv[i];
             printf(",\"voice\":");

@@ -195,7 +195,7 @@ static int same(const int16_t *p)
 static void defaults(int16_t *p)
 {
     uint32_t i;
-    for (i = 0; i < P_COUNT; i++)
+    for (i = 0; i < P_NSTORE; i++)
         p[i] = param_desc_of(ENGI_DIGITAL, i)->def;
 }
 
@@ -229,7 +229,7 @@ int main(void)
     printf("    %u inputs, %u with INDEX + FLT ENV == 0 (the moved divides' divisor 0)\n", n_cmp, n_zero);
     diff = n_cmp = n_zero = 0;
     for (k = 0; k < 400000u; k++) {
-        for (i = 0; i < P_COUNT; i++)
+        for (i = 0; i < P_NSTORE; i++)
             p[i] = rnd_in(i);
         if (k & 1u)                                    /* the flat default op envelope (0 0 127 0) half the time */
             for (i = 0; i < 4u; i++) {
