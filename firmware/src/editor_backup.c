@@ -6,8 +6,14 @@
  * Id 8 (the FM6 patch bank of 1.0..1.0.2) is listed empty since 1.0.3; a PUT of it from an older archive moves its
  * patches into the user presets restored before it (ids 6, 7), as the first boot after the update does (up_fm6.c).
  * Id 9 is the user presets' FM6 patches (up_fm6.c), appended in 1.0.3.
+ * Phreak: ids 2..5 are project slots A..D, ids 10..13 slots E..H; a project object is PHR1 (project.c), of any
+ * length up to PROJ_STORE_MAX.
  */
-static const uint8_t ED_BK_IDS[13] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 32, 33, 34};
+static const uint8_t ED_BK_IDS[17] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 32, 33, 34};
+#define ED_BK_SLOT(id) ((id) >= 2u && (id) <= 5u ? (id) - 2u : (id) >= 10u && (id) <= 13u ? (id) - 6u : 255u)
+static uint8_t ed_bk_slot[PROJ_STORE_MAX] __attribute__((section(".pool")));   /* the slot a GET reads (flash) */
+static uint8_t ed_bk_slot_id = 255u;         /* the id ed_bk_slot holds, 255 none */
+static uint32_t ed_bk_slot_len;
 #define ED_BK_N ((uint32_t)sizeof ED_BK_IDS)
 #define ED_BK_MAX ((uint32_t)sizeof proj_wire_u.raw)
 #define ED_BK_RAW (proj_wire_u.raw)  /* reuse the existing serialized main-loop scratch */
@@ -33,11 +39,15 @@ static void ed_bk_pack(const uint8_t *p, uint32_t n)
 static const uint8_t *ed_bk_object(uint32_t id, uint32_t *len)
 {
     *len = 0;
-    if (id == 0u) { *len = sizeof(project_store_t); return ED_BK_RAW; }
+    if (id == 0u) { *len = proj_wire_len; return ED_BK_RAW; }
     if (id == 1u) { *len = sizeof ed_bk_settings; return (const uint8_t *)&ed_bk_settings; }
-    if (id >= 2u && id <= 5u) {
-        if (project_used(id - 2u)) *len = sizeof proj_slot[0];
-        return (const uint8_t *)&proj_slot[id - 2u];
+    if (ED_BK_SLOT(id) < PROJ_SLOTS) {              /* a project slot: read from flash, kept for the next GET */
+        if (ed_bk_slot_id != id) {
+            ed_bk_slot_len = slot_read_to(ED_BK_SLOT(id), ed_bk_slot);
+            ed_bk_slot_id = (uint8_t)id;
+        }
+        *len = ed_bk_slot_len;
+        return ed_bk_slot;
     }
     if (id == 6u || id == 7u) {
         if (up_bank[id - 6u].magic == UP_BANK_MAGIC) *len = sizeof up_bank[0];
@@ -55,8 +65,9 @@ static uint32_t ed_bk_capture(void)
 {
     if (ed_flash_stop()) return 3;
     project_capture(&proj_scratch);
-    if (!proj_pack((project_store_t *)ED_BK_RAW, &proj_scratch)) return 2;
+    if (!(proj_wire_len = proj_pack(ED_BK_RAW, ED_BK_MAX, &proj_scratch))) return 2;
     ed_bk_gen = ++proj_wire_gen;
+    ed_bk_slot_id = 255u;                           /* (the slots read again: a LIST is a new snapshot) */
 #if FELUCCA_FLASH
     ed_bk_settings = persist_saved;                 /* fields absent from this build survive */
 #else
@@ -85,18 +96,17 @@ static uint32_t ed_bk_commit(void)
     uint8_t *raw = ED_BK_RAW;
     uint32_t obj;
     if (ed_bk_pos != ed_bk_len || st_crc32(raw, ed_bk_len) != ed_bk_crc) return 2;
-    if (ed_bk_id == 0u || (ed_bk_id >= 2u && ed_bk_id <= 5u)) {
-        if (ed_bk_len && !proj_import(&proj_scratch, raw, (int)ed_bk_len)) return 2;
-        if (ed_bk_len) {                            /* an older format becomes FUN10 inside its ranges */
+    if (ed_bk_id == 0u || ED_BK_SLOT(ed_bk_id) < PROJ_SLOTS) {
+        if (ed_bk_len && (!proj_import(&proj_scratch, raw, (int)ed_bk_len) || !proj_engines_ok(&proj_scratch))) return 2;
+        if (ed_bk_len) {                            /* written again as this firmware writes it, inside its ranges */
             proj_bound(&proj_scratch);
-            if (!proj_pack((project_store_t *)raw, &proj_scratch)) return 2;
-            ed_bk_len = sizeof(project_store_t);
+            if (!(ed_bk_len = proj_pack(raw, ED_BK_MAX, &proj_scratch))) return 2;
         }
         if (ed_bk_id == 0u) {
             if (!ed_bk_len) return 2;
             return project_restore_runtime(&proj_scratch) ? 2u : 0u;
         }
-        obj = OBJ_PROJECT0 + ed_bk_id - 2u;
+        obj = OBJ_PROJECT0 + ED_BK_SLOT(ed_bk_id);
     } else if (ed_bk_id == 1u) {
         const persist_t *p = (const persist_t *)raw;
         if (ed_bk_len != sizeof *p || p->magic != PERSIST_MAGIC || !palette_stored_ok(p->palette) ||
@@ -121,17 +131,22 @@ static uint32_t ed_bk_commit(void)
         sync_reload = 1; ui.force = 1;
         return upf_save() == 2 ? 4u : 0u;           /* (a failed write keeps the restored RAM copy) */
     } else return 1;
+    if (ED_BK_SLOT(ed_bk_id) < PROJ_SLOTS) {
+        uint32_t k = ED_BK_SLOT(ed_bk_id);
+        if (slot_write(k, raw, ed_bk_len)) return 4;
+        ed_bk_slot_id = 255u;
+        proj_dir_set(k, ed_bk_len);                 /* (raw is proj_wire: the directory from what was written) */
+        if (proj_cur == k)
+            proj_cur = PROJ_NO_SLOT;                     /* (another project there now: the music keeps its name) */
+        sync_reload = 1; ui.force = 1;
+        return 0;
+    }
 #if FELUCCA_FLASH
     if (!flash_ok || st_save(obj, raw, ed_bk_len)) return 4;
 #else
     (void)obj;
 #endif
-    if (ed_bk_id >= 2u && ed_bk_id <= 5u) {
-        memset(&proj_slot[ed_bk_id - 2u], 0, sizeof proj_slot[0]);
-        if (proj_cur == ed_bk_id - 2u)
-            proj_cur = PROJ_NO_SLOT;                     /* (another project there now: the music keeps its name) */
-        if (ed_bk_len) memcpy(&proj_slot[ed_bk_id - 2u], raw, ed_bk_len);
-    } else if (ed_bk_id == 1u) {
+    if (ed_bk_id == 1u) {
         memcpy(&ed_bk_settings, raw, sizeof ed_bk_settings);
         settings_import(&ed_bk_settings, sizeof ed_bk_settings);
         panel_init(); settings_init(); palette_apply();
@@ -147,21 +162,18 @@ static uint32_t ed_bk_commit(void)
     sync_reload = 1; ui.force = 1;
     return 0;
 }
-/* a project object's length: FUN10 (today's, 1.2), FUN9 (1.1), FUN8 (before the DRUM lane levels, 1.0.x), FUN7 */
-static int proj_store_len(uint32_t len)
-{
-    return len == sizeof(project_store_t) || len == PROJ_STORE_V9 || len == PROJ_STORE_V8 || len == PROJ_STORE_V7;
-}
+/* a project object's length: a PHR1 header and up to a storage object (project.c) */
+static int proj_store_len(uint32_t len) { return len >= 16u && len <= PROJ_STORE_MAX; }
 static uint32_t ed_bk_write(const uint8_t *a, uint32_t n)
 {
     /* the arguments first: a malformed request never stops the transport */
-    if (n < 2u || a[0] > 3u || a[1] > 9u) return 1;
+    if (n < 2u || a[0] > 3u || a[1] > 13u) return 1;
     if (a[0] == 0u) {
         if (n != 12u || a[6] > 15u || a[11] > 15u) return 1;
         uint32_t len = ed_bk_r32(a + 2);
         if (len > ED_BK_MAX || (a[1] == 0u && !proj_store_len(len)) ||
             (a[1] == 1u && len != sizeof(persist_t)) ||
-            (a[1] >= 2u && a[1] <= 5u && len && !proj_store_len(len)) ||
+            (ED_BK_SLOT(a[1]) < PROJ_SLOTS && len && !proj_store_len(len)) ||
             ((a[1] == 6u || a[1] == 7u) && len && len != sizeof(up_bank_t)) ||
             (a[1] == 8u && len && len != sizeof(fm6_bank_t)) || (a[1] == 9u && len && len != sizeof(upf_t))) return 1;
         if (ed_flash_stop()) return 3;

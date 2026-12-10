@@ -271,45 +271,34 @@ static int fill_key(void)
     return bad;
 }
 
-/* FUN10 and older firmware */
-static int old_accepts(const project_store_t *p)   /* 1.5 / 1.5.1's proj_unpack step rule: a chance byte above 101 refuses */
-{
-    uint32_t t, i, base;
-    for (t = 0; t < NTRK; t++)
-        for (i = 0; i < NSTEP; i++) {
-            base = 68u + t * (P_NSTORE + 2u + NSTEP * 9u) + P_NSTORE + 2u + i * 9u;
-            if ((p->raw[base + 8u] & 127u) > 101u)
-                return 0;
-        }
-    return 1;
-}
+/* the stored project (PHR1) */
 static int cond_store(void)
 {
     int bad = 0, ok;
-    project_t a, b;
-    project_store_t pk;
+    static project_t a, b;
+    static project_store_t pk;
     track_t *t = melody(0xFFu);
-    uint32_t i;
+    uint32_t i, n;
     step_set_chance(&t->step[1], 30);
-    int old0;
     project_capture(&a);
-    old0 = proj_pack(&pk, &a) && old_accepts(&pk);
-    ok = old0;
     for (i = 0; i < NCOND; i++)
         set_cond(&a.t[0].step[i], 1u + i);
     a.sum = proj_sum(&a);
-    ok &= proj_pack(&pk, &a) && proj_import(&b, &pk, sizeof pk);
+    ok = (n = proj_pack(pk.raw, sizeof pk, &a)) != 0 && proj_import(&b, &pk, (int)n);
     for (i = 0; i < NCOND; i++)
         ok &= step_cond(&b.t[0].step[i]) == 1u + i;
-    bad += check("FUN10: the conditions round trip (the chance byte 102..112), the size unchanged", ok && sizeof pk == 3840u);
-    bad += check("  1.5 / 1.5.1's rule refuses a project holding one (the slot reads empty there), one without loads",
-                 old0 && !old_accepts(&pk));
-    pk.raw[68u + P_NSTORE + 2u + 8u] = 113;
-    {
-        uint32_t s = proj_hash(pk.raw, PROJ_STORE_SIZE - 4u);
-        memcpy(pk.raw + PROJ_STORE_SIZE - 4u, &s, 4);
+    bad += check("PHR1: the conditions round trip (the chance byte 102..112)", ok);
+    {   /* track 1's steps block: header 16, then blocks; find it and put 113 in step 0's chance byte */
+        uint32_t pos = 16u, k, nb = pk.raw[6] | (uint32_t)pk.raw[7] << 8;
+        for (k = 0; k < nb; k++) {
+            uint32_t len = pk.raw[pos + 2u] | (uint32_t)pk.raw[pos + 3u] << 8;
+            if (pk.raw[pos] == PB_STEPS)
+                pk.raw[pos + 4u + 2u + 12u] = 113;
+            pos += 4u + len;
+        }
     }
-    bad += check("  a chance byte past the conditions (113) is refused even with a correct hash", !proj_import(&b, &pk, sizeof pk));
+    bad += check("  a chance byte past the conditions (113) loads as 100 %", proj_import(&b, &pk, (int)n) &&
+                 !b.t[0].step[0].probability && step_cond(&b.t[0].step[1]) == 2u);
     a.t[0].step[0].probability = 120;
     proj_bound(&a);
     bad += check("  proj_bound: a byte past them back to 100 %, the conditions kept",

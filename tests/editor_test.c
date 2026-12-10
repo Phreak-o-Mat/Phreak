@@ -66,7 +66,7 @@ static void reset(void)
     memset(&song, 0, sizeof song); memset(trk, 0, sizeof trk);
     memset(&ed_w, 0, sizeof ed_w); memset(&ui, 0, sizeof ui);
     memset(&favorites, 0, sizeof favorites); memset(&settings, 0, sizeof settings); settings_init();
-    memset(proj_slot, 0, sizeof proj_slot); memset(up_bank, 0, sizeof up_bank);
+    memset(proj_ram_len, 0, sizeof proj_ram_len); memset(proj_dir, 0, sizeof proj_dir); memset(up_bank, 0, sizeof up_bank);
     memset(&um, 0, sizeof um);
     host_progress = 1; host_erases = host_writes = host_wire_n = 0;
     transport_req = panic_req = 0; sx_ready = sx_collect = sx_busy = 0;
@@ -392,9 +392,10 @@ static int song_protocol(void)                         /* Phreak: no songs; SONG
 
 static int malformed_saves(void)
 {
-    static const uint8_t slot[] = {1, 4}, name[] = {0, 'X', 0, 'Y'};
+    static const uint8_t slot[] = {1, NPROJ}, name[] = {0, 'X', 0, 'Y'};
     const uint8_t save[] = {1, 0};
-    project_store_t old;
+    static uint8_t old[PROJ_STORE_MAX];
+    uint32_t old_n;
     int bad = 0;
     reset();
     bad += check("PROJECT refuses an invalid slot instead of wrapping to slot 0",
@@ -402,10 +403,10 @@ static int malformed_saves(void)
     bad += check("UP_STORE rejects bytes after its name terminator without saving",
                  request(ED_UP_STORE, name, sizeof name) == 8u && host_wire[6] == 1 && !up_used(0));
     bad += check("a successful PROJECT save confirms its slot", request(ED_PROJECT, save, sizeof save) == 9u && project_used(0));
-    old = proj_slot[0];
+    old_n = slot_read_to(0, old);
     TSEL->p[P_LEVEL] = 21; song.playing = 1; host_progress = 0;
     bad += check("PROJECT never confirms an old used slot when STOP timed out",
-                 !request(ED_PROJECT, save, sizeof save) && !memcmp(&old, &proj_slot[0], sizeof old));
+                 !request(ED_PROJECT, save, sizeof save) && proj_ram_len[0] == old_n && !memcmp(old, proj_ram[0], old_n));
     return bad;
 }
 

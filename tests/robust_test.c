@@ -2,52 +2,61 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Robustness against damaged or crafted stored data and editor requests (the 1.0.4 audit's items 5-10): the real
  * C paths of the editor build (editor_test.c is the base: hostsim, stubs, RAM flash).
- *   projects            an engine number past the last refused (every format, and a RAM restore); a retained
- *                       older-format RAM slot bounded as one from flash
+ *   projects            an engine number past the last refused (PHR1, and a RAM restore); a block past the end;
+ *                       a stored slot's steps bounded
  *   user presets        a bank from flash or a backup: each record's pattern inside its fields
  *   editor              SMP_END (ignored) / a malformed BACKUP_PUT do not stop the transport */
 #define EDITOR_TEST_NO_MAIN 1
 #include "editor_test.c"
 
+static uint32_t blk_at(const uint8_t *b, uint32_t type)   /* the offset of a PHR1 block's header, 0 none */
+{
+    uint32_t pos = 16u, k, nb = b[6] | (uint32_t)b[7] << 8;
+    for (k = 0; k < nb; k++) {
+        if (b[pos] == type)
+            return pos;
+        pos += 4u + (b[pos + 2u] | (uint32_t)b[pos + 3u] << 8);
+    }
+    return 0;
+}
 static int projects(void)
 {
     static project_t p, q;
     static project_store_t st;
-    static project_v5_t v5;
-    int bad = 0;
-    uint32_t i, pos, sum, e0;
+    int bad = 0, ok = 1;
+    uint32_t n, pos, e0;
     reset();
     project_capture(&p);
-    bad += check("a captured project packs and imports", proj_pack(&st, &p) && proj_import(&q, &st, PROJ_STORE_SIZE));
-    pos = 68u + st.raw[66];                                 /* track 1's engine byte (after its parameters) */
+    n = proj_pack(st.raw, sizeof st, &p);
+    bad += check("a captured project packs and imports", n && proj_import(&q, &st, (int)n));
+    pos = blk_at(st.raw, PB_TRACK + 1u) + 4u;               /* track 2's engine byte */
     for (e0 = NENGINES; e0 < 256u; e0 += 37u) {
         st.raw[pos] = (uint8_t)e0;
-        sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u);
-        memcpy(st.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
-        if (proj_import(&q, &st, PROJ_STORE_SIZE)) break;
+        ok &= !proj_import(&q, &st, (int)n);
     }
-    bad += check("FUN8 with an engine past the last (a valid hash) is not a project", e0 >= 256u);
-    memset(&v5, 0, sizeof v5);                              /* FUN5 the same */
-    v5.magic = PROJ_MAGIC_V5; v5.size = sizeof v5;
-    for (i = 0; i < G_COUNT; i++) v5.g[i] = GP[i].def;
-    for (i = 0; i < NTRK; i++) { v5.t[i].engine = trk[i].engine; memcpy(v5.t[i].p, trk[i].p, sizeof v5.t[i].p); }
-    v5.t[2].engine = NENGINES;
-    v5.sum = proj_hash(&v5, sizeof v5 - 4u);
-    bad += check("FUN5 with an engine past the last is not a project", !proj_import(&q, &v5, sizeof v5));
+    st.raw[pos] = p.t[1].engine;
+    bad += check("PHR1 with an engine past the last is not a project", ok && proj_import(&q, &st, (int)n));
+    pos = blk_at(st.raw, PB_MIDI);
+    st.raw[pos + 2u] = 0xFF; st.raw[pos + 3u] = 0x7F;       /* a block running past the end */
+    bad += check("  nor one with a block past its end", !proj_import(&q, &st, (int)n));
+    st.raw[pos + 2u] = NTRK; st.raw[pos + 3u] = 0;
+    bad += check("  nor one cut short (its size past the bytes given)", !proj_import(&q, &st, (int)n - 1));
     p.t[1].engine = 200; p.sum = proj_sum(&p);              /* a RAM project_t (valid magic, size and sum) */
     e0 = trk[1].eng_req;
     bad += check("restoring a project with an engine past the last is refused, nothing changes",
                  project_restore_runtime(&p) == 1 && trk[1].eng_req == e0);
-    /* a retained RAM slot holding FUN5 (its own size): bounded as one from flash (vel 200 cannot be packed) */
+    /* a stored slot with a velocity past 127 and a step count of 6 notes: loads bounded */
     reset();
-    v5.t[2].engine = trk[2].engine;
-    v5.t[0].step[0] = (step10_t){{60}, 1, ST_NOTE, 0, 200, 0, 0};
-    v5.sum = proj_hash(&v5, sizeof v5 - 4u);
-    memset(&proj_slot[2], 0, sizeof proj_slot[2]);
-    memcpy(&proj_slot[2], &v5, sizeof v5);
+    trk[0].step[0] = (step_t){{60}, 1, ST_NOTE, 0, 100, 0, 0, 0};
+    project_capture(&p);
+    n = proj_pack(proj_ram[2], PROJ_STORE_MAX, &p);
+    pos = blk_at(proj_ram[2], PB_STEPS) + 4u + 2u;          /* track 1's step 1 */
+    proj_ram[2][pos + 9u] = 200;                            /* its velocity */
+    proj_ram[2][pos + 6u] = 6;                              /* its notes in use */
+    proj_ram_len[2] = n;
     project_load(2);
-    bad += check("a retained FUN5 RAM slot loads bounded (velocity 200 -> inside 0..127)",
-                 trk[0].step[0].n == 1u && trk[0].step[0].note[0] == 60u && trk[0].step[0].vel <= 127u);
+    bad += check("a stored slot loads bounded (velocity 200 -> inside 0..127, notes 6 -> 4)",
+                 trk[0].step[0].n == 4u && trk[0].step[0].note[0] == 60u && trk[0].step[0].vel <= 127u);
     return bad;
 }
 

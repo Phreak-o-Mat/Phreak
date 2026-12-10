@@ -864,7 +864,7 @@ static uint32_t pat_sig[NTRK];   /* steps_sig of the pattern the last pattern lo
                                   * steps, untouched, are replaced by the next pattern without asking */
 static uint8_t pat_last[NTRK];   /* that pattern's list index + 1, 0 = none */
 /* the header's slot letter (ui_draw.c head_slot): the PROJECT slot each track's working pattern came from (the last
- * PROJECT load or save: 1..4 = A..D; 0 none: power-on, a PHRASES pattern, the editor's restore) and pat_from_sig() of
+ * PROJECT load or save: 1..8 = A..H; 0 none: power-on, a PHRASES pattern, the editor's restore) and pat_from_sig() of
  * it then: an edit since shows the letter with a mark */
 static uint8_t pat_from[NTRK];
 static uint32_t pat_from_h[NTRK];
@@ -903,7 +903,7 @@ static uint32_t pat_from_sig(const track_t *t)
     uint32_t h = fnv(fnv(steps_sig(t), &t->p[P_SLEN], 4u * sizeof t->p[0]), &q, sizeof q);
     return h ^ motion_sig(t);
 }
-static void pat_from_set(uint32_t slot)             /* every track's pattern is slot's now (1..4), 0 none */
+static void pat_from_set(uint32_t slot)             /* every track's pattern is slot's now (1..8), 0 none */
 {
     for (uint32_t k = 0; k < NTRK; k++) {
         pat_from[k] = (uint8_t)slot;
