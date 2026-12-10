@@ -322,6 +322,7 @@ static uint8_t proj_cur = PROJ_NO_SLOT;      /* the slot the music was loaded fr
 static union {                               /* serialized main-loop work: a slot as stored (save, load, a backup) */
     project_store_t s;
     uint8_t raw[PROJ_STORE_MAX];               /* (the staging of a backup object too: editor_backup.c) */
+    up_bank_t ub;                              /* (.. a user preset bank, the largest: 15.4 KB) */
 } proj_wire_u __attribute__((section(".pool")));
 #define proj_wire (proj_wire_u.s)
 static uint32_t proj_wire_len;               /* the bytes of a project in proj_wire (proj_pack, slot_read) */

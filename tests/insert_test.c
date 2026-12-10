@@ -372,7 +372,7 @@ static void test_stored(void)
     static project_t a, b;
     static project_store_t st;
     up_rec_t r;
-    int16_t v[P_COUNT], def[P_COUNT];
+    int16_t v[P_COUNT];
     uint32_t i, k;
     int ok;
     fresh(0, 0);
@@ -389,19 +389,16 @@ static void test_stored(void)
         ok &= b.t[k].p[P_ITYPE] == (int16_t)(k * 2u + 1u) && b.t[k].p[P_IMIX] == (int16_t)(100 + k) &&
               b.t[k].p[P_IC] == (int16_t)(30 + k);
     ck("project: PHR1 round trip of the INSERT (its parameters by stable id, its motion)", ok);
-    /* user presets: a record of 111 keeps them; one of 104 (1.2 .. 1.4) gets the INSERT OFF */
+    /* user presets: the INSERT by stable id; a record without it (not stored): the INSERT OFF */
     memset(&r, 0, sizeof r);
-    r.used = UP_USED; r.ver = UP_VER; r.engine = 0; r.np = P_NSTORE;
-    for (i = 0; i < P_NSTORE; i++) { up_set_value(&r, i, trk[3].p[i]); def[i] = TP[i].def; }
-    up_params(&r, v, def);
+    r.used = UP_USED; r.ver = UP_VER; r.engine = 0;
+    up_set_values(&r, trk[3].p);
+    up_values(&r, v);
     ok = v[P_ITYPE] == 7 && v[P_IA] == 13 && v[P_IMIX] == 103;
-    r.np = 104;
-    for (i = 0; i < 96u; i++) up_set_value(&r, i, trk[3].p[i]);
-    for (i = 0; i < 8u; i++) up_set_value(&r, 96u + i, (int16_t)(40 + i));
-    up_params(&r, v, def);
-    ok &= v[P_ITYPE] == 0 && v[P_IA] == 64 && v[P_IB] == 96 && v[P_IC] == 96 && v[P_IMIX] == 127 && v[P_SPRD] == trk[3].p[P_SPRD] &&
-          v[P_E0] == 40 && v[P_E7] == 47;
-    ck("user presets: 111 parameters kept; one of 104 (1.2 .. 1.4): the INSERT OFF, its engine values in place", ok);
+    for (i = P_ITYPE; i <= P_IMIX; i++) r.v[up_vslot(param_id(i))] = UP_NONE;
+    up_values(&r, v);
+    ok &= v[P_ITYPE] == 0 && v[P_IA] == 64 && v[P_IB] == 96 && v[P_IC] == 96 && v[P_IMIX] == 127 && v[P_SPRD] == trk[3].p[P_SPRD];
+    ck("user presets: the INSERT kept; a record without it: the INSERT OFF, the rest in place", ok);
     /* the pages: INSERT and INSERT 2 after SLICER, the labels and values per TYPE */
     {
         uint32_t p, ps = 0, pi = 0, pi2 = 0, pd = 0;

@@ -69,17 +69,28 @@ static int user_presets(void)
     memset(bk, 0, sizeof *bk);
     bk->magic = UP_BANK_MAGIC; bk->rsize = sizeof(up_rec_t); bk->nslot = UP_PER_BANK;
     r = &bk->r[0];                                          /* a note pattern with a note > 127 and stray flags */
-    r->used = UP_USED; r->ver = 2; r->engine = 0; r->np = 8; r->name[0] = 'A';
-    r->note[3] = 200; r->flags[3] = 0x43;
-    r->note[4] = 0; r->flags[4] = 0x03;                     /* a rest with flags */
+    r->used = UP_USED; r->ver = UP_VER; r->engine = 0; r->name[0] = 'A';
+    r->note[3][0] = 200; r->note[3][2] = 140; r->flags[3] = 0x43;
+    r->note[4][0] = 0; r->note[4][1] = 60; r->flags[4] = 0x03;   /* a rest with flags and a chord note */
+    r->fm6_has = 1; r->fm6[5] = 200;                        /* a patch byte above 127: no patch */
     r = &bk->r[1];                                          /* a drum grid: accents where there is no hit */
-    r->used = UP_USED; r->ver = UP_VER_GRID; r->engine = ENGI_DRUM; r->np = 8; r->name[0] = 'G';
-    r->note[0] = 0x05; r->flags[0] = 0xFF;
+    r->used = UP_USED; r->ver = UP_VER; r->kind = 1; r->engine = ENGI_DRUM; r->name[0] = 'G';
+    r->note[0][0] = 0x05; r->note[0][1] = 9; r->flags[0] = 0xFF;
+    r = &bk->r[2];                                          /* another version (a later firmware's): empty */
+    r->used = UP_USED; r->ver = 2; r->engine = 0; r->name[0] = 'X';
+    r = &bk->r[3];                                          /* an engine past the last: empty */
+    r->used = UP_USED; r->ver = UP_VER; r->engine = NENGINES; r->name[0] = 'E';
     up_bank_check(0, sizeof *bk);
-    bad += check("a bank from flash: a note pattern's note inside 0..127, its flags inside their fields",
-                 up_used(0) && bk->r[0].note[3] == (200u & 127u) && bk->r[0].flags[3] == 3u && !bk->r[0].flags[4]);
-    bad += check("a bank from flash: a drum grid's accents only on its hits", up_used(1) && bk->r[1].note[0] == 5u &&
-                 bk->r[1].flags[0] == 5u);
+    bad += check("a bank from flash: a note pattern's notes inside 0..127, its flags inside their fields, rests empty",
+                 up_used(0) && bk->r[0].note[3][0] == (200u & 127u) && bk->r[0].note[3][2] == (140u & 127u) &&
+                 bk->r[0].flags[3] == 3u && !bk->r[0].flags[4] && !bk->r[0].note[4][1]);
+    bad += check("  an FM6 patch with a byte above 127: none", !bk->r[0].fm6_has);
+    bad += check("a bank from flash: a drum grid's accents only on its hits, one note a step",
+                 up_used(1) && bk->r[1].note[0][0] == 5u && !bk->r[1].note[0][1] && bk->r[1].flags[0] == 5u);
+    bad += check("a record of another version or of an engine past the last: empty", !up_used(2) && !up_used(3));
+    bk->magic ^= 1u;
+    up_bank_check(0, sizeof *bk);
+    bad += check("a bank of another magic: empty", !up_used(0) && !up_used(1));
     return bad;
 }
 

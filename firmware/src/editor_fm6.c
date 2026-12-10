@@ -3,7 +3,7 @@
 /* Editor protocol: the FM6 patches (EDITOR_PROTOCOL.md "FM6 patches", cmds 68..71). A patch travels as the
  * 128-byte packed record (every byte 7-bit: no pack7). Targets: 0 a track's own patch (index 0..3), 1 the patch bank
  * (retired in 1.0.3: GET / PUT / ERASE answer rc 3, "no bank"; LIST counts 0 bank slots), 2 a factory patch
- * (0..FM6_NFACTORY-1, read only), 3 a user preset's patch (0..UP_SLOTS-1: an FM6 user preset; up_fm6.c).
+ * (0..FM6_NFACTORY-1, read only), 3 a user preset's patch (0..UP_SLOTS-1: an FM6 user preset; upreset.c).
  * 1.4.1: the voice bank (EDITOR_PROTOCOL.md "FM6 voice bank", cmds 74..77; fm6_vbank.c), written whole: BEGIN, a
  * WRITE per voice, END with the name and the CRC; LIST its names. */
 enum { ED_FM6_GET = 68, ED_FM6_PUT, ED_FM6_LIST, ED_FM6_ERASE };
@@ -60,10 +60,8 @@ static int ed_fm6_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
             rc = ED_FM6_NOBANK;
         } else if (!rc && a[0] == ED_FM6_USER && a[1] < UP_SLOTS && upf_fm6(a[1])) {
             int r = 2;
-            if (!ed_flash_stop()) {
-                upf_set(a[1], a + 2);
-                r = upf_save();
-            }
+            if (!ed_flash_stop())
+                r = upf_put(a[1], a + 2);
             rc = r == 2 ? 2u : 0u;                         /* (3, no flash: kept in RAM) */
         } else {
             rc = 1;

@@ -116,10 +116,12 @@ int main(void)
                     }
             }
         bad += check("flash map: all inside 0x97000..0xDFFFF, no overlaps", ok);
-        bad += check("flash map: 8 projects and the autosave at 12 KB a copy",
+        bad += check("flash map: 8 projects and the autosave at 12 KB a copy, 2 preset banks at 16 KB, settings at 0xDD000",
                      st_nsec(OBJ_PROJECT0 + 7) == 3u && st_nsec(OBJ_AUTOSAVE) == 3u && st_max(OBJ_PROJECT0) == 12032u &&
                      st_sector(OBJ_PROJECT0, 0) == 0x97000u && st_sector(OBJ_AUTOSAVE, 0) == 0xC7000u &&
-                     st_sector(OBJ_SETTINGS, 0) == 0xDB000u && st_sector(OBJ_UPFM6, 1) == 0xDE000u);
+                     st_nsec(OBJ_UPRESET0 + 1) == 4u && st_max(OBJ_UPRESET0) == 16128u &&
+                     st_sector(OBJ_UPRESET0, 0) == 0xCD000u && st_sector(OBJ_UPRESET0 + 1, 1) == 0xD9000u &&
+                     st_sector(OBJ_SETTINGS, 0) == 0xDD000u && st_sector(OBJ_SETTINGS, 1) == 0xDE000u);
     }
     {   /* a multi-sector object: 12 KB, written and read across its three sectors; a save touches no other object */
         static uint8_t big[12032], big2[12032], back[12032], snap[0x100000];

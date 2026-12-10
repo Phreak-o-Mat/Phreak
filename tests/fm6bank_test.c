@@ -182,7 +182,6 @@ static void reset(void)
     memset(trk, 0, sizeof trk);
     memset(proj_dir, 0, sizeof proj_dir);
     memset(up_bank, 0, sizeof up_bank);
-    memset(&upf, 0, sizeof upf);
     memset(&ui, 0, sizeof ui);
     memset(&motion, 0, sizeof motion);
     memset(&fvb_tx, 0, sizeof fvb_tx);
@@ -260,7 +259,7 @@ static int store_test(void)
         ok &= o == rep_n && n == 32u;
     }
     bad += check("  .. LIST: the bank's name and each voice's name", ok);
-    memset(&upf, 0, sizeof upf);                         /* a power-on: the RAM lost, the stores read */
+    memset(up_bank, 0, sizeof up_bank);                  /* a power-on: the RAM lost, the stores read */
     fm6_bank_used = 0;
     up_boot();
     bad += check("  .. after a power-on: the same bank", bank_is(&a));
@@ -514,21 +513,21 @@ static int keep_test(void)
         ok &= !project_restore_runtime(p) && trk[0].p[P_E7] == 2 && patch_is(0, FM6_FACTORY[2]);
         bad += check("a project with a stored SLOT 9..40: its own patch, SLOT OWN (never a bank voice); F3 as before", ok);
     }
-    {   /* a user preset record with a stored SLOT 13 (1.0.2's B5): with its patch, that patch; without, the init voice */
+    {   /* a user preset record with SLOT OWN and its own patch: that patch; without one (fm6_has 0), the init voice */
         up_rec_t *r;
         song.sel = 3;
         slot_to(3, FM6_OWN + 9);
         up_store(6, "OLD B");
         r = (up_rec_t *)up_rec(6);
-        up_set_value(r, P_E7, FM6_OWN + 5);
-        upf_set(6, a.v[1]);                              /* (tagged with the record as it is now) */
+        ok = r->fm6_has == 1u;
+        ok &= upf_put(6, a.v[1]) == 0;
         slot_to(3, 0);
         up_load(6);
-        ok = patch_is(3, a.v[1]) && trk[3].p[P_E7] == FM6_OWN;
-        up_set_value(r, P_E0, 3);                        /* the record changed: its patch no longer counts */
+        ok &= patch_is(3, a.v[1]) && trk[3].p[P_E7] == FM6_OWN;
+        r->fm6_has = 0;
         up_load(6);
         ok &= patch_is(3, FM6_INIT) && trk[3].p[P_E7] == FM6_OWN;
-        bad += check("a user preset with a stored SLOT 13: its patch (OWN); with none, the init voice as before", ok);
+        bad += check("a user preset with SLOT OWN: its own patch; with none, the init voice", ok);
     }
     {   /* motion records holding SLOT 9..40 (recorded on 1.0.2's B slots): they play OWN, never a bank voice */
         uint8_t x[FM6_PACKED];

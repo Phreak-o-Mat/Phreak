@@ -611,12 +611,12 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         for (i = 0; i < P_NSTORE; i++)
             ed_v(u ? v[i] : 0);
         for (i = 0; i < 16u; i++) {
-            ed_b(u ? r->note[i] & 0x7Fu : 0u);
+            ed_b(u ? r->note[i][0] & 0x7Fu : 0u);
             ed_b(u ? r->flags[i] & 0x7Fu : 0u);
         }
         ed_b(u && up_grid(r));                  /* kind: 1 = a drum grid, then bit 7 of each step's */
         for (i = 0; u && up_grid(r) && i < 16u; i++)   /* hits (bit 0) and accents (bit 1) */
-            ed_b((uint32_t)(r->note[i] >> 7) | (uint32_t)(r->flags[i] >> 7) << 1);
+            ed_b((uint32_t)(r->note[i][0] >> 7) | (uint32_t)(r->flags[i] >> 7) << 1);
         ed_b(u ? up_cat_of(r) : 0u);            /* 1.2: the category (an older editor stops before it) */
         break;
     }
@@ -632,7 +632,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
             int16_t v[P_COUNT];
             up_values(&r, v);                              /* each value inside its range */
             for (i = 0; i < P_NSTORE; i++)
-                up_set_value(&r, i, v[i]);                 /* the record's own form (v4: a byte each) */
+                r.v[up_vslot(param_id(i))] = v[i];         /* (P_E8..: not sent, kept UP_NONE: their defaults) */
             rc = up_put(slot, &r) ? 2u : 0u;
         }
         ed_b(a[0]);

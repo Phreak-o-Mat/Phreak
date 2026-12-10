@@ -499,39 +499,21 @@ static int formats(void)
     bad += check("  saved and loaded on the device: the same", step_nudge(&t->step[1]) == 7 && t->p[P_SQNT] == 0 &&
                  motion.count == MOTION_MAX && t->p[P_LSYNC] == 8);
 
-    /* user presets: a record of 103 round trips; one of 99 (1.1) gets the four at their defaults; a pattern keeps no
-     * nudge (bit 4 of its flags is the tie) */
+    /* user presets: LFO 2 and QUANTIZE round trip; a pattern keeps no nudge (bit 4 of its flags is the tie) */
     {
-        up_rec_t r;
-        int16_t v[P_COUNT], def[P_COUNT];
+        static up_rec_t r;
+        int16_t v[P_COUNT];
         t = seq1(1);
         t->p[P_LSYNC] = 4; t->p[P_LPOL] = 1;
         note_step(t, 0, 60, -8);                     /* (bit 4 of the flags set) */
         note_step(t, 1, 62, 3);
         memset(&r, 0, sizeof r);
-        r.used = UP_USED; r.ver = UP_VER; r.engine = 0; r.np = P_NSTORE;
-        for (i = 0; i < P_NSTORE; i++) { up_set_value(&r, i, t->p[i]); def[i] = TP[i].def; }
+        r.used = UP_USED; r.ver = UP_VER; r.engine = 0;
+        up_set_values(&r, t->p);
         up_pat_from(&r, t->step);
-        up_params(&r, v, def);
-        ok = v[P_LSYNC] == 4 && v[P_LPOL] == 1 && r.flags[0] == 0 && r.note[0] == 60 && r.flags[1] == 0 && r.note[1] == 62;
-        r.np = 99;                                    /* as 1.1 stored it: the engine's 8 after its 91 */
-        for (i = 0; i < 8u; i++) up_set_value(&r, 91u + i, (int16_t)(10 + i));
-        up_params(&r, v, def);
-        ok &= v[P_LSYNC] == 0 && v[P_LPOL] == 0 && v[P_SQNT] == 1 && v[P_E0] == 10 && v[P_E7] == 17 && v[P_LN7] == t->p[P_LN7];
-        r.np = 103;                                   /* a 1.2 build before SPREAD: its 95, then the engine's 8 */
-        for (i = 0; i < 95u; i++) up_set_value(&r, i, t->p[i]);
-        for (i = 0; i < 8u; i++) up_set_value(&r, 95u + i, (int16_t)(20 + i));
-        up_params(&r, v, def);
-        ok &= v[P_LSYNC] == 4 && v[P_LPOL] == 1 && v[P_SPRD] == 0 && v[P_E0] == 20 && v[P_E7] == 27;
-        r.np = 104;                                   /* 1.2 .. 1.4: its 96, then the engine's 8 */
-        t->p[P_SPRD] = 33;
-        for (i = 0; i < 96u; i++) up_set_value(&r, i, t->p[i]);
-        for (i = 0; i < 8u; i++) up_set_value(&r, 96u + i, (int16_t)(30 + i));
-        up_params(&r, v, def);
-        ok &= v[P_SPRD] == 33 && v[P_FTYPE] == 0 && v[P_ESYNC] == 0 && v[P_E0] == 30 && v[P_E7] == 37;
-        t->p[P_SPRD] = 0;
-        bad += check("user presets: 106 kept; 99 (1.1): LFO 2 / QUANTIZE defaults; 103: SPREAD 0; 104: TYPE LP, ENV SYNC OFF",
-                     ok);
+        up_values(&r, v);
+        ok = v[P_LSYNC] == 4 && v[P_LPOL] == 1 && r.flags[0] == 0 && r.note[0][0] == 60 && r.flags[1] == 0 && r.note[1][0] == 62;
+        bad += check("user presets: LFO 2 / QUANTIZE kept; a pattern keeps no nudge", ok);
     }
     return bad;
 }

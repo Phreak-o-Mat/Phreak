@@ -279,61 +279,40 @@ int main(void)
                  st_load(OBJ_PROJECT0 + 2, &proj_wire, sizeof proj_wire) == (int)stn && !memcmp(&proj_wire, &st, stn));
     bad += check("  and into slot H (id 13)", put_all(13, &st, stn, st_crc32(&st, stn)) == 0 && project_used(7) &&
                  list(13, &len, &crc) == 0 && len == stn && crc == st_crc32(&st, stn) && get(13, 0, 64) == 0);
-    {   /* 1.0.3: the FM6 patch bank (id 8) is retired; an older archive's bank moves into its user presets (ids 6, 7
-         * restored first), the user presets' patches are id 9 */
+    {   /* the user preset banks (ids 6, 7: PHU1, 24 records each; an FM6 preset's patch in its record); ids 8, 9 (Felucca's
+         * FM6 bank and patches) list empty and take only an empty object */
         static up_bank_t ub;
-        static fm6_bank_t bk;
-        static upf_t got;
         uint8_t pk[FM6_PACKED];
-        static const int16_t SL[5] = {FM6_NFACTORY + 2, 1, FM6_NFACTORY + 4, FM6_NFACTORY + 2, FM6_NFACTORY + 2};
         memset(&ub, 0, sizeof ub);
         ub.magic = UP_BANK_MAGIC; ub.rsize = sizeof(up_rec_t); ub.nslot = UP_PER_BANK;
-        for (uint32_t k = 0; k < 5u; k++) {             /* slots 1..5: B3, F2, B5 (empty), B3 on DRUM, B3 */
+        for (uint32_t k = 0; k < 3u; k++) {
             up_rec_t *r = &ub.r[k];
-            uint32_t e = k == 3u ? ENGI_DRUM : ENGI_FM6;
-            r->used = UP_USED; r->ver = UP_VER; r->engine = (uint8_t)e; r->np = P_NSTORE;
+            int16_t v[P_COUNT];
+            r->used = UP_USED; r->ver = UP_VER; r->engine = ENGI_FM6;
             r->name[0] = (char)('A' + k);
-            for (uint32_t i = 0; i < P_NSTORE; i++) up_set_value(r, i, param_desc_of(e, i)->def);
-            up_set_value(r, P_E7, SL[k]);                 /* (the raw stored value: B slots as 1.0.2 wrote them) */
+            for (uint32_t i = 0; i < P_COUNT; i++) v[i] = param_desc_of(ENGI_FM6, i)->def;
+            v[P_E7] = FM6_OWN;
+            up_set_values(r, v);
         }
-        ub.r[4].name[1] = 'X';
-        up_set_value(&ub.r[4], P_E0, 3);                 /* (another sound than slot 1's) */
-        memset(&bk, 0, sizeof bk);
-        bk.magic = FM6_BANK_MAGIC; bk.ver = 1; bk.nslot = FM6_BANK_N; bk.used = 1u << 2;
-        memcpy(bk.v[2], FM6_FACTORY[5], FM6_PACKED);
-        memcpy(bk.v[2] + 118, "BANK B3   ", 10);
-        upf_empty();
-        bad += check("the user presets of an old archive (id 6) restore", put_all(6, &ub, sizeof ub, st_crc32(&ub, sizeof ub)) == 0);
-        bad += check("an old archive's FM6 bank (id 8) is taken (0)", put_all(8, &bk, sizeof bk, st_crc32(&bk, sizeof bk)) == 0);
-        bad += check("  .. its B3 patch is now the B3 presets' own (slots 1 and 5)",
-                     !upf_get(0, pk) && !memcmp(pk + 118, "BANK B3   ", 10) && !upf_get(4, pk) && !memcmp(pk + 118, "BANK B3", 7));
-        bad += check("  .. an F slot, an empty B slot and a DRUM sound get none (factory / init / no patch, as before)",
-                     upf_get(1, pk) && upf_get(2, pk) && upf_get(3, pk));
-        bad += check("  .. written to flash (the user presets' FM6 patches)",
-                     st_load(OBJ_UPFM6, &got, sizeof got) == (int)sizeof got && !memcmp(&got, &upf, sizeof got));
-        up_load(0);
-        bad += check("  .. and the B3 preset loads it, SLOT OWN", TSEL->eng_req == ENGI_FM6 &&
+        ub.r[0].fm6_has = 1;
+        memcpy(ub.r[0].fm6, FM6_FACTORY[5], FM6_PACKED);
+        memcpy(ub.r[0].fm6 + 118, "BANK B3   ", 10);
+        bad += check("user preset bank 2 (id 7, presets 25..48) restores, 15.4 KB",
+                     sizeof ub > 15000u && put_all(7, &ub, sizeof ub, st_crc32(&ub, sizeof ub)) == 0 && up_used(24) && up_used(26) &&
+                     !up_used(0));
+        bad += check("  .. its FM6 preset's own patch with it", !upf_get(24, pk) && !memcmp(pk + 118, "BANK B3", 7) && upf_get(25, pk));
+        up_load(24);
+        bad += check("  .. and the preset loads it, SLOT OWN", TSEL->eng_req == ENGI_FM6 &&
                      !memcmp(fm6_patch[song.sel] + FP_NAME, "BANK B3", 7) && TSEL->p[P_E7] == FM6_OWN);
-        up_load(1);
-        bad += check("  .. the F2 preset loads the factory patch, SLOT F2", TSEL->p[P_E7] == 1 &&
-                     !memcmp(fm6_patch[song.sel] + FP_NAME, FM6_FACTORY[1] + 118, 10));
-        bad += check("a restore of id 8 twice moves nothing more (idempotent)",
-                     put_all(8, &bk, sizeof bk, st_crc32(&bk, sizeof bk)) == 0 && !memcmp(&got, &upf, sizeof got));
-        bad += check("an empty id 8 (a 1.0.3 archive) is taken and ignored", put_all(8, 0, 0, st_crc32(0, 0)) == 0 &&
-                     !memcmp(&got, &upf, sizeof got));
-        bk.v[3][0] = 200;
-        bad += check("an FM6 bank with a byte above 127 is refused (2)", put_all(8, &bk, sizeof bk, st_crc32(&bk, sizeof bk)) == 2u);
-        bad += check("id 8 lists empty, id 9 with the patches' length", list(8, &len, &crc) == 0 && len == 0 &&
-                     list(9, &len, &crc) == 0 && len == sizeof(upf_t) && crc == st_crc32(&upf, sizeof upf));
-        memcpy(&got, &upf, sizeof got);
-        upf_empty();
-        bad += check("id 9 restores the user presets' FM6 patches (flash and RAM)",
-                     put_all(9, &got, sizeof got, st_crc32(&got, sizeof got)) == 0 && !memcmp(&got, &upf, sizeof got) &&
-                     !upf_get(0, pk) && !memcmp(pk + 118, "BANK B3", 7));
-        got.magic ^= 1;
-        bad += check("an id 9 of another layout is refused (2), the patches kept",
-                     put_all(9, &got, sizeof got, st_crc32(&got, sizeof got)) == 2u && !upf_get(0, pk));
-        bad += check("an id 9 of the wrong size is refused at begin (1)", put_begin(9, sizeof got - 4u, 0) == 1u);
+        bad += check("  .. listed and read back as it went in",
+                     list(7, &len, &crc) == 0 && len == sizeof ub && crc == st_crc32(&ub, sizeof ub) && get(7, 15000, 64) == 0);
+        bad += check("ids 8, 9 list empty; an empty one is taken, one with bytes refused (1)",
+                     list(8, &len, &crc) == 0 && !len && list(9, &len, &crc) == 0 && !len &&
+                     put_all(9, 0, 0, st_crc32(0, 0)) == 0 && put_begin(8, 16, 0) == 1u && put_begin(9, 16, 0) == 1u);
+        ub.rsize ^= 1;
+        bad += check("a bank of another record size is refused (2), the presets kept",
+                     put_all(7, &ub, sizeof ub, st_crc32(&ub, sizeof ub)) == 2u && up_used(24));
+        bad += check("a bank of the wrong length is refused at begin (1)", put_begin(6, sizeof ub - 4u, 0) == 1u);
         bad += check("an id 14 is refused (1)", put_begin(14, 0, 0) == 1u);
     }
     stn = slot_read_to(2, st.raw);
@@ -367,11 +346,11 @@ int main(void)
         b.r[4].used = UP_USED;
         b.r[4].ver = 99;                                 /* a future record */
         memcpy(b.r[4].name, "Future", 7);
-        b.r[4].p[0] = 55;
+        b.r[4].v[0] = 55;
         bad += check("a bank with a future record version restores byte for byte",
                      put_all(6, &b, sizeof b, st_crc32(&b, sizeof b)) == 0 &&
-                     st_load(OBJ_UPRESET0, &proj_wire, sizeof proj_wire) == (int)sizeof b &&
-                     !memcmp(&proj_wire, &b, sizeof b));
+                     st_load(OBJ_UPRESET0, &proj_wire_u, sizeof proj_wire_u) == (int)sizeof b &&
+                     !memcmp(&proj_wire_u, &b, sizeof b));
         b.nslot = 3;
         bad += check("a bank with the wrong slot count is refused", put_all(7, &b, sizeof b, st_crc32(&b, sizeof b)) == 2u);
     }

@@ -10,7 +10,7 @@ const BACKUP_IDS_V3 = BACKUP_IDS.filter((id) => !PROJ_SLOTS_EH.includes(id));   
 const BACKUP_IDS_V2 = BACKUP_IDS_V3.filter((id) => id !== 9);           // 1.0..1.0.2, and their archives
 const BACKUP_IDS_V1 = BACKUP_IDS_V2.filter((id) => id !== 8);           // firmware before FM6, and its archives
 const idsOf = (n) => [BACKUP_IDS, BACKUP_IDS_V3, BACKUP_IDS_V2, BACKUP_IDS_V1].find((ids) => ids.length === n) || null;
-const OBJ_MAX = 12032;                     // a project slot (the largest object below the sample ids)
+const OBJ_MAX = 16128;                     // a user preset bank (four sectors; a project: 12032)
 export const BACKUP_CMD = { LIST: 65, GET: 66, PUT: 67 };
 const BACKUP_CHUNK = 256;
 export const bkU32 = (n) => Array.from({ length: 5 }, (_, i) => (n >>> (i * 7)) & (i === 4 ? 15 : 127));

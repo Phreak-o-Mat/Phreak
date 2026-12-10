@@ -98,66 +98,40 @@ static void reset(void)
     irq_start_race = irq_races = 0;
 }
 
-/* ---- the user presets' FM6 patches (up_fm6.c): a preset record and its patch, two writes (Phreak: the retired FM6
- * bank of 1.0..1.0.2 is no longer moved in at boot) ---- */
-
-static void mig_rec(up_bank_t *b, uint32_t i, uint32_t engine, int16_t slot, char tag)
-{
-    up_rec_t *r = &b->r[i];
-    uint32_t k;
-    memset(r, 0, sizeof *r);
-    r->used = UP_USED; r->ver = UP_VER; r->engine = (uint8_t)engine; r->np = P_NSTORE;
-    r->name[0] = tag;
-    for (k = 0; k < P_NSTORE; k++) up_set_value(r, k, param_desc_of(engine, k)->def);
-    up_set_value(r, P_E7, slot);
-    up_set_value(r, P_E0, (int16_t)(tag & 7));          /* (each record another sound) */
-}
-
-/* user presets on SLOT B3 (slot 1), F2 (2), B5 (3), DRUM (4), B1 (18) */
-static void mig_setup(void)
-{
-    static up_bank_t b[2];
-    memset(nor, 0xFF, sizeof nor);
-    memset(b, 0, sizeof b);
-    for (uint32_t i = 0; i < 2u; i++) { b[i].magic = UP_BANK_MAGIC; b[i].rsize = sizeof(up_rec_t); b[i].nslot = UP_PER_BANK; }
-    mig_rec(&b[0], 0, ENGI_FM6, FM6_NFACTORY + 2, 'A');
-    mig_rec(&b[0], 1, ENGI_FM6, 1, 'B');
-    mig_rec(&b[0], 2, ENGI_FM6, FM6_NFACTORY + 4, 'C');
-    mig_rec(&b[0], 3, ENGI_DRUM, FM6_NFACTORY + 2, 'D');
-    mig_rec(&b[1], 1, ENGI_FM6, FM6_NFACTORY + 0, 'E');
-    st_save(OBJ_UPRESET0, &b[0], sizeof b[0]);
-    st_save(OBJ_UPRESET0 + 1, &b[1], sizeof b[1]);
-}
-
+/* ---- the user presets (PHU1): 48 slots in two banks of four sectors, an FM6 preset's patch inside its record ---- */
 static void mig_boot(void)                               /* a power-on: RAM lost, the stores from flash */
 {
     memset(up_bank, 0, sizeof up_bank);
-    memset(&upf, 0, sizeof upf);
     up_boot();
 }
 
 static int mig_test(void)
 {
-    int bad = 0;
+    int bad = 0, ok;
     uint8_t pk[FM6_PACKED];
     reset();
-    mig_setup();
-    mig_boot();
-    bad += check("no FM6 bank moved in at boot: B slots without a patch, nothing written",
-                 upf_get(0, pk) && upf_get(17, pk) && upf_valid(&upf));
     trk[song.sel].eng_req = ENGI_FM6;
     fm6_load_slot(song.sel, 3);
-    up_store(19, "BASE");
-    fail_after = (int)((sizeof(up_bank_t) + 255u) / 256u + 1u + 3u);   /* the preset bank's write passes, the patches' fails */
-    up_store(20, "CUT");
+    ok = up_store(0, "FIRST") == 0 && up_store(23, "BANK A END") == 0 && up_store(24, "BANK B") == 0 &&
+         up_store(UP_SLOTS - 1u, "LAST") == 0;
+    mig_boot();
+    {
+        char n[13];
+        up_name(UP_SLOTS - 1u, n);
+        ok &= up_used(0) && up_used(23) && up_used(24) && up_used(UP_SLOTS - 1u) && !up_used(1) && !strcmp(n, "LAST");
+    }
+    bad += check("48 user presets: the first, both banks' ends, the last saved and back after a power-on", ok);
+    bad += check("an FM6 preset keeps its track's patch in its record (power-on: the same)",
+                 !upf_get(UP_SLOTS - 1u, pk) && !memcmp(pk + 118, FM6_FACTORY[3] + 118, 10));
+    fail_after = 1;
+    ok = up_store(24, "CUT") == 2;
     fail_after = -1;
     mig_boot();
-    bad += check("a cut while a preset's patch is written: the others kept, that preset without one",
-                 !upf_get(19, pk) && upf_get(20, pk));
-    up_store(20, "SAVED");
-    mig_boot();
-    bad += check("saved again: its patch, the others kept",
-                 !upf_get(20, pk) && !memcmp(pk + 118, FM6_FACTORY[3] + 118, 10) && !upf_get(19, pk));
+    {
+        char n[13];
+        up_name(24, n);
+        bad += check("a cut while a bank is written: the bank as it was (A/B)", ok && !strcmp(n, "BANK B") && up_used(47));
+    }
     return bad;
 }
 
@@ -586,7 +560,6 @@ int main(void)
     memset(&r, 0, sizeof r);
     r.used = UP_USED;
     r.ver = UP_VER;
-    r.np = P_NSTORE;
     memcpy(r.name, "First", 6);
     erase_error = 1;
     bank = up_bank[1];
@@ -596,7 +569,7 @@ int main(void)
     bad += check("preset initial save", up_put(3, &r) == 0 && up_used(3));
     bank = up_bank[0];
     before = up_gen;
-    r.p[0] = 77;
+    r.v[0] = 77;
     fail_after = 1;
     ok = up_put(3, &r) == 2;
     fail_after = -1;

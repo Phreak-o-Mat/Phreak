@@ -10,7 +10,7 @@
  * uses (the map: storage.c). Like the autosave's sectors it lies in the margin the stock firmware's own update stages
  * into, only while the stock firmware runs: a later Felucca finds no valid bank there (commit record, CRC) and starts
  * with none. Sector: the commit record (storage.c st_hdr_t, type OBJ_FM6VB) at 0, the bank's header (fvb_info_t) at
- * 224, the 32 voices at 256..3839, 112 bytes each (the record's 7-bit bytes 8 to 7, up_fm6.c upf_pk_put); the record's
+ * 224, the 32 voices at 256..3839, 112 bytes each (the record's 7-bit bytes 8 to 7, upf_pk_put below); the record's
  * CRC covers 224..3839. The tail from 0xF00 on stays erased: the record scans of the update loader and the SPL (a 4 KiB
  * boundary - 256) never find anything there.
  *
@@ -21,6 +21,35 @@
  * fvb_boot finishes the copy at the next power-on, before any autosave can take that sector): never half of one. A
  * wrong CRC commits nothing. An autosave between two requests (it waits 10 s after the last, project.c) takes the
  * sector: WRITE and END find its commit record there and answer 5 (start again). Included by upreset.c. */
+#define UPF_PK 112u                            /* a 128-byte packed record's 7-bit bytes, 8 to 7 bytes */
+/* a 128-byte packed record's 7-bit bytes, 8 to 7 bytes (UPF_PK) and back */
+static void upf_pk_get(const uint8_t *d, uint8_t *pk)
+{
+    uint32_t i, acc = 0, n = 0, o = 0;
+    for (i = 0; i < FM6_PACKED; i++) {
+        while (n < 7u) {
+            acc |= (uint32_t)d[o++] << n;
+            n += 8u;
+        }
+        pk[i] = (uint8_t)(acc & 127u);
+        acc >>= 7;
+        n -= 7u;
+    }
+}
+static void upf_pk_put(const uint8_t *pk, uint8_t *d)
+{
+    uint32_t i, acc = 0, n = 0, o = 0;
+    memset(d, 0, UPF_PK);
+    for (i = 0; i < FM6_PACKED; i++) {
+        acc |= (uint32_t)(pk[i] & 127u) << n;
+        n += 7u;
+        while (n >= 8u) {
+            d[o++] = (uint8_t)acc;
+            acc >>= 8;
+            n -= 8u;
+        }
+    }
+}
 #define FVB_HOME 0xE7000u
 #define FVB_INFO 224u                          /* the bank's header; the voices from FVB_VOICES */
 #define FVB_VOICES 256u

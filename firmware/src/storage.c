@@ -26,25 +26,24 @@
  * it left it. Only the FM6 voice bank stays at 0xE7000 (fm6_vbank.c, unchanged).
  *   0x97000..0xC6FFF  projects: 8 slots x 2 copies x 3 sectors (12 KB a copy)
  *   0xC7000..0xCCFFF  the autosave: 2 copies x 3 sectors
- *   0xCD000..0xDAFFF  the user presets: 14 sectors (today: two banks, 1 sector a copy, in the first four)
- *   0xDB000..0xDCFFF  settings: 2 copies x 1 sector
- *   0xDD000..0xDEFFF  the user presets' FM6 patches (up_fm6.c): 2 copies x 1 sector
+ *   0xCD000..0xDCFFF  the user presets: 2 banks of 24 x 2 copies x 4 sectors (16 KB a copy)
+ *   0xDD000..0xDEFFF  settings: 2 copies x 1 sector
  *   0xDF000           spare
  * The voice bank is staged in the autosave's older copy, its first sector (fm6_vbank.c). */
 #define ST_PROJ_SLOTS 8u                       /* reserved; the projects in use: project.c */
 #define ST_PROJ_NSEC 3u
-#define ST_NSEC_MAX 3u
+#define ST_UP_NSEC 4u
+#define ST_UP_BANKS 2u
+#define ST_NSEC_MAX 4u
 #define ST_PROJ_BASE 0x97000u
 #define ST_AUTO_BASE (ST_PROJ_BASE + ST_PROJ_SLOTS * 2u * ST_PROJ_NSEC * ST_SECTOR)   /* 0xC7000 */
 #define ST_UP_BASE (ST_AUTO_BASE + 2u * ST_PROJ_NSEC * ST_SECTOR)                     /* 0xCD000 */
-#define ST_UP_NSEC_ALL 14u
-#define ST_SET_BASE (ST_UP_BASE + ST_UP_NSEC_ALL * ST_SECTOR)                        /* 0xDB000 */
-#define ST_UPFM6_BASE (ST_SET_BASE + 2u * ST_SECTOR)                                 /* 0xDD000 */
+#define ST_SET_BASE (ST_UP_BASE + ST_UP_BANKS * 2u * ST_UP_NSEC * ST_SECTOR)        /* 0xDD000 */
 #define ST_DATA_END 0xE0000u
-_Static_assert(ST_UPFM6_BASE + 2u * ST_SECTOR <= ST_DATA_END, "Phreak's objects stay below the stock update area");
+_Static_assert(ST_SET_BASE + 2u * ST_SECTOR <= ST_DATA_END, "Phreak's objects stay below the stock update area");
 
-enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + ST_PROJ_SLOTS, OBJ_UPFM6 = OBJ_UPRESET0 + 2,
-       OBJ_AUTOSAVE, OBJ_COUNT };
+enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + ST_PROJ_SLOTS, OBJ_AUTOSAVE = OBJ_UPRESET0 + ST_UP_BANKS,
+       OBJ_COUNT };
 #define OBJ_FM6VB 32u                          /* the voice bank's commit records (fm6_vbank.c; >= OBJ_COUNT: st_load
                                                 * never takes one, no object here takes its sectors) */
 
@@ -81,6 +80,8 @@ static uint32_t st_nsec(uint32_t obj)
 {
     if (obj >= OBJ_COUNT)
         return 0;
+    if (obj >= OBJ_UPRESET0 && obj < OBJ_UPRESET0 + ST_UP_BANKS)
+        return ST_UP_NSEC;
     return (obj >= OBJ_PROJECT0 && obj < OBJ_PROJECT0 + ST_PROJ_SLOTS) || obj == OBJ_AUTOSAVE ? ST_PROJ_NSEC : 1u;
 }
 /* the largest payload obj takes */
@@ -92,12 +93,10 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
     copy &= 1u;
     if (obj == OBJ_SETTINGS)
         return ST_SET_BASE + copy * ST_SECTOR;
-    if (obj == OBJ_UPFM6)
-        return ST_UPFM6_BASE + copy * ST_SECTOR;
     if (obj == OBJ_AUTOSAVE)
         return ST_AUTO_BASE + copy * n;
     if (obj >= OBJ_UPRESET0)
-        return ST_UP_BASE + ((obj - OBJ_UPRESET0) * 2u + copy) * ST_SECTOR;
+        return ST_UP_BASE + ((obj - OBJ_UPRESET0) * 2u + copy) * n;
     return ST_PROJ_BASE + ((obj - OBJ_PROJECT0) * 2u + copy) * n;
 }
 

@@ -203,7 +203,11 @@ static int presets(void)
     memset(&r, 0, sizeof r);
     up_pat_from(&r, t->step);
     track_defaults_steps(t);
-    load_pat16(t, r.note, r.flags);
+    {
+        uint8_t n0[16];
+        for (i = 0; i < 16u; i++) n0[i] = r.note[i][0];
+        load_pat16(t, n0, r.flags);
+    }
     bad += check("user preset note pattern: x3 and an accented x4 stored in its flags and loaded back",
                  step_ratchet(&t->step[2]) == 3u && step_ratchet(&t->step[5]) == 4u && t->step[5].flags & SF_ACCENT &&
                  step_ratchet(&t->step[0]) == 1u && r.flags[2] == 2u << SF_RATCH_SH);
@@ -211,7 +215,7 @@ static int presets(void)
     a[k++] = 3; a[k++] = (uint8_t)t->eng_req;
     memcpy(a + k, "RAT", 4); k += 4;
     for (i = 0; i < P_NSTORE; i++) { a[k++] = (uint8_t)((t->p[i] + 8192) & 127); a[k++] = (uint8_t)((t->p[i] + 8192) >> 7); }
-    for (i = 0; i < 16u; i++) { a[k++] = r.note[i]; a[k++] = r.flags[i]; }
+    for (i = 0; i < 16u; i++) { a[k++] = r.note[i][0]; a[k++] = r.flags[i]; }
     n = k;
     memset(&r, 0, sizeof r);
     bad += check("  UP_PUT keeps a pattern's ratchet", !up_parse(a, n, &r, &slot) && r.flags[2] == 2u << SF_RATCH_SH &&
