@@ -219,9 +219,9 @@ static const uint8_t MIDI_CC_MAP[][2] = {
 };
 /* per engine (ENGINES[] order): CC74's E index + 1 in the high nibble, CC71's in the low one, 0 = none */
 static const uint8_t MIDI_CC_ENG[NENGINES] = {
-    0x56, 0x00, 0x30, 0x80, 0x50, 0x07, 0x67, 0x00,   /* ANALOG CUT RES, -, PHASE DCW, LOFI TONE, SAMPLE CUT, VOICE Q,
-                                                       * TRIO CUT RES, WHEEL - */
-    0x80, 0x30, 0x30, 0x34, 0x30,                     /* GRAIN TONE, PHYS BRIT, DRUM TONE, NOISE FREQ RES, FM6 MLVL */
+    0x56, 0x00, 0x30, 0x80, 0x00, 0x00, 0x00, 0x00,   /* ANALOG CUT RES, -, PHASE DCW, LOFI TONE, 4..7 removed */
+    0x00, 0x00, 0x30, 0x34, 0x30,                     /* 8, 9 removed, DRUM TONE, NOISE FREQ RES, FM6 MLVL */
+    0x80, 0x30, 0x00,                                 /* STAB TONE, CMPLX INDEX, TDRUM - (Phreak) */
 };
 /* a CC sets parameter id of track t as a knob would: 0..127 over its range */
 static void midi_cc_set(track_t *t, uint32_t id, uint32_t value)
