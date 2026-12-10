@@ -4,7 +4,7 @@
  *   the layout     640-byte records, 24 to a bank that fits its storage object; every parameter has a place by its
  *                  stable id
  *   values         by stable id; one not stored (UP_NONE) loads as its engine's default; out of range: clamped
- *   UP_PUT         the editor's frame (values in P_* order, P_NSTORE of them; a pattern; a drum grid with its high
+ *   UP_PUT         the editor's frame (values in P_* order, P_COUNT of them; a pattern; a drum grid with its high
  *                  bits; a category): parsed, short or malformed frames refused, the record untouched
  *   patterns       steps -> pattern with the chord's notes, rests and ties normalized; back into steps (SAVE >
  *                  PHRASES) with the chord
@@ -19,7 +19,7 @@ static int ck(const char *what, int ok)
     return ok ? 0 : 1;
 }
 
-/* an UP_PUT frame: slot, engine, name, P_NSTORE values (base + i), a pattern [, kind, 16 hi [, category]] */
+/* an UP_PUT frame: slot, engine, name, P_COUNT values (base + i), a pattern [, kind, 16 hi [, category]] */
 static uint32_t up_frame(uint8_t *a, uint32_t slot, uint32_t eng, const char *name, int32_t base)
 {
     uint32_t n = 0, i;
@@ -28,7 +28,7 @@ static uint32_t up_frame(uint8_t *a, uint32_t slot, uint32_t eng, const char *na
     for (i = 0; name[i]; i++)
         a[n++] = (uint8_t)name[i];
     a[n++] = 0;
-    for (i = 0; i < P_NSTORE; i++) {
+    for (i = 0; i < P_COUNT; i++) {
         uint32_t u = (uint32_t)(base + (int32_t)i + 8192);
         a[n++] = u & 127u;
         a[n++] = (u >> 7) & 127u;
@@ -78,11 +78,11 @@ int main(void)
     n = up_frame(a, 5, ENGI_FM6, "Bass One", -40);
     ok = up_parse(a, n, &r, &slot) == 0 && slot == 5u && r.engine == ENGI_FM6 && !memcmp(r.name, "Bass One", 8) &&
          up_valid(&r) && r.kind == 0u;
-    for (i = 0; i < P_NSTORE; i++)
+    for (i = 0; i < P_COUNT; i++)
         ok &= up_value(&r, i) == (int16_t)(-40 + (int32_t)i);
-    for (i = P_NSTORE; i < P_COUNT; i++)
+    for (i = P_COUNT; i < P_COUNT; i++)
         ok &= up_value(&r, i) == UP_NONE;             /* (the editor's frame: P_E8.. not sent) */
-    bad += ck("UP_PUT: slot, engine, name, P_NSTORE values (negative too); the rest not stored", ok);
+    bad += ck("UP_PUT: slot, engine, name, P_COUNT values (negative too); the rest not stored", ok);
     bad += ck("  its pattern: a rest drops its flags, a tie has no note",
               !r.note[0][0] && !r.flags[0] && r.note[1][0] == 41u && r.flags[1] == 1u && !r.note[3][0] && r.flags[3] == 4u);
     got = r;

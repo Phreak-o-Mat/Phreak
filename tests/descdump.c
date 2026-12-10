@@ -69,7 +69,11 @@ int main(void)
     uint32_t e, i, k;
     int32_t v[16];
     printf("{\"P_COUNT\":%d,\"G_COUNT\":%d,\"NSTEP\":%d,\"P_E0\":%d,\"G_ENGSEL\":%d,\"P_SLCR\":%d,\"NTRK\":%d,\n",
-           P_NSTORE, G_COUNT, NSTEP, P_E0, G_ENGSEL, P_SLCR, NTRK);
+           P_COUNT, G_COUNT, NSTEP, P_E0, G_ENGSEL, P_SLCR, NTRK);
+    printf("\"IDS\":[");                             /* Phreak: each parameter's stable id (param_ids.h) */
+    for (i = 0; i < P_COUNT; i++)
+        printf("%s%u", i ? "," : "", (unsigned)param_id(i));
+    printf("],\n");
     printf("\"TP\":");
     js_descs(TP, P_E0);                                  /* P_E0.. are the engine's */
     printf(",\n\"GP\":");
@@ -83,17 +87,22 @@ int main(void)
         js_str(en->page_title[0]);
         putchar(',');
         js_str(en->page_title[1]);
-        printf("],\"edit\":");
-        js_descs(en->edit, 8);
+        printf("],\"edit\":[");                        /* (Phreak: 16, the ones an engine lacks "-") */
+        for (k = 0; k < 16u; k++) {
+            if (k)
+                printf(",\n  ");
+            js_desc(eng_edit(en, k));
+        }
+        putchar(']');
         printf(",\"presets\":[");
         for (k = 0; k < en->npresets; k++) {
             const preset_t *p = &en->presets[k];
             printf("%s\n  {\"name\":", k ? "," : "");
             js_str(p->name);
-            for (i = 0; i < 8u; i++)
+            for (i = 0; i < 16u; i++)
                 v[i] = p->e[i];
             printf(",\"e\":");
-            js_ints(v, 8);
+            js_ints(v, 16);
             for (i = 0; i < 4u; i++)
                 v[i] = p->env[i];
             printf(",\"env\":");
@@ -162,10 +171,10 @@ int main(void)
         uint32_t c, seed = 12345u;
         for (c = 0; c < 48u; c++) {
             int16_t p[P_COUNT];
-            int32_t w[FP_SIZE + P_NSTORE];
+            int32_t w[FP_SIZE + P_COUNT];
             uint8_t fv[FP_SIZE + 1u];
             uint32_t pr;
-            for (i = 0; i < P_NSTORE; i++)
+            for (i = 0; i < P_COUNT; i++)
                 p[i] = param_desc_of(ENGI_DIGITAL, i)->def;
             if (c < FM4_NPRESETS) {
                 fm4_preset_values(p, c);
@@ -174,7 +183,7 @@ int main(void)
                 p[P_E1] = 1; p[P_E2] = 3; p[P_E3] = (int16_t)(c & 1 ? 5 : 1);
                 p[P_E4] = 64; p[P_E5] = 70; p[P_E6] = (int16_t)(c < 16u ? 12 : 30);
             } else {
-                for (i = 0; i < P_NSTORE; i++) {
+                for (i = 0; i < P_COUNT; i++) {
                     const param_desc_t *d = param_desc_of(ENGI_DIGITAL, i);
                     if (i == P_ATK || i == P_DEC || i == P_SUS || i == P_REL || i == P_ED_FLT ||
                         (i >= P_FM1_ATK && i <= P_FM4_LEVEL && (c & 1u)) || (i >= P_E0 && i < P_E7)) {
@@ -183,15 +192,15 @@ int main(void)
                     }
                 }
             }
-            for (i = 0; i < P_NSTORE; i++)
+            for (i = 0; i < P_COUNT; i++)
                 w[i] = p[i];
             printf("%s\n {\"p\":", c ? "," : "");
-            js_ints(w, P_NSTORE);
+            js_ints(w, P_COUNT);
             pr = fm4_convert(p, fv);
-            for (i = 0; i < P_NSTORE; i++)
+            for (i = 0; i < P_COUNT; i++)
                 w[i] = p[i];
             printf(",\"preset\":%u,\"out\":", pr);
-            js_ints(w, P_NSTORE);
+            js_ints(w, P_COUNT);
             for (i = 0; i < FP_SIZE; i++)
                 w[i] = fv[i];
             printf(",\"voice\":");

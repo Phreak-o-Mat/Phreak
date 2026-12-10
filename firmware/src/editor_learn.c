@@ -13,7 +13,7 @@ static void ed_learn_list(void)
     for (i = 0; i < ML_N; i++) {
         e = ml_get(i);
         id = ml_id(e >> 9);
-        if (!(e >> 9) || id >= P_NSTORE) {
+        if (!(e >> 9) || id >= P_COUNT) {
             ed_b(0); ed_b(0); ed_b(0); ed_b(0);
             continue;
         }
@@ -35,7 +35,7 @@ static int ed_learn_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
         ch = !rc;
     } else if (n == 2u && a[0] == 1u) {                /* 1, cc: its entry cleared */
         rc = 0;
-        ch = (uint32_t)ml_drop(a[1], NTRK, P_NSTORE);
+        ch = (uint32_t)ml_drop(a[1], NTRK, P_COUNT);
     } else if (n == 1u && a[0] == 2u) {                /* 2: all cleared (as MENU > MIDI > LEARN CLEAR) */
         rc = 0;
         ch = (uint32_t)ml_clear_all();

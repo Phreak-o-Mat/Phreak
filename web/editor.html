@@ -359,7 +359,7 @@ const CMD = { INFO: 1, GET: 2, SET: 3, DUMP: 4, DESC: 5, STEP_GET: 6, STEP_SET: 
   TRACK: 27, TRACK_MIX: 28, TRACK_DUMP: 29, TRACK_STEP: 30,
   TRACK_PARAM: 31, TRACK_CHANGED: 32, SONG: 33,
   UI_STATE: 34, UI_SET: 35, UI_PALETTES: 36, FAV_GET: 37, FAV_SET: 38,
-  MOTION: 64, BACKUP_LIST: 65, BACKUP_GET: 66, BACKUP_PUT: 67,
+  MOTION: 64, BACKUP_LIST: 65, BACKUP_GET: 66, BACKUP_PUT: 67, PARAM_IDS: 82,
   FM6_GET: 68, FM6_PUT: 69, FM6_LIST: 70, FM6_ERASE: 71 };
 /* frames the device sends on its own (while WATCH is on); never replies */
 const PUSH = new Set([CMD.CHANGED, CMD.RELOAD, CMD.STEP_CHANGED, CMD.TRACK_CHANGED]);
@@ -454,7 +454,18 @@ const parse = {
       if (trailer[r] === 0x4E && trailer[r + 1] === 1) r += 3;                            /* and the MENU settings (1.0.4) */
       if (o.syncCaps && trailer[r] === 0x52 && trailer[r + 1] === 1) o.ratchet = trailer[r + 2];   /* RATCH: max hits */
     }
+    /* Phreak: 49 01 P_COUNT, last: the parameters' stable ids (PARAM_IDS, cmd 82) */
+    o.paramIds = a.length >= 3 && a[a.length - 3] === 0x49 && a[a.length - 2] === 1 && a[a.length - 1] === o.pcount ? o.pcount : 0;
     return o;
+  },
+  /* -> the stable id of each parameter (param_ids.h), null: none */
+  [CMD.PARAM_IDS](a) {
+    const n = a[0] | 0, ids = [];
+    for (let i = 0; i < n; i++) {
+      const lo = a[1 + 2 * i], hi = a[2 + 2 * i];
+      ids.push(lo === 127 && hi === 127 ? null : lo | hi << 7);
+    }
+    return ids;
   },
   [CMD.UI_STATE](a) {
     const r = new Reader(a), o = { caps: r.b(), palette: r.b(), font: r.b(), monitor: r.b(), filter: r.b() };
@@ -592,6 +603,7 @@ const parse = {
 function upName(s) { return String(s ?? "").replace(/[^\x20-\x7E]/g, "").trim().slice(0, UP.NAME_MAX) || "PATCH"; }
 
 const req = {
+  paramIds: () => [CMD.PARAM_IDS, []],
   uiState: () => [CMD.UI_STATE, []],
   uiSet: (id, value) => [CMD.UI_SET, [id, value]],
   uiPalettes: () => [CMD.UI_PALETTES, []],
@@ -1129,6 +1141,7 @@ function libraryFile(kind, patches, ctx) {
   return {
     format: LIB.FORMAT, version: LIB.VERSION, kind, firmware: ctx.firmware || "",
     pCount: ctx.keys ? ctx.keys.length : 0, pE0: ctx.pe0 ?? null, paramLabels: ctx.keys || [], engines: ctx.engines || [],
+    ...(Array.isArray(ctx.ids) && ctx.keys && ctx.ids.length === ctx.keys.length ? { paramIds: ctx.ids } : {}),   /* Phreak */
     exported: new Date().toISOString(),
     patches: patches.map((x) => {
       const c = cleanPatch(x);
@@ -1174,6 +1187,9 @@ function readLibraryFile(obj, ctx) {
   if (!(obj.version >= 1)) throw new Error("version");
   if (!Array.isArray(obj.patches)) throw new Error("no patches");
   const fileKeys = Array.isArray(obj.paramLabels) && obj.paramLabels.length ? obj.paramLabels.map(String) : null;
+  /* Phreak: both with stable ids: values by id (a parameter keeps its id whatever moves; one the file lacks: null) */
+  const fileIds = Array.isArray(obj.paramIds) && obj.paramIds.length ? obj.paramIds : null;
+  const byId = fileIds && Array.isArray(ctx.ids) && ctx.ids.length ? new Map(fileIds.map((id, i) => [id, i])) : null;
   const out = [];
   let skipped = 0;
   for (const x of obj.patches) {
@@ -1182,7 +1198,9 @@ function readLibraryFile(obj, ctx) {
     const digital = nm === "DIGITAL" && noFm4;
     const e = digital ? 1 : engIndex(x.engineName, x.engine | 0, obj.engines);
     if (e < 0) { skipped++; continue; }
-    const p = remapParams(x.params, fileKeys, ctx.keys, ctx.pe0);
+    const p = byId && x.params.length === fileIds.length
+      ? ctx.ids.map((id) => (id != null && byId.has(id) ? x.params[byId.get(id)] ?? null : null))
+      : remapParams(x.params, fileKeys, ctx.keys, ctx.pe0);
     const pe0 = ctx.keys && ctx.pe0 ? ctx.pe0 : obj.pE0 ?? p.length - 8;
     const pt = digital ? fromDigital({ ...x, engine: e, p }, ctx.engines, pe0)
       : perc(cleanPatch({ ...x, engine: e, engineName: (ctx.engines || [])[e] || x.engineName || (obj.engines || [])[x.engine], p }), pe0);
@@ -1764,6 +1782,11 @@ function makeMockDevice(opt = {}) {
     { name: "TDRUM", titles: ["KICK", "SD HAT"], edit: [D("BD TUN", F.BIPCT, -64, 63, 0), D("BD DEC", F.PCT, 0, 127, 64), D("BD ATK", F.PCT, 0, 127, 64), D("BD DRV", F.PCT, 0, 127, 64), D("SD SNP", F.PCT, 0, 127, 64), D("CH DEC", F.PCT, 0, 127, 64), D("OH DEC", F.PCT, 0, 127, 64), D("HT TON", F.PCT, 0, 127, 64)],
       presets: [P("TECHNO", [-6, 72, 70, 76, 60, 44, 70, 70], [0, 100, 127, 100], 0, 12), P("HARD", [-2, 60, 92, 110, 80, 30, 56, 84], [0, 100, 127, 100], 0, 12), P("DUB", [-9, 88, 50, 64, 48, 52, 96, 54], [0, 100, 127, 100], 0, 12), P("TIGHT", [0, 52, 80, 80, 70, 24, 40, 76], [0, 100, 127, 100], 0, 12)] },
   ];
+  const NEDIT = 16;   /* Phreak: EDIT 1..4, 16 engine parameters (P_E0..P_E15); the ones an engine lacks are "-" */
+  ENG.forEach((e) => {
+    while (e.edit.length < NEDIT) e.edit.push(NONE);
+    e.presets.forEach((p) => { while (p.e.length < NEDIT) p.e.push(0); });
+  });
   const FM6_E = ENG.findIndex((e) => e.name === "FM6"), FM6_OWN = FM6.FACTORY_PK.length, DRUM_E = ENG.findIndex((e) => e.name === "DRUM");
   /* factory PATTERNS[] (engines.c; the device loads them from SAVE > PHRASES, presets only suggest one): absolute
      notes, 0 rest; flags 1 accent, 2 slide, 4 tie (holds the previous note) */
@@ -1795,13 +1818,13 @@ function makeMockDevice(opt = {}) {
     E("TYPE", ["LP", "BP", "HP"], 0), E("ESYNC", ["OFF", "ON"], 0),   /* 1.5: ANALOG's filter TYPE (101, #104), ENV SYNC (102, #175) */
     E("AT", ["OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"], 0), E("ATDST", MDST, 0),   /* 1.8: AFTERTOUCH (103..105) */
     D("ATAMT", F.BIPCT, -64, 63, 0));
-  const P_COUNT = 114, G_COUNT = 27, NSTEP = 64, P_E0 = 106, G_ENGSEL = 20, P_SLCR = 45;
+  const P_COUNT = 122, G_COUNT = 27, NSTEP = 64, P_E0 = 106, G_ENGSEL = 20, P_SLCR = 45;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const enumOrig = (d, v) => d.fmt === F.ENUM && d.names ? aliasOf(d.names, v - d.min) + d.min : v;   /* params.c enum_orig */
   /* four tracks (firmware v3), four synth parts (1.0); engine / preset / p / step below are the selected track's */
   const NTRK = 4;
   const newTrack = () => ({ engine: 0, preset: 0, fm6: FM6.INIT_PK.slice(),
-    p: TP.map((d) => d.def).concat(new Array(8).fill(0)),
+    p: TP.map((d) => d.def).concat(new Array(NEDIT).fill(0)),
     motion: {on: true, events: []},
     step: Array.from({ length: NSTEP }, () => ({ chance: 100, ratchet: 1, n: 0, notes: [0, 0, 0, 0], time: 2, flags: 0, vel: 0, hit: 0, acc: 0 })) });
   const st = {
@@ -1843,7 +1866,7 @@ function makeMockDevice(opt = {}) {
     pi = aliasOf(e.presets.map((x) => x.name), pi % e.presets.length);
     const pr = e.presets[pi];
     st.preset = pi;
-    for (let i = 0; i < 8; i++) st.p[P_E0 + i] = pr.e[i];
+    for (let i = 0; i < NEDIT; i++) st.p[P_E0 + i] = pr.e[i];
     [1, 2, 3, 4].forEach((id, k) => { st.p[id] = pr.env[k]; });
     st.p[37] = pr.mono ? 2 : 0;
     st.p[33] = 0; st.p[34] = 24; st.p[35] = 28; st.p[36] = 36;
@@ -1876,7 +1899,7 @@ function makeMockDevice(opt = {}) {
     if (ei % ENG.length === 1) { fm4Load(0); return; }   /* DIGITAL (retired): its first preset, as FM6 (ui.c set_engine_of) */
     if (ENG[ei % ENG.length].name === "-") ei = 0;   /* a removed engine (Phreak): ANALOG (ui.c set_engine_of) */
     st.engine = ei % ENG.length;
-    for (let i = 0; i < 8; i++) st.p[P_E0 + i] = ENG[st.engine].edit[i].def;
+    for (let i = 0; i < NEDIT; i++) st.p[P_E0 + i] = ENG[st.engine].edit[i].def;
     applyPreset(0);
   }
   /* the selected track's sound = p, DIGITAL's values, converted (ui.c fm4_apply) */
@@ -2068,7 +2091,13 @@ function makeMockDevice(opt = {}) {
           b(16);
           if (st.uiCaps) { b(0x55); b(1); b(st.uiCaps); b(0x4d); b(1); b(64); b(1); if (!opt.noFm6) { b(0x46); b(1); b(FM6.FACTORY_PK.length); b(0); }
             if (syncCaps()) { b(0x53); b(1); b(syncCaps()); if (!opt.noFm6) { b(0x50); b(1); b(3); } if (ratchetOn()) { b(0x52); b(1); b(4); } } }   /* (FM6 v2: no bank, preset patches) */
+          if (!opt.noIds) { b(0x49); b(1); b(P_COUNT); }   /* Phreak: the stable ids (cmd 82) */
         }
+        break;
+      case CMD.PARAM_IDS:                            /* (param_ids.h: a common parameter's id is its index, P_E0 + k is 192 + k) */
+        if (a.length) return null;
+        b(P_COUNT);
+        for (let i = 0; i < P_COUNT; i++) { const id = i < P_E0 ? i : 192 + i - P_E0; b(id & 127); b(id >> 7); }
         break;
       case CMD.GET: case CMD.SET: {
         if (a.length < 2) return null;
@@ -2974,6 +3003,11 @@ async function load(d) {
     try { d.smp = parse[CMD.SMP_INFO](await sessionRequest(d, req.smpInfo())); }
     catch (e) { if (e.message === "closed") throw e; d.smp = null; }   /* older firmware, or no flash */
     d.keys = paramKeys(d.pdesc, d.info.pe0, d.info.pcount);
+    d.ids = null;                                    /* Phreak: the stable ids (library files keep them) */
+    if (d.info.paramIds) {
+      try { d.ids = parse[CMD.PARAM_IDS](await sessionRequest(d, req.paramIds())); }
+      catch (e) { if (e.message === "closed") throw e; }
+    }
     await libAdopt(d);
     assertSession(d);
     if (d.info.ntrk) d.sel = parse[CMD.TRACK](await sessionRequest(d, req.track())).sel;   /* v3: the selected track */
@@ -3007,7 +3041,7 @@ async function rereadEngineDesc(d = dev) {
   assertSession(d);
   const pe0 = d.info.pe0;
   const before = JSON.stringify(d.pdesc.slice(pe0));
-  for (let i = 0; i < 8 && pe0 + i < d.info.pcount; i++) d.pdesc[pe0 + i] = await getDescOrNull(0, pe0 + i, d);
+  for (let i = 0; pe0 + i < d.info.pcount; i++) d.pdesc[pe0 + i] = await getDescOrNull(0, pe0 + i, d);   /* (Phreak: EDIT 1..4, 16) */
   if (d.built !== d.dump.engine || JSON.stringify(d.pdesc.slice(pe0)) !== before) buildGroups();
 }
 
@@ -4518,8 +4552,8 @@ let libBusy = false;           /* a library / bank operation is running */
 const newId = () => (self.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const nowIso = () => new Date().toISOString();
 const slotName = (i) => "U" + String(i + 1).padStart(2, "0");
-const libCtx = () => (dev && dev.keys ? { keys: dev.keys, engines: dev.info.engines, firmware: dev.info.version, pe0: dev.info.pe0 }
-  : { keys: libMeta.keys, engines: libMeta.engines, firmware: "", pe0: libMeta.pe0 });
+const libCtx = () => (dev && dev.keys ? { keys: dev.keys, ids: dev.ids, engines: dev.info.engines, firmware: dev.info.version, pe0: dev.info.pe0 }
+  : { keys: libMeta.keys, ids: libMeta.ids, engines: libMeta.engines, firmware: "", pe0: libMeta.pe0 });
 
 async function libInit() {
   try {
@@ -4558,8 +4592,8 @@ async function libAdopt(d) {
   for (const p of lib) {
     const name = p.engineName || (libMeta.engines || [])[p.engine];
     const digital = noFm4 && !p.fm6 && (name === "DIGITAL" || ((!name || name === "-") && p.engine === 1));
-    const pe0 = () => (keys && p.p.length === keys.length ? d.info.pe0 : p.p.length - 8);   /* (E1..E8: the last 8) */
-    const perc = !digital && !!fromPerc({ ...p, engineName: name }, engines, p.p.length - 8);
+    const pe0 = () => (keys && p.p.length === keys.length ? d.info.pe0 : p.p.length - 8);   /* (Felucca's: E1..E8 the last 8) */
+    const perc = !digital && !!fromPerc({ ...p, engineName: name }, engines, pe0());
     if (!relayout && !digital && !perc) continue;
     if (relayout) p.p = remapParams(p.p, libMeta.keys, keys);
     const pt = digital ? fromDigital(p, engines, pe0()) : perc ? fromPerc({ ...p, engineName: name }, engines, pe0()) : null;
@@ -4570,7 +4604,7 @@ async function libAdopt(d) {
     }
     changed.push(p);
   }
-  libMeta = { keys, engines, pe0: d.info.pe0 };
+  libMeta = { keys, ids: d.ids || null, engines, pe0: d.info.pe0 };
   if (changed.length) await libWrite(changed);
   try { await store.setMeta("layout", libMeta); } catch (e) { console.warn(e); }
   renderLib();

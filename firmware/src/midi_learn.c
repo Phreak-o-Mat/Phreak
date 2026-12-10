@@ -97,7 +97,7 @@ static void ml_toggle(void)
 /* a knob turned parameter id of track t (ui_input.c): picked while learning */
 static void ml_knob(const track_t *t, uint32_t id)
 {
-    if (!ui.ml.on || id >= P_NSTORE)
+    if (!ui.ml.on || id >= P_COUNT)
         return;
     ui.ml.trk = (uint8_t)trk_index(t);
     ui.ml.id = (uint8_t)id;

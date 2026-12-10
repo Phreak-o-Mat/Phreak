@@ -158,8 +158,8 @@ static int preferences(void)
     int bad = 0;
     uint8_t a[4] = {0, 7, 0, 0};
     reset();
-    uint32_t n = request(ED_INFO, a, 0);
-    uint32_t e = n - 6u;                                  /* (1.5.5: 4B 01 NCOND, 1.6: 45 01 5 last, below) */
+    uint32_t n = request(ED_INFO, a, 0) - 3u;            /* (Phreak: 49 01 P_COUNT after them, below) */
+    uint32_t e = n - 6u;                                  /* (1.5.5: 4B 01 NCOND, 1.6: 45 01 5, below) */
     bad += check("INFO explicitly tags display capabilities after SONG without changing command 33",
         ED_SONG == 33 && ED_UI_STATE == 34 && ED_FAV_SET == 38 &&
         host_wire[e - 47] == 0 /* (song rows: none, Phreak) */ && host_wire[e - 46] == 0x55 &&
@@ -181,8 +181,18 @@ static int preferences(void)
         host_wire[e - 4] == 0x43 && host_wire[e - 3] == 1 && host_wire[e - 2] == ML_N);   /* 1.5: MIDI LEARN */
     bad += check("INFO 1.5.5: 4B 01 11, a step's condition after its nudge",
         host_wire[n - 7] == 0x4B && host_wire[n - 6] == 1 && host_wire[n - 5] == NCOND);
-    bad += check("INFO 1.6: 45 01 5, CUSTOM's colours, last",
+    bad += check("INFO 1.6: 45 01 5, CUSTOM's colours",
         host_wire[n - 4] == 0x45 && host_wire[n - 3] == 1 && host_wire[n - 2] == 5);
+    bad += check("INFO Phreak: 49 01 P_COUNT (the parameters' stable ids, cmd 82), last",
+        host_wire[n - 1] == 0x49 && host_wire[n] == 1 && host_wire[n + 1] == P_COUNT);
+    {
+        uint32_t m = request(ED_PARAM_IDS, a, 0), i, ok = m == 6u + 1u + 2u * P_COUNT && host_wire[5] == P_COUNT;
+        for (i = 0; ok && i < P_COUNT; i++)
+            ok &= (host_wire[6u + 2u * i] | (uint32_t)host_wire[7u + 2u * i] << 7) == param_id(i);
+        ok &= request(ED_PARAM_IDS, a, 1) == 0u;
+        bad += check("PARAM_IDS: P_COUNT, then each parameter's stable id (E0: 192); with arguments no reply",
+                     ok && host_wire[6u + 2u * P_E0] == (192u & 127u) && host_wire[7u + 2u * P_E0] == 1u);
+    }
     request(ED_UI_SET, a, 2);
     bad += check("UI_SET updates the actual palette and reports RAM-only saving",
         host_wire[5] == 3 && settings.palette == 7 && T_BG == UI_PALETTES[7].c1);
@@ -531,14 +541,14 @@ static int fm6_patches(void)
 /* UP_PUT -> UP_GET: every value round-trips through the v4 record (a byte each), negative ones too */
 static int user_preset_roundtrip(void)
 {
-    static uint8_t a[16 + 2u * P_NSTORE + 32u + 18u];
+    static uint8_t a[16 + 2u * P_COUNT + 32u + 18u];
     int16_t want[P_COUNT], got[P_COUNT];
     uint32_t k = 0, i, p, ok, n;
     int bad = 0;
     reset();
     a[k++] = 3; a[k++] = 0;                                /* slot U04, ANALOG */
     memcpy(a + k, "ROUND", 5); k += 5; a[k++] = 0;
-    for (i = 0; i < P_NSTORE; i++) {
+    for (i = 0; i < P_COUNT; i++) {
         const param_desc_t *d = param_desc_of(0, i);
         int16_t v = d->def;
         uint32_t u;
@@ -555,12 +565,12 @@ static int user_preset_roundtrip(void)
     bad += check("UP_PUT stores a v4 record (no flash here: kept in RAM)",
                  host_wire[6] != 1u && up_used(3) && up_rec(3)->ver == UP_VER);
     up_values(up_rec(3), got);
-    for (i = 0, ok = 1; i < P_NSTORE; i++) ok &= got[i] == want[i];
+    for (i = 0, ok = 1; i < P_COUNT; i++) ok &= got[i] == want[i];
     bad += check("UP_PUT keeps every value (PAN -20, FLT -40, min and max)", ok);
     a[0] = 3;
     request(ED_UP_GET, a, 1);
     ok = host_wire[5] == 3 && host_wire[6] == 1 && host_wire[7] == 0 && !memcmp(host_wire + 8, "ROUND", 6);
-    for (i = 0, p = 14; i < P_NSTORE; i++, p += 2u)
+    for (i = 0, p = 14; i < P_COUNT; i++, p += 2u)
         ok &= (int32_t)(host_wire[p] | host_wire[p + 1] << 7) - 8192 == want[i];
     for (i = 0; i < 16u; i++, p += 2u)
         ok &= host_wire[p] == (i & 1u ? 0u : 48u + i);
@@ -993,7 +1003,7 @@ static int menu_protocol(void)
 static int drum_kit_retired(void)
 {
     static const uint8_t MAP[4] = {0, 6, 5, 8};
-    static uint8_t a[16 + 2u * P_NSTORE + 32u];
+    static uint8_t a[16 + 2u * P_COUNT + 32u];
     int16_t got[P_COUNT];
     uint32_t r, i, k = 0, ok = 1;
     int bad = 0;
@@ -1019,7 +1029,7 @@ static int drum_kit_retired(void)
     bad += check("SET of DRUM KIT 1..3 lands on 66 10 77 (and replies it)", ok);
     a[k++] = 5; a[k++] = ENGI_DRUM;                        /* slot U06, DRUM, KIT 3 (H+CYM) */
     memcpy(a + k, "OLDKIT", 6); k += 6; a[k++] = 0;
-    for (i = 0; i < P_NSTORE; i++) {
+    for (i = 0; i < P_COUNT; i++) {
         uint32_t u = (uint32_t)((i == P_E0 ? 3 : param_desc_of(ENGI_DRUM, i)->def) + 8192);
         a[k++] = u & 127u; a[k++] = (u >> 7) & 127u;
     }

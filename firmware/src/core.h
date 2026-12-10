@@ -100,9 +100,6 @@ enum {                          /* global parameters */
     G_COUNT
 };
 
-/* Phreak: the parameters the stores of today (FUN10 projects, user presets, the editor protocol) carry: every one
- * up to P_E7. EDIT 3 / EDIT 4 (P_E8..P_E15) come into the stores with Phreak's own format (stable ids) */
-#define P_NSTORE (P_E0 + 8u)
 
 /* stored parameters of an older layout -> today's P_* order. A store keeps np = the P_COUNT it was
  * written with; common parameters are only ever added just before P_E0, so the first np - 8 are

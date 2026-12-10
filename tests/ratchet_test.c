@@ -214,7 +214,7 @@ static int presets(void)
     k = 0;                                           /* UP_PUT: slot, engine, name, values, 16 x (note, flags) */
     a[k++] = 3; a[k++] = (uint8_t)t->eng_req;
     memcpy(a + k, "RAT", 4); k += 4;
-    for (i = 0; i < P_NSTORE; i++) { a[k++] = (uint8_t)((t->p[i] + 8192) & 127); a[k++] = (uint8_t)((t->p[i] + 8192) >> 7); }
+    for (i = 0; i < P_COUNT; i++) { a[k++] = (uint8_t)((t->p[i] + 8192) & 127); a[k++] = (uint8_t)((t->p[i] + 8192) >> 7); }
     for (i = 0; i < 16u; i++) { a[k++] = r.note[i][0]; a[k++] = r.flags[i]; }
     n = k;
     memset(&r, 0, sizeof r);

@@ -1019,6 +1019,23 @@ knob turn picks a built-in palette. A preview by the slider is op 0 sent at most
 settings changes only with op 1. Example: `F0 7D 46 4C 51 01 01 02 05 03 04 0A 06 ...` is op 1 with color1 = (r 1, g 2, b 5),
 color2 = (3, 4, 10), ...
 
+## Phreak: every parameter, stable ids (82)
+
+Phreak's editor protocol carries every track parameter: `INFO`'s count is P_COUNT (122: the common parameters, then
+the engine's sixteen, P_E0..P_E15, EDIT 1..4), and `DUMP`, `TRACK_DUMP`, `DESC`, `GET` / `SET`, `TRACK_PARAM`, `UP_GET` /
+`UP_PUT` and `LEARN_*` take all of them (an engine parameter an engine does not have: DESC `-`, min = max = 0). The wire ids
+stay the firmware's P_* indices (they fit 7 bits); what a parameter **is** across firmware versions is its stable id
+(`firmware/src/param_ids.h`, 0..255: a common parameter's id is its index, P_E0 + k is 192 + k; an id is never moved
+or given to another parameter). The device's own stores (projects PHR1, user presets PHU1, MIDI LEARN) keep stable ids.
+INFO ends with `49 01 P_COUNT`; then:
+
+| cmd | Request args | Reply args |
+| --- | --- | --- |
+| 82 PARAM_IDS | — | P_COUNT, then per parameter its stable id as two 7-bit bytes, low then high (127 127: none) |
+
+The web editor's library files keep the ids beside the labels (`paramIds`); a file read under another layout maps
+its values by id when both have them, else by label as before.
+
 ## Tagged device preferences v1
 
 INFO appends `0x55, 1, uiCaps` after the existing `NTRK, CHAIN_ROWS` bytes.

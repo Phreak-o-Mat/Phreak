@@ -176,11 +176,11 @@ static void up_values(const up_rec_t *r, int16_t *v)
     }
 }
 
-/* UP_PUT arguments: slot, engine, name, P_NSTORE x v14, 16 x (note, flags) [, kind, 16 x hi [, category]] -> *r
+/* UP_PUT arguments: slot, engine, name, P_COUNT x v14, 16 x (note, flags) [, kind, 16 x hi [, category]] -> *r
  * (values not yet clamped); 0 ok, 1 bad arguments. *slot gets the slot byte when there is one. kind 1 (and its 16
  * bytes): a drum grid, the pairs the low 7 bits of each step's hits and accents, hi bit 0 / 1 their bit 7 (lane 8).
  * category (category.c CAT_*, 0 none): after the kind's 16 bytes (kind 0 sends them too, ignored). The values are
- * this firmware's P_* order (the editor's; its own parameters' P_E8.. stay UP_NONE: their defaults) */
+ * this firmware's P_* order, all P_COUNT of them (INFO's count; PARAM_IDS gives each one's stable id) */
 static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
 {
     static up_rec_t staged;
@@ -192,7 +192,7 @@ static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
     for (n = 0; 2u + n < na && a[2 + n]; n++)
         ;
     k = 3u + n;                                  /* after the name's 0 */
-    end = k + 2u * P_NSTORE + 32u;
+    end = k + 2u * P_COUNT + 32u;
     if (a[0] >= UP_SLOTS || a[1] >= NENGINES || 2u + n >= na || !up_name_ok(a + 2, n) ||
         (na != end && ((na != end + 17u && na != end + 18u) || a[end] > 1u)) || (na == end + 18u && a[end + 17u] >= CAT_N))
         return 1;
@@ -204,9 +204,9 @@ static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
         staged.name[i] = (char)a[2 + i];
     for (i = 0; i < P_COUNT; i++)
         v[i] = UP_NONE;
-    for (i = 0; i < P_NSTORE; i++, k += 2u)
+    for (i = 0; i < P_COUNT; i++, k += 2u)
         v[i] = (int16_t)((int32_t)((a[k] & 127u) | (a[k + 1] & 127u) << 7) - 8192);
-    up_set_values(&staged, v);                   /* (the editor's: none of P_E8.., UP_NONE) */
+    up_set_values(&staged, v);
     if (na >= k + 33u + 16u && a[k + 32u] == 1u) {    /* a drum grid */
         staged.kind = 1;
         for (i = 0; i < 16u; i++) {

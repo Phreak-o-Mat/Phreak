@@ -745,7 +745,7 @@ static int learn_test(void)
     ok = ml_entry(16, 2, P_LEVEL) && !ml_cc_of(0, P_E5) && msg_is("T1 RES CC CLEARED");
     press(B_OCTDN);
     ok &= ml_entry(16, 2, P_LEVEL) && msg_is("NO CC TO CLEAR");
-    ml_drop(16, NTRK, P_NSTORE);
+    ml_drop(16, NTRK, P_COUNT);
     bad += check("  OCT- keeps CC16 learned on another parameter", ok);
 
     /* full: ML_N; a CC never learned */
@@ -908,7 +908,7 @@ static int pc_test(void)
             if (!memcmp(was.p, dr->p, sizeof was.p))
                 break;
             ok &= dr->p[P_E0] > last && enum_orig(d, dr->p[P_E0]) == dr->p[P_E0] && dr->preset == was.preset;
-            for (k = 0; k < P_NSTORE; k++)
+            for (k = 0; k < P_COUNT; k++)
                 ok &= k == P_E0 || dr->p[k] == was.p[k];
             last = dr->p[P_E0];
         }
