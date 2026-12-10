@@ -2,12 +2,16 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Persistent storage on the SPI NOR.
  *
- * Every object has an A/B sector pair. A save goes to the copy that is not
- * the current one: erase the sector, program the payload pages (from offset
- * 256), then the 32-byte header at offset 0 LAST. The header is the commit
- * record (magic, seq, length, payload CRC, header CRC); on load the valid
- * copy with the newest seq wins (including wrap), so a write torn at any point leaves the
- * previous copy in charge.
+ * Every object has two copies, A and B, of one or more 4 KB sectors each (Phreak: up to ST_NSEC_MAX). A save goes to
+ * the copy that is not the current one: erase its sectors (the one holding the commit record first, so a cut there
+ * leaves that copy invalid), program the payload pages (from offset 256 of the copy, running on into its further
+ * sectors), then the 32-byte header at offset 0 LAST. The header is the commit record (magic, seq, length, payload
+ * CRC, header CRC); on load the valid copy with the newest seq wins (including wrap), so a write torn at any point
+ * leaves the previous copy in charge.
+ *
+ * Payloads larger than one sector are never held whole here: the CRC is computed in 256-byte pages (st_page), a
+ * load reads straight into its destination and a save programs straight from its source through st_page (the driver
+ * wants RAM sources). st_buf stays as a one-sector scratch for the FM6 voice bank (fm6_vbank.c).
  *
  * Flash access goes through three hooks (also used by the host test):
  *   st_read(off, dst, n)   st_erase(off)   st_prog(off, src, n)
@@ -15,20 +19,31 @@
 #define ST_MAGIC 0x554C4546u                   /* "FELU" */
 #define ST_SECTOR 4096u
 #define ST_PAYLOAD_OFF 256u
-#define ST_PAYLOAD_MAX (ST_SECTOR - ST_PAYLOAD_OFF)
+#define ST_PAYLOAD_MAX (ST_SECTOR - ST_PAYLOAD_OFF)   /* a one-sector object's payload (st_buf's size) */
 
-/* flash map (FL_DATA 0x97000..0xDFFFF, FL_GLOB 0xFC000.., FL_AUTO 0xE5000..0xE6FFF, FL_VBANK 0xE7000): settings 0xFC000, projects
- * 0x97000..0x9EFFF, user sample slots 0xA0000..0xDBFFF (eng_sample.c), user preset banks 0xDC000..0xDFFFF (upreset.c),
- * the user presets' FM6 patches (up_fm6.c, since 1.0.3): copy A 0x9F000, copy B 0xFE000; the autosave (project.c,
- * 1.2): A 0xE5000, B 0xE6000, above the OTA staging (0xE0000..0xE4FFF), in the margin the stock firmware's own update
- * stages into (only ever while the stock firmware runs: a later Felucca finds no valid copy and starts as without one).
- * Those two sectors held the FM6 patch bank of 1.0..1.0.2 (OBJ_FM6BANK, retired): both objects use the same pair,
- * told apart by the commit record's type. The bank is only read, once, to move its patches into the user presets
- * (up_fm6.c upf_boot); the first write of the new object goes to the sector that does not hold the bank's newest
- * copy (st_save_to), so a power cut never loses both.
- * The FM6 voice bank (1.4.1, fm6_vbank.c): 0xE7000, the sector above the autosave, with a commit record of the same
- * kind (type OBJ_FM6VB, not an st_load object); a new bank is first staged in the autosave's older copy (fm6_vbank.c). */
-enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_FM6BANK = OBJ_UPRESET0 + 2, OBJ_UPFM6,
+/* Phreak's flash map (2026-12, docs: "Phreak – Plan für das neue Speicherformat"). Everything lives in
+ * 0x97000..0xDFFFF, below the stock firmware's update area (0xE0000..): a return to the stock firmware finds it as
+ * it left it. Only the FM6 voice bank stays at 0xE7000 (fm6_vbank.c, unchanged).
+ *   0x97000..0xC6FFF  projects: 8 slots x 2 copies x 3 sectors (12 KB a copy)
+ *   0xC7000..0xCCFFF  the autosave: 2 copies x 3 sectors
+ *   0xCD000..0xDAFFF  the user presets: 14 sectors (today: two banks, 1 sector a copy, in the first four)
+ *   0xDB000..0xDCFFF  settings: 2 copies x 1 sector
+ *   0xDD000..0xDEFFF  the user presets' FM6 patches (up_fm6.c): 2 copies x 1 sector
+ *   0xDF000           spare
+ * The voice bank is staged in the autosave's older copy, its first sector (fm6_vbank.c). */
+#define ST_PROJ_SLOTS 8u                       /* reserved; the projects in use: project.c */
+#define ST_PROJ_NSEC 3u
+#define ST_NSEC_MAX 3u
+#define ST_PROJ_BASE 0x97000u
+#define ST_AUTO_BASE (ST_PROJ_BASE + ST_PROJ_SLOTS * 2u * ST_PROJ_NSEC * ST_SECTOR)   /* 0xC7000 */
+#define ST_UP_BASE (ST_AUTO_BASE + 2u * ST_PROJ_NSEC * ST_SECTOR)                     /* 0xCD000 */
+#define ST_UP_NSEC_ALL 14u
+#define ST_SET_BASE (ST_UP_BASE + ST_UP_NSEC_ALL * ST_SECTOR)                        /* 0xDB000 */
+#define ST_UPFM6_BASE (ST_SET_BASE + 2u * ST_SECTOR)                                 /* 0xDD000 */
+#define ST_DATA_END 0xE0000u
+_Static_assert(ST_UPFM6_BASE + 2u * ST_SECTOR <= ST_DATA_END, "Phreak's objects stay below the stock update area");
+
+enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + ST_PROJ_SLOTS, OBJ_UPFM6 = OBJ_UPRESET0 + 2,
        OBJ_AUTOSAVE, OBJ_COUNT };
 #define OBJ_FM6VB 32u                          /* the voice bank's commit records (fm6_vbank.c; >= OBJ_COUNT: st_load
                                                 * never takes one, no object here takes its sectors) */
@@ -61,20 +76,33 @@ static uint32_t st_crc32_add(uint32_t c, const void *p, uint32_t n)   /* zlib CR
 }
 static uint32_t st_crc32(const void *p, uint32_t n) { return ~st_crc32_add(0xFFFFFFFFu, p, n); }
 
-static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1) */
+/* the sectors of one copy of obj (0: no such object) */
+static uint32_t st_nsec(uint32_t obj)
 {
+    if (obj >= OBJ_COUNT)
+        return 0;
+    return (obj >= OBJ_PROJECT0 && obj < OBJ_PROJECT0 + ST_PROJ_SLOTS) || obj == OBJ_AUTOSAVE ? ST_PROJ_NSEC : 1u;
+}
+/* the largest payload obj takes */
+static uint32_t st_max(uint32_t obj) { return st_nsec(obj) * ST_SECTOR - ST_PAYLOAD_OFF; }
+
+static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1): its first sector */
+{
+    uint32_t n = st_nsec(obj) * ST_SECTOR;
+    copy &= 1u;
     if (obj == OBJ_SETTINGS)
-        return 0xFC000u + copy * ST_SECTOR;
-    if (obj == OBJ_FM6BANK || obj == OBJ_UPFM6)          /* (the same pair: see the flash map) */
-        return copy ? 0xFE000u : 0x9F000u;
+        return ST_SET_BASE + copy * ST_SECTOR;
+    if (obj == OBJ_UPFM6)
+        return ST_UPFM6_BASE + copy * ST_SECTOR;
     if (obj == OBJ_AUTOSAVE)
-        return 0xE5000u + copy * ST_SECTOR;
+        return ST_AUTO_BASE + copy * n;
     if (obj >= OBJ_UPRESET0)
-        return 0xDC000u + (obj - OBJ_UPRESET0) * 2u * ST_SECTOR + copy * ST_SECTOR;
-    return 0x97000u + (obj - OBJ_PROJECT0) * 2u * ST_SECTOR + copy * ST_SECTOR;
+        return ST_UP_BASE + ((obj - OBJ_UPRESET0) * 2u + copy) * ST_SECTOR;
+    return ST_PROJ_BASE + ((obj - OBJ_PROJECT0) * 2u + copy) * n;
 }
 
 static uint8_t st_buf[ST_PAYLOAD_MAX] __attribute__((aligned(4), section(".pool")));   /* (main loop only) */
+static uint8_t st_page[256] __attribute__((aligned(4), section(".pool")));             /* CRC / program pages */
 
 static int st_head(uint32_t obj, uint32_t copy, st_hdr_t *h)   /* commit record valid: 0 */
 {
@@ -82,22 +110,36 @@ static int st_head(uint32_t obj, uint32_t copy, st_hdr_t *h)   /* commit record 
         return -1;
     if (st_read(st_sector(obj, copy), h, sizeof *h))
         return -1;
-    if (h->magic != ST_MAGIC || h->type != obj || h->slot != copy || h->len > ST_PAYLOAD_MAX ||
+    if (h->magic != ST_MAGIC || h->type != obj || h->slot != copy || h->len > st_max(obj) ||
         h->hcrc != st_crc32(h, sizeof *h - 4u))
         return -1;
     return 0;
 }
 
-static int st_body(uint32_t obj, uint32_t copy, const st_hdr_t *h)   /* payload -> st_buf, CRC ok: 0 */
+/* the CRC of len bytes of flash from off, read a page at a time; -1 on a read error */
+static int st_crc_flash(uint32_t off, uint32_t len, uint32_t *crc)
 {
-    if (st_read(st_sector(obj, copy) + ST_PAYLOAD_OFF, st_buf, h->len) || st_crc32(st_buf, h->len) != h->crc)
+    uint32_t c = 0xFFFFFFFFu, i;
+    for (i = 0; i < len; i += sizeof st_page) {
+        uint32_t n = len - i > sizeof st_page ? sizeof st_page : len - i;
+        if (st_read(off + i, st_page, n))
+            return -1;
+        c = st_crc32_add(c, st_page, n);
+    }
+    *crc = ~c;
+    return 0;
+}
+
+static int st_body(uint32_t obj, uint32_t copy, const st_hdr_t *h)   /* the payload's CRC matches: 0 */
+{
+    uint32_t c;
+    if (st_crc_flash(st_sector(obj, copy) + ST_PAYLOAD_OFF, h->len, &c) || c != h->crc)
         return -1;
     return 0;
 }
 
-/* the current copy: the newest valid sequence (A on a tie), -1 when
- * neither is valid. Headers first, so only the winner's payload is read (it
- * is left in st_buf); *h gets its header. */
+/* the current copy: the newest valid sequence (A on a tie), -1 when neither is valid; *h gets its header. Headers
+ * first, so only the winner's payload is checked */
 static int st_current(uint32_t obj, st_hdr_t *h)
 {
     st_hdr_t a, b;
@@ -120,38 +162,39 @@ static int st_current(uint32_t obj, st_hdr_t *h)
     return -1;
 }
 
-/* load the whole object into dst; returns its length, or -1 if it does not fit */
+/* load the whole object into dst; returns its length, or -1 if there is none or it does not fit (dst untouched) */
 static int st_load(uint32_t obj, void *dst, uint32_t max)
 {
-    uint32_t i;
     st_hdr_t h;
-    if (obj >= OBJ_COUNT || st_current(obj, &h) < 0 || h.len > max)
+    int cur;
+    if (obj >= OBJ_COUNT || (cur = st_current(obj, &h)) < 0 || h.len > max)
         return -1;
-    for (i = 0; i < h.len; i++)
-        ((uint8_t *)dst)[i] = st_buf[i];
+    if (st_read(st_sector(obj, (uint32_t)cur) + ST_PAYLOAD_OFF, dst, h.len) || st_crc32(dst, h.len) != h.crc)
+        return -1;                                    /* (changed under us: not taken) */
     return (int)h.len;
 }
 
 /* save into copy `to` (0 A, 1 B; -1: the one that is not the current copy, as st_save) */
 static int st_save_to(uint32_t obj, const void *src, uint32_t len, int to)
 {
-    uint32_t seq, base, off;
+    uint32_t seq, base, off, k;
     int cur, rc;
     st_hdr_t h;
-    if (obj >= OBJ_COUNT || len > ST_PAYLOAD_MAX || to > 1)
+    if (obj >= OBJ_COUNT || len > st_max(obj) || to > 1)
         return -1;
     cur = st_current(obj, &h);
     seq = cur < 0 ? 0u : h.seq;
     if (to < 0)
         to = cur == 0 ? 1 : 0;                        /* write the other copy */
     base = st_sector(obj, (uint32_t)to);
-    for (off = 0; off < len; off++)
-        st_buf[off] = ((const uint8_t *)src)[off];    /* the driver wants RAM sources */
-    if ((rc = st_erase(base)) != 0)
-        return rc;
-    for (off = 0; off < len; off += 256u) {
-        uint32_t n = len - off > 256u ? 256u : len - off;
-        if ((rc = st_prog(base + ST_PAYLOAD_OFF + off, st_buf + off, n)) != 0)
+    for (k = 0; k * ST_SECTOR < ST_PAYLOAD_OFF + len; k++)   /* the sectors the payload reaches, the commit record's
+                                                              * first (the rest of the copy is never read) */
+        if ((rc = st_erase(base + k * ST_SECTOR)) != 0)
+            return rc;
+    for (off = 0; off < len; off += sizeof st_page) {
+        uint32_t n = len - off > sizeof st_page ? sizeof st_page : len - off;
+        memcpy(st_page, (const uint8_t *)src + off, n);   /* the driver wants RAM sources */
+        if ((rc = st_prog(base + ST_PAYLOAD_OFF + off, st_page, n)) != 0)
             return rc;
     }
     h.magic = ST_MAGIC;
@@ -159,7 +202,7 @@ static int st_save_to(uint32_t obj, const void *src, uint32_t len, int to)
     h.slot = (uint16_t)to;
     h.seq = seq + 1u;
     h.len = len;
-    h.crc = st_crc32(st_buf, len);
+    h.crc = st_crc32(src, len);
     h.rsv[0] = h.rsv[1] = 0xFFFFFFFFu;
     h.hcrc = st_crc32(&h, sizeof h - 4u);
     if ((rc = st_prog(base, &h, sizeof h)) != 0)       /* the commit record, last */

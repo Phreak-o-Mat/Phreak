@@ -11,7 +11,7 @@
 static uint8_t nor[0x100000];
 static int fail_after = -1;            /* torn-write injection: stop after N programs */
 static int fail_bytes = -1;            /* power loss after any programmed byte */
-static int erase_error, write_protected;
+static int erase_error, write_protected, erase_after = -1;   /* (erase_after: an erase cut after N erases) */
 static uint32_t io_calls;
 
 static int st_read(uint32_t off, void *dst, uint32_t n) { io_calls++; memcpy(dst, nor + off, n); return 0; }
@@ -19,6 +19,8 @@ static int st_erase(uint32_t off)
 {
     io_calls++;
     if (erase_error) return -8;
+    if (erase_after == 0) return -8;
+    if (erase_after > 0) erase_after--;
     if (!write_protected) memset(nor + off, 0xFF, 4096);
     return 0;
 }
@@ -101,53 +103,65 @@ int main(void)
     nor[st_sector(OBJ_PROJECT0 + 2, 0) + 8] ^= 0x01;    /* both headers broken */
     nor[st_sector(OBJ_PROJECT0 + 2, 1) + 8] ^= 0x01;
     bad += check("both headers broken -> nothing", st_load(OBJ_PROJECT0 + 2, got, sizeof got) < 0);
-    bad += check("data stays in the Felucca regions",
-                 st_sector(OBJ_SETTINGS, 1) + 4096 <= 0xFF000 && st_sector(OBJ_PROJECT0 + 3, 1) + 4096 <= 0xE0000 &&
-                     st_sector(OBJ_UPRESET0, 0) >= 0xDC000 && st_sector(OBJ_UPRESET0 + 1, 1) + 4096 <= 0xE0000);
-    /* the user presets' FM6 patches (1.0.3) in the two sectors of the retired FM6 bank: 0x9F000 (after the projects)
-     * and 0xFE000 (after the settings); the two objects share them, told apart by the commit record's type */
-    bad += check("FM6 user preset patches (and the retired bank) in the sectors 0x9F000 / 0xFE000",
-                 OBJ_UPFM6 == OBJ_COUNT - 2 && OBJ_FM6BANK == OBJ_UPFM6 - 1 && st_sector(OBJ_UPFM6, 0) == 0x9F000u &&
-                     st_sector(OBJ_PROJECT0 + 3, 1) + 4096 == 0x9F000u && st_sector(OBJ_UPFM6, 1) == 0xFE000u &&
-                     st_sector(OBJ_FM6BANK, 0) == 0x9F000u && st_sector(OBJ_FM6BANK, 1) == 0xFE000u &&
-                     st_sector(OBJ_SETTINGS, 1) + 4096 == 0xFE000u);
-    /* the autosave (1.2, project.c): its own pair 0xE5000 / 0xE6000, above the OTA staging, apart from every other
-     * object; a save there touches no other object */
-    {
-        uint32_t o, c, ok = OBJ_AUTOSAVE == OBJ_COUNT - 1 && st_sector(OBJ_AUTOSAVE, 0) == 0xE5000u &&
-                               st_sector(OBJ_AUTOSAVE, 1) == 0xE6000u;
-        static uint8_t snap[0x100000];
-        for (o = 0; o < OBJ_AUTOSAVE; o++)
-            for (c = 0; c < 2u; c++)
-                ok &= st_sector(o, c) + 4096u <= 0xE5000u || st_sector(o, c) >= 0xE7000u;
-        memcpy(snap, nor, sizeof nor);
-        ok &= st_save(OBJ_AUTOSAVE, a, sizeof a) == 0 && st_load(OBJ_AUTOSAVE, got, sizeof got) == (int)sizeof a &&
-              !memcmp(got, a, sizeof a) && !memcmp(snap, nor, 0xE5000u) && !memcmp(snap + 0xE7000u, nor + 0xE7000u, 0x19000u);
-        bad += check("the autosave in its own sectors 0xE5000 / 0xE6000, nothing else touched", ok);
+    {   /* Phreak's flash map (storage.c): every copy inside 0x97000..0xDFFFF, no two overlapping */
+        uint32_t o, c, o2, c2, ok = 1;
+        for (o = 0; o < OBJ_COUNT; o++)
+            for (c = 0; c < 2u; c++) {
+                uint32_t lo = st_sector(o, c), hi = lo + st_nsec(o) * ST_SECTOR;
+                ok &= lo >= 0x97000u && hi <= 0xE0000u && !(lo & 0xFFFu);
+                for (o2 = 0; o2 < OBJ_COUNT; o2++)
+                    for (c2 = 0; c2 < 2u; c2++) {
+                        uint32_t lo2 = st_sector(o2, c2), hi2 = lo2 + st_nsec(o2) * ST_SECTOR;
+                        if ((o2 != o || c2 != c) && lo < hi2 && lo2 < hi) ok = 0;
+                    }
+            }
+        bad += check("flash map: all inside 0x97000..0xDFFFF, no overlaps", ok);
+        bad += check("flash map: 8 projects and the autosave at 12 KB a copy",
+                     st_nsec(OBJ_PROJECT0 + 7) == 3u && st_nsec(OBJ_AUTOSAVE) == 3u && st_max(OBJ_PROJECT0) == 12032u &&
+                     st_sector(OBJ_PROJECT0, 0) == 0x97000u && st_sector(OBJ_AUTOSAVE, 0) == 0xC7000u &&
+                     st_sector(OBJ_SETTINGS, 0) == 0xDB000u && st_sector(OBJ_UPFM6, 1) == 0xDE000u);
     }
-    {
-        static uint8_t bank[3472], back[3728], tab[3728];
-        uint32_t i;
+    {   /* a multi-sector object: 12 KB, written and read across its three sectors; a save touches no other object */
+        static uint8_t big[12032], big2[12032], back[12032], snap[0x100000];
+        uint32_t i, cut, base;
+        int ok = 1;
         memset(nor, 0xFF, sizeof nor);
-        for (i = 0; i < sizeof bank; i++) bank[i] = (uint8_t)(i * 7u);
-        for (i = 0; i < sizeof tab; i++) tab[i] = (uint8_t)(i * 3u);
-        st_save(OBJ_FM6BANK, bank, sizeof bank);         /* A (seq 1) */
-        bank[0] ^= 1;
-        st_save(OBJ_FM6BANK, bank, sizeof bank);         /* B (seq 2): the newest */
-        bad += check("a bank copy does not read as the patches object (its type)", st_load(OBJ_UPFM6, back, sizeof back) < 0);
-        bad += check("st_save_to: the first patches write into A, the bank's older copy; the bank's B still loads",
-                     st_save_to(OBJ_UPFM6, tab, sizeof tab, 0) == 0 &&
-                     st_load(OBJ_UPFM6, back, sizeof back) == (int)sizeof tab && !memcmp(back, tab, sizeof tab) &&
-                     st_load(OBJ_FM6BANK, back, sizeof back) == (int)sizeof bank && !memcmp(back, bank, sizeof bank));
-        tab[0] ^= 1;
-        bad += check("the next save goes to B (over the bank), A/B as any object",
-                     st_save(OBJ_UPFM6, tab, sizeof tab) == 0 && st_load(OBJ_FM6BANK, back, sizeof back) < 0 &&
-                     st_load(OBJ_UPFM6, back, sizeof back) == (int)sizeof tab && back[0] == tab[0]);
-        {
-            int erased = 1;
-            for (i = 256u + sizeof tab; i < 4096u; i++) erased &= nor[0x9F000u + i] == 0xFFu && nor[0xFE000u + i] == 0xFFu;
-            bad += check("FM6 patches: the sector tails stay erased", erased);
+        for (i = 0; i < sizeof big; i++) { big[i] = (uint8_t)(i * 7u + (i >> 8)); big2[i] = (uint8_t)~big[i]; }
+        ok &= st_save(OBJ_PROJECT0 + 5, big, sizeof big) == 0 && st_load(OBJ_PROJECT0 + 5, back, sizeof back) == (int)sizeof big &&
+              !memcmp(back, big, sizeof big);
+        bad += check("a 12 KB project over three sectors", ok);
+        memcpy(snap, nor, sizeof nor);
+        ok = st_save(OBJ_PROJECT0 + 5, big2, sizeof big2) == 0;
+        base = st_sector(OBJ_PROJECT0 + 5, 1);
+        for (i = 0; i < sizeof nor; i++)
+            if (nor[i] != snap[i] && (i < base || i >= base + 3u * ST_SECTOR)) ok = 0;
+        bad += check("its save writes only its other copy's three sectors", ok &&
+                     st_load(OBJ_PROJECT0 + 5, back, sizeof back) == (int)sizeof big2 && !memcmp(back, big2, sizeof big2));
+        bad += check("a payload past 12 KB is refused", st_save(OBJ_PROJECT0 + 5, big, sizeof big + 1u) < 0 &&
+                     st_save(OBJ_SETTINGS, big, ST_PAYLOAD_MAX + 1u) < 0);
+        /* power cut after every program and in every erase: the last committed copy always loads */
+        memcpy(snap, nor, sizeof nor);
+        for (cut = 0; cut < 60u; cut++) {
+            memcpy(nor, snap, sizeof nor);
+            fail_after = (int)cut;
+            st_save(OBJ_PROJECT0 + 5, big, sizeof big);
+            fail_after = -1;
+            i = (uint32_t)st_load(OBJ_PROJECT0 + 5, back, sizeof back);
+            ok &= (i == sizeof big2 && !memcmp(back, big2, sizeof big2)) || (i == sizeof big && !memcmp(back, big, sizeof big));
+            ok &= cut >= 48u || (i == sizeof big2 && !memcmp(back, big2, sizeof big2));   /* (47 pages + header: not committed) */
         }
+        for (cut = 0; cut < 3u; cut++) {                   /* an erase that dies part way: old copy still in charge */
+            memcpy(nor, snap, sizeof nor);
+            erase_after = (int)cut;
+            ok &= st_save(OBJ_PROJECT0 + 5, big, sizeof big) != 0;
+            erase_after = -1;
+            ok &= st_load(OBJ_PROJECT0 + 5, back, sizeof back) == (int)sizeof big2 && !memcmp(back, big2, sizeof big2);
+        }
+        bad += check("12 KB save cut after any program or erase: the old copy wins until committed", ok);
+        memcpy(nor, snap, sizeof nor);
+        nor[st_sector(OBJ_PROJECT0 + 5, 1) + 2u * ST_SECTOR + 100u] ^= 0x04;   /* rot in the third sector */
+        bad += check("rot in a further sector of the newer copy: the older one loads",
+                     st_load(OBJ_PROJECT0 + 5, back, sizeof back) == (int)sizeof big && !memcmp(back, big, sizeof big));
     }
     {
         uint8_t copies[2 * ST_SECTOR];
@@ -200,7 +214,7 @@ int main(void)
         bad += check("wrapped object rejected", st_save(0xFFFFFFFFu, a, sizeof a) < 0 && io_calls == calls);
         memset(got, 'X', sizeof got);
         bad += check("small destination rejects whole object", st_load(OBJ_PROJECT0, got, sizeof got - 1u) < 0 && got[0] == 'X');
-        bad += check("oversized save rejected", st_save(OBJ_PROJECT0, a, ST_PAYLOAD_MAX + 1u) < 0);
+        bad += check("oversized save rejected", st_save(OBJ_PROJECT0, a, st_max(OBJ_PROJECT0) + 1u) < 0);
     }
     printf("%s\n", bad ? "STORAGE TEST FAILED" : "storage test passed");
     return bad != 0;

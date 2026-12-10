@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* The user presets' FM6 patches (since 1.0.3): an FM6 user preset carries its track's patch, as a project does.
- * One storage.c object (OBJ_UPFM6, A/B: 0x9F000 / 0xFE000), mirrored in RAM (the pool): per user preset slot the
+ * One storage.c object (OBJ_UPFM6, A/B: storage.c's flash map), mirrored in RAM (the pool): per user preset slot the
  * 128-byte packed patch (eng_fm6.c fm6_pack) with its 7-bit bytes packed 8 to the byte (112 bytes), and a tag.
  *
  * The tag ties an entry to its record: a hash of the user preset record (upreset.c up_rec_t) without its name. An
@@ -11,8 +11,9 @@
  * 1.0.3: SLOT F n -> that factory patch, OWN -> the init voice. The record's write comes first, this object's second
  * (up_store): a cut between them never gives a record another record's patch.
  *
- * The FM6 patch bank of 1.0..1.0.2 (OBJ_FM6BANK, 27 slots B1..B27 that SLOT 8..34 loaded; the editor's FM6 target
- * 1, backup id 8) is retired. Its patches move into the user presets that used them, once (upf_boot):
+ * The FM6 patch bank of 1.0..1.0.2 (27 slots B1..B27 that SLOT 8..34 loaded; the editor's FM6 target 1, backup id 8)
+ * is retired. Phreak no longer reads it from flash; only a full backup of older firmware still carries it (below).
+ * Felucca moved its patches into the user presets that used them, once (upf_boot, up to Phreak):
  *   1. no valid OBJ_UPFM6 copy: the bank's newest valid copy is read; every FM6 user preset whose stored SLOT is
  *      8..34 (B1..B27) and has no entry gets that bank slot's patch (an empty bank slot: none, the init voice as
  *      before; SLOT F1..F8: none, which loads the factory patch as before);
@@ -144,13 +145,9 @@ static void upf_set(uint32_t k, const uint8_t *pk)
 static int upf_save(void)
 {
 #if FELUCCA_FLASH
-    st_hdr_t h;
-    int to = -1;
     if (!flash_ok)
         return 3;
-    if (st_current(OBJ_UPFM6, &h) < 0)
-        to = st_current(OBJ_FM6BANK, &h) == 0 ? 1 : 0;
-    return st_save_to(OBJ_UPFM6, &upf, sizeof upf, to) ? 2 : 0;
+    return st_save(OBJ_UPFM6, &upf, sizeof upf) ? 2 : 0;
 #else
     return 3;
 #endif
@@ -180,15 +177,9 @@ static uint32_t upf_migrate(const fm6_bank_t *b)
 static void upf_boot(void)                       /* up_boot, after the user preset banks */
 {
 #if FELUCCA_FLASH
-    st_hdr_t h;
     if (flash_ok && st_load(OBJ_UPFM6, &upf, sizeof upf) == (int)sizeof upf && upf_valid(&upf))
         return;
-    upf_empty();
-    if (flash_ok && st_current(OBJ_FM6BANK, &h) >= 0 && h.len == sizeof(fm6_bank_t) &&
-        fm6_bank_valid((const fm6_bank_t *)st_buf)) {
-        upf_migrate((const fm6_bank_t *)st_buf);   /* (st_buf holds the bank until upf_save) */
-        upf_save();
-    }
+    upf_empty();                                 /* (Phreak: no FM6 bank of 1.0..1.0.2 to move in on boot) */
 #else
     upf_empty();
 #endif
