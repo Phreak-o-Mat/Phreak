@@ -753,6 +753,69 @@ static void graph_fm6env(const track_t *t, uint16_t c)
     cv_text_r(228, 4 - GOY, &AF_S, b, T_TEXT, T_SURF);
 }
 
+#if FELUCCA_STAB
+/* EDIT 4 F.ENV (Phreak, vfilt.c: STAB, CMPLX): the cutoff's path over a note, on the cutoff's scale (0..127, bottom to
+ * top): from CUTOFF (a RAISE line) to CUTOFF + ENV in ATK (linear), back in DEC (exponential: no sustain); REL dim,
+ * from the top: a note let go there. ENV - draws it downward, ENV 0 a flat line. Widths grow with the times (ATK
+ * 4..54 px, DEC 8..128, REL 8..68). TYPE top left (OFF: the curve dim), CUTOFF and ENV top right */
+static int fenv_page(const page_t *pg, const track_t *t)
+{
+    const engine_t *e = ENGINES[t->eng_req % NENGINES];
+    const char *ti;
+    if (pg->scope != SC_ENGINE || pg->id[0] < P_E0)
+        return 0;
+    ti = e->page_title[(pg->id[0] - P_E0) / 4u % 4u];
+    return ti && str_eq(ti, "F.ENV");
+}
+static void graph_fenv(const track_t *t, uint16_t c)
+{
+    const int16_t *p = t->p;
+    int32_t top = 24, bot = 88, cut = p[VF_CUT], amt = p[VF_ENVAMT], pk, i, px, py, ex;
+    int32_t a = 4 + p[VF_ATK] * 50 / 127, d = 8 + p[VF_DEC] * 120 / 127, r = 8 + p[VF_REL] * 60 / 127;
+    int32_t x0 = 12, x1 = x0 + a, e = 32768;
+    uint32_t ty = (uint32_t)p[VF_TYPE] < VF_NTYPE ? (uint32_t)p[VF_TYPE] : 0u;
+    uint16_t cc = ty == VF_OFF ? T_DIM : c;
+    char b[24];
+#define FCY(v) (bot - clamp((v), 0, 127) * (bot - top) / 127)
+    pk = cut + amt * 127 / 63;                          /* (vf_cut: ENV 63 is + 127 at the top) */
+    cv_rect(PANEL_X0, bot + 2, PANEL_W, 1, T_RAISE);
+    cv_rect(x0, FCY(cut), 228 - x0, 1, T_RAISE);        /* CUTOFF */
+    if (x1 + r < 228) {                                 /* REL: let go at the top */
+        px = x1;
+        py = FCY(pk);
+        for (i = 1; i <= r; i++) {
+            e = (e * (32768 - 150733 / r)) >> 15;
+            ex = FCY(cut + ((pk - cut) * e >> 15));
+            cv_line_t(px, py, x1 + i, ex, T_DIM, 1);
+            px = x1 + i;
+            py = ex;
+        }
+    }
+    cv_line_t(x0, FCY(cut), x1, FCY(pk), cc, 2);        /* ATK */
+    px = x1;
+    py = FCY(pk);
+    e = 32768;
+    for (i = 1; i <= d && x1 + i <= 228; i++) {         /* DEC: back to CUTOFF */
+        e = (e * (32768 - 150733 / d)) >> 15;
+        ex = FCY(cut + ((pk - cut) * e >> 15));
+        cv_line_t(px, py, x1 + i, ex, cc, 2);
+        px = x1 + i;
+        py = ex;
+    }
+    if (px < 228)
+        cv_line_t(px, py, 228, FCY(cut), cc, 2);
+#undef FCY
+    cv_text(10, 4 - GOY, &AF_S, N_VF_TYPE[ty], ty == VF_OFF ? T_DIM : T_MID);
+    str_cpy(b, "CUT ", sizeof b);
+    fmt_int(b + str_len(b), cut);
+    str_cpy(b + str_len(b), "  ENV ", 7);
+    if (amt > 0)
+        str_cpy(b + str_len(b), "+", 2);
+    fmt_int(b + str_len(b), amt);
+    cv_text_r(228, 4 - GOY, &AF_S, b, T_TEXT, T_SURF);
+}
+#endif
+
 /* Save-bank validity is expensive (CRC/import). Refresh it once per redraw or
  * twice per second, rather than parsing four projects on every UI frame. */
 static char graph_pname[NPROJ][13];                       /* .. and the slots' names ("" none) */
@@ -845,7 +908,12 @@ static uint32_t graph_signature(void)
     h ^= (uint32_t)pg->graph * 131u + TSEL->eng_req + song.sel * 7777u + ui.page * 1291u;
     if (strip_kind() == SK_TITLE)                    /* MENU > LARGE: the page's title (its engine, its number) */
         return h ^ 0x5A17u;
-    if (pg->graph == GR_NONE || pg->graph == GR_ARP) h ^= ui.frame / 2u;
+    if ((pg->graph == GR_NONE || pg->graph == GR_ARP)
+#if FELUCCA_STAB
+        && !fenv_page(pg, t)                         /* (F.ENV: its curve, redrawn when a value changes) */
+#endif
+       )
+        h ^= ui.frame / 2u;
     for (i = 0; i < P_COUNT; i++)
         h = (h ^ (uint32_t)t->p[i]) * 16777619u;
     h ^= (uint32_t)TSEL->preset * 7u + (uint32_t)song.g[G_SLOT] * 13u + TSEL->user * 257u + up_gen * 7919u + ui.uslot * 104729u +
@@ -1677,6 +1745,9 @@ static void draw_graph(void)
             break;
         default:
             if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_FM6) graph_fm6(t, c, 6u);   /* EDIT 1 and 2 */
+#if FELUCCA_STAB
+            else if (fenv_page(pg, t)) graph_fenv(t, c);  /* EDIT 4 F.ENV (STAB, CMPLX): the cutoff's path */
+#endif
             else { cv_oy = 0; graph_scope(c); }
             break;
         }

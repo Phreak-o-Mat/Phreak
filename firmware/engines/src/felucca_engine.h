@@ -163,8 +163,9 @@ typedef struct {                 /* an engine (engines.c ENGINES[]; the eng_*.c 
     uint16_t mem;
     /* optional: once per block and part, after its voices, on their sum in out (n samples): an effect of the engine's
      * own over the whole part (an echo, a resonator), also with no voice sounding; returns 1 while it still sounds
-     * (the host keeps mixing the part), 0 = silent */
-    uint32_t (*post)(struct track *t, int32_t *out, uint32_t n);
+     * (the host keeps mixing the part), 0 = silent. side: SPREAD's left voices (voice.c spread_buf, a part of out
+     * already) while the part spreads, else 0: a linear effect runs over it too, with a state of its own (Phreak) */
+    uint32_t (*post)(struct track *t, int32_t *out, int32_t *side, uint32_t n);
 } engine_t;
 
 #endif /* FELUCCA_ENGINE_H */

@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Phreak-o-Mat */
-/* Phreak's voice filter (STAB, CMPLX): a filter of each voice's own, after the engine's sound and before its amplitude,
- * with an AD-R envelope of its own. The engine's EDIT 3 and EDIT 4 (P_E8..P_E15):
+/* Phreak's filter (STAB, CMPLX), with an AD-R envelope of its own. CMPLX: a filter of each voice's own, after the
+ * engine's sound and before its amplitude (vf_block). STAB: one over the part's voices, after their amplitude
+ * (eng_stab.c stab_post: vf_env, vf_cut, vf_run). The engine's EDIT 3 and EDIT 4 (P_E8..P_E15):
  *
  *   EDIT 3 FILTER   CUTOFF (0..127, F_CUTOFF), RESO (0..127), ENV (-64..63: the envelope's sweep, up to the whole
  *                   range up or down), DRIVE (0..127: tanh before the filter, 1x .. 8x; 0 none)
@@ -17,7 +18,7 @@
  * it is in REL. It restarts with every note. The engine adds its own cutoff modulation (STAB: the host's ENV ->
  * FILTER, LFO, the matrix: vmod_t.cutoff) to CUTOFF.
  *
- * Voice state, the engine's s[] (the engines keep s[1], s[2], s[6], s[7] over a retrigger: .keep 0xC6):
+ * CMPLX's voice state, the engine's s[] (kept s[1], s[2], s[6], s[7] over a retrigger: .keep 0xC6):
  * s[6], s[7] the first SVF; s[1], s[2] the second (LP24) or the one-pole (s[1], LP6); s[3] the envelope (Q24, bit 30:
  * its attack is over). Fixed point only: the engines' interface (felucca_engine.h, dsp.c). */
 
@@ -85,18 +86,12 @@ static void vf_note_on(const int16_t *p, voice_t *v)
     v->s[3] = p[VF_ATK] ? 0 : VF_ENV1 | VF_DONE;         /* (ATK 0: at the top at once) */
 }
 
-/* one block of the filter on buf[n] (the voice's sound, before its amplitude): the envelope's step, the coefficients
- * at CUTOFF + modcut + the envelope, then the samples. modcut: the engine's own cutoff modulation (0..127 << 8 scale) */
-static __attribute__((noinline)) void vf_block(const int16_t *p, voice_t *v, int32_t *buf, uint32_t n, int32_t modcut)
+/* the envelope's step, once a block (the amplitude envelope's tables): *es its state (Q24, VF_DONE: the attack is
+ * over); gate: a note held. Returns the envelope, 0 .. VF_ENV1 */
+static inline int32_t vf_env(const int16_t *p, int32_t *es, uint32_t gate)
 {
-    uint32_t type = (uint32_t)p[VF_TYPE], i;
-    int32_t e = v->s[3] & ~VF_DONE, done = v->s[3] & VF_DONE, cut, drv = p[VF_DRIVE];
-    int32_t ic1 = v->s[6], ic2 = v->s[7], jc1 = v->s[1], jc2 = v->s[2];
-    tsvf_t c, c2;
-    if (type == VF_OFF || type >= VF_NTYPE)
-        return;
-    /* the envelope (once a block, the amplitude envelope's tables) */
-    if (!v->gate)
+    int32_t e = *es & ~VF_DONE, done = *es & VF_DONE;
+    if (!gate)
         e -= mulq16(e, ENV_EXP[p[VF_REL] & 127]);
     else if (!done) {
         e += (int32_t)ENV_LIN[p[VF_ATK] & 127];
@@ -108,13 +103,31 @@ static __attribute__((noinline)) void vf_block(const int16_t *p, voice_t *v, int
         e -= mulq16(e, ENV_EXP[p[VF_DEC] & 127]);
     if (e < 0)
         e = 0;
-    v->s[3] = e | done;
-    cut = (p[VF_CUT] << 8) + modcut + ((p[VF_ENVAMT] * (e >> 12)) >> 3);   /* (ENV 63: + 127 << 8 at the top) */
-    cut = clamp(cut, 0, 127 << 8);
+    *es = e | done;
+    return e;
+}
+
+/* the cutoff (0..127 << 8): CUTOFF + modcut (the engine's own modulation) + ENV x the envelope */
+static inline int32_t vf_cut(const int16_t *p, int32_t e, int32_t modcut)
+{
+    int32_t cut = (p[VF_CUT] << 8) + modcut + ((p[VF_ENVAMT] * (e >> 12)) >> 3);   /* (ENV 63: + 127 << 8 at the top) */
+    return clamp(cut, 0, 127 << 8);
+}
+
+/* the samples: DRIVE, then TYPE at cut, on buf[n]; st[4] the filter's state (the first SVF, the second / the one-pole).
+ * dmul: the drive's input gain, Q8 (256: a voice's sound at full scale; STAB's part filter: its quieter sum, see there) */
+static __attribute__((noinline)) void vf_run(const int16_t *p, int32_t cut, int32_t *st, int32_t *buf, uint32_t n,
+                                             int32_t dmul)
+{
+    uint32_t type = (uint32_t)p[VF_TYPE], i;
+    int32_t drv = p[VF_DRIVE], ic1 = st[0], ic2 = st[1], jc1 = st[2], jc2 = st[3];
+    tsvf_t c, c2;
+    if (type == VF_OFF || type >= VF_NTYPE)
+        return;
     if (drv) {                                            /* DRIVE: tanh into the filter, 1x .. 8x */
-        int32_t dg = 16 + drv * 112 / 127;                /* Q4 */
+        int32_t dg = 16 + drv * 112 / 127, lim = dmul == 256 ? 65535 : 150000;   /* Q4 */
         for (i = 0; i < n; i++)
-            buf[i] = vf_tanh((clamp(buf[i], -65535, 65535) * dg) >> 4);
+            buf[i] = vf_tanh((((clamp(buf[i], -lim, lim) * dg) >> 4) * dmul) >> 8);
     }
     switch (type) {
     case VF_LP12:
@@ -153,8 +166,27 @@ static __attribute__((noinline)) void vf_block(const int16_t *p, voice_t *v, int
         break;
     }
     }
-    v->s[6] = ic1;
-    v->s[7] = ic2;
-    v->s[1] = jc1;
-    v->s[2] = jc2;
+    st[0] = ic1;
+    st[1] = ic2;
+    st[2] = jc1;
+    st[3] = jc2;
+}
+
+/* one block of a voice's filter on buf[n] (the voice's sound, before its amplitude; CMPLX): the envelope's step, the
+ * cutoff at CUTOFF + modcut + the envelope, then the samples. modcut: the engine's own cutoff modulation (0..127 << 8) */
+static inline void vf_block(const int16_t *p, voice_t *v, int32_t *buf, uint32_t n, int32_t modcut)
+{
+    int32_t st[4], e;
+    if ((uint32_t)p[VF_TYPE] == VF_OFF || (uint32_t)p[VF_TYPE] >= VF_NTYPE)
+        return;
+    e = vf_env(p, &v->s[3], v->gate);
+    st[0] = v->s[6];
+    st[1] = v->s[7];
+    st[2] = v->s[1];
+    st[3] = v->s[2];
+    vf_run(p, vf_cut(p, e, modcut), st, buf, n, 256);
+    v->s[6] = st[0];
+    v->s[7] = st[1];
+    v->s[1] = st[2];
+    v->s[2] = st[3];
 }

@@ -759,7 +759,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     if (T_SPREAD(t))
         SPREAD_SUM(out, t);                /* out: every voice; spread_buf: the left ones */
     if (e->post)                                        /* the engine's own effect over the part (ADPCM: its echo) */
-        nr += e->post(t, out, n);
+        nr += e->post(t, out, T_SPREAD(t) ? SPREAD_BUF(t) : 0, n);
     if (fade) {
         for (i = 0; i < 16u; i++)
             t->p[P_E0 + i] = pe_new[i];

@@ -24,7 +24,7 @@ dv_metal_mix 16
 slicer_track 556
 stab_render 110
 cmplx_render 219
-vf_block 136
+vf_run 136
 fm1_alnk0_irq 3762
 fm1_timer5_irq 15511
 click_render 30

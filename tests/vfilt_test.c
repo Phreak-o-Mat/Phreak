@@ -4,7 +4,8 @@
  *   types      at a low CUTOFF the high end falls the more the steeper the slope (LP6 > LP12 > LP24 left); HP keeps
  *              less low end than LP, BP less high end than HP and less low end than LP; OFF is the engine as it is
  *   envelope   ENV + opens a closed filter at the note's start and closes it over DEC; ENV - the other way round;
- *              a note let go in the attack falls in REL (never back up)
+ *              a note let go in the attack falls in REL (never back up): STAB's part filter, CMPLX's voice filter
+ *   STAB       one filter over the part (paraphonic): a chord through it, SPREAD's both sides filtered
  *   drive      DRIVE brightens (harmonics before the filter)
  *   stability  RESO at the top, every type, CUTOFF swept with the envelope: bounded, never stuck at a rail
  *   pages      STAB and CMPLX show EDIT 3 FILTER / EDIT 4 F.ENV (CUTOFF RESO ENV DRIVE, ATK DEC REL TYPE); ANALOG not
@@ -61,8 +62,9 @@ static void fresh(uint32_t e)                         /* track 1: engine e, its 
     song.sel = 0;
 }
 
-/* n blocks of track 1's left channel into buf (up to 4096 samples) */
+/* n blocks of track 1's left channel (rch: the right) into buf (up to 4096 samples) */
 static int32_t sbuf[8192];
+static uint32_t rch;
 static uint32_t render(uint32_t nblk)
 {
     static int32_t out[2 * CTL];
@@ -70,7 +72,7 @@ static uint32_t render(uint32_t nblk)
     for (b = 0; b < nblk; b++) {
         mix_block(out, CTL);
         for (i = 0; i < CTL && n < NELEM(sbuf); i++)
-            sbuf[n++] = out[2u * i];
+            sbuf[n++] = out[2u * i + rch];
     }
     return n;
 }
@@ -161,28 +163,55 @@ int main(void)
         printf("    ENV -64, CUTOFF 110: high end at the start %u, after ~100 ms %u\n", early, late);
         check("ENV -: closed at the start, opening over DEC", late > 2u * early);
     }
-    {   /* a note let go in a long attack: the envelope falls from where it is, in REL */
-        track_t *t = &trk[0];
-        voice_t *v;
-        int32_t e0, e1, e2;
-        uint32_t k;
-        play(stab, VF_LP12, 20, 0, 63, 0);
-        t->p[VF_ATK] = 100;
-        trk_note_off(t, 48);
-        trk_note_on(t, 48, 100);
-        render(40);
-        v = 0;
-        for (k = 0; k < NVOICE; k++)
-            if (t->v[k].active && t->v[k].note == 48) v = &t->v[k];
-        e0 = v ? v->s[3] & ~VF_DONE : -1;
-        trk_note_off(t, 48);
-        render(2);
-        e1 = v ? v->s[3] & ~VF_DONE : -1;
-        render(20);
-        e2 = v ? v->s[3] & ~VF_DONE : -1;
-        printf("    F.ENV in a long attack %d, let go %d, later %d\n", e0, e1, e2);
-        check("a note let go in the attack: its filter envelope falls in REL, never back up",
-              v && e0 > 0 && e0 < VF_ENV1 && e1 < e0 && e2 < e1);
+    {   /* a note let go in a long attack: the envelope falls from where it is, in REL (STAB: the part's, CMPLX: the
+         * voice's) */
+        uint32_t ei;
+        for (ei = 0; ei < 2; ei++) {
+            track_t *t = &trk[0];
+            voice_t *v;
+            int32_t e0, e1, e2;
+            uint32_t k;
+            play(ei ? cmplx : stab, VF_LP12, 20, 0, 63, 0);
+            t->p[VF_ATK] = 100;
+            trk_note_off(t, 48);
+            trk_note_on(t, 48, 100);
+            render(40);
+            v = 0;
+            for (k = 0; k < NVOICE; k++)
+                if (t->v[k].active && t->v[k].note == 48) v = &t->v[k];
+#define FENV() (ei ? (v ? v->s[3] & ~VF_DONE : -1) : stab_part_of(t)->env & ~VF_DONE)
+            e0 = FENV();
+            trk_note_off(t, 48);
+            render(2);
+            e1 = FENV();
+            render(20);
+            e2 = FENV();
+#undef FENV
+            printf("    %s: F.ENV in a long attack %d, let go %d, later %d\n", ei ? "CMPLX" : "STAB", e0, e1, e2);
+            check(ei ? "CMPLX: a note let go in the attack: its filter envelope falls in REL, never back up"
+                     : "STAB: a note let go in the attack: the part's filter envelope falls in REL, never back up",
+                  v && e0 > 0 && e0 < VF_ENV1 && e1 < e0 && e2 < e1);
+        }
+    }
+    {   /* STAB: one filter over the part. A 4-note chord spread hard left and right: both sides filtered */
+        uint32_t side, lo[2], hi[2];
+        static const uint8_t ch[4] = {48, 51, 55, 58};
+        for (side = 0; side < 2; side++) {
+            uint32_t ty, k;
+            rch = side;
+            for (ty = 0; ty < 2; ty++) {
+                play(stab, ty ? VF_LP24 : VF_OFF, 20, 0, 0, 0);
+                trk[0].p[P_SPRD] = 127;
+                for (k = 1; k < 4; k++)
+                    trk_note_on(&trk[0], ch[k], 100);
+                n = render(140);
+                (ty ? lo : hi)[side] = hf_share(640, n);
+            }
+        }
+        rch = 0;
+        printf("    chord, SPREAD 127: high end OFF L %u R %u, LP24 at 20 L %u R %u\n", hi[0], hi[1], lo[0], lo[1]);
+        check("STAB: a chord through the part's filter, SPREAD's left and right both filtered",
+              lo[0] * 4u < hi[0] && lo[1] * 4u < hi[1]);
     }
 
     /* ------------------------------------------------------------------------------- drive --- */
