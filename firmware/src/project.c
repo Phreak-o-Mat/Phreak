@@ -674,6 +674,7 @@ static void project_load(uint32_t slot)
 #include "settings_persist.c"
 #if FELUCCA_FLASH
 static persist_t persist_saved __attribute__((section(".pool")));
+static persist_t persist_tmp __attribute__((section(".pool")));   /* (main loop: settings_poll, persist_boot) */
 static uint8_t persist_pending;                 /* 1 requested, 2 waiting after a flash error */
 static uint32_t persist_retry_ms;
 #endif
@@ -681,7 +682,7 @@ static uint32_t persist_retry_ms;
 static void persist_boot(void)                    /* before settings_init / panel_init */
 {
 #if FELUCCA_FLASH
-    persist_t p;
+    persist_t *p = &persist_tmp;
     uint32_t f = irq_save();
     uint32_t flash_id = FL_FAR(fl_jedec_ram)();
     flash_ok = flash_id == 0x856014u || flash_id == 0xB36014u; /* known 1 MiB parts, else RAM-only */
@@ -691,9 +692,10 @@ static void persist_boot(void)                    /* before settings_init / pane
     fl_plain_window_init();                        /* flash above 0x93000 reads as plaintext through XIP
                                                     * (Phreak: no user samples any more) */
     {
-        int n = st_load(OBJ_SETTINGS, &p, sizeof p);
-        if (settings_import(&p, n))
-            persist_saved = p;
+        int n = st_load(OBJ_SETTINGS, &proj_wire, sizeof proj_wire);   /* (a later firmware's may be longer) */
+        memcpy(p, &proj_wire, sizeof *p);
+        if (settings_import(p, n > (int)sizeof *p ? (int)sizeof *p : n))
+            persist_saved = *p;
     }
     {   /* the projects' directory, so the slot list is right after power-on */
         uint32_t i;
@@ -708,18 +710,18 @@ static void persist_boot(void)                    /* before settings_init / pane
 static void settings_poll(void)
 {
 #if FELUCCA_FLASH
-    persist_t p;
+    persist_t *p = &persist_tmp;
     if (!persist_pending || !flash_ok || transport_busy() ||
         (persist_pending == 2u && (uint32_t)(fm1_ms - persist_retry_ms) < 1000u))
         return;
-    p = persist_saved;
-    settings_export(&p);
-    if (!memcmp(&p, &persist_saved, sizeof p)) {
+    *p = persist_saved;
+    settings_export(p);
+    if (!memcmp(p, &persist_saved, sizeof *p)) {
         persist_pending = 0;
         return;                                    /* unchanged: no erase cycle */
     }
-    if (st_save(OBJ_SETTINGS, &p, sizeof p) == 0) {
-        persist_saved = p;
+    if (st_save(OBJ_SETTINGS, p, sizeof *p) == 0) {
+        persist_saved = *p;
         persist_pending = 0;
     } else {
         persist_pending = 2;

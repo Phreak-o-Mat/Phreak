@@ -1,14 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 #define FELUCCA_FAVORITES 1
-/* Stable engine/preset references; fixed capacity independent of optional engines. Engines 0..13 have a row of
- * favourites each (a bit per factory preset); rows 14 and 15 hold the MIDI LEARN map (midi_learn.c) and settings
- * (settings_persist.c), so an engine from 14 on keeps its favourites in a settings byte of its own: ADPCM (1.8, 8
- * presets) in factory[15][13], a byte no firmware before it used (kept there as saved) */
-#define FAV_ENGINES 14u
+/* Phreak's settings in RAM (stored whole: settings_persist.c "PHS1"): the starred presets, the preferences that are
+ * bytes (prefs[]: MENU's flags, CLICK, STYLE, the FX keys, CUSTOM's colours ..; 0 = each one's default) and MIDI
+ * LEARN's map (midi_learn.c, midi_control.c). Room to grow: FAV_ENGINES rows of 256 presets, 64 user presets */
+#define FAV_ENGINES 32u
 typedef struct {
-    uint8_t factory[16][32]; /* engine 0..15, preset 0..255 */
-    uint32_t user, filter;
+    uint8_t factory[FAV_ENGINES][32];  /* engine e: bit p % 8 of byte p / 8 = factory preset p starred */
+    uint32_t user[2];                  /* user preset k: bit k % 32 of user[k / 32] */
+    uint32_t filter;                   /* PRESETS > LIST shows the starred ones (1) */
+    uint8_t prefs[32];                 /* the byte preferences (ui.c ui_prefs ..; Felucca kept them in factory[15]) */
+    uint32_t learn[ML_N];              /* MIDI LEARN: cc | track << 7 | (stable parameter id + 1) << 9, 0 = empty */
 } favorites_t;
 static favorites_t favorites __attribute__((section(".pool")));
 static uint8_t *fav_bit(uint32_t engine, uint32_t preset, uint8_t *mask)   /* the byte and bit of a factory preset */
@@ -23,7 +25,7 @@ static int favorite_has(uint32_t engine, uint32_t preset)
 {
     uint8_t m, *b;
     if (engine == NENGINES)
-        return preset < UP_SLOTS && ((favorites.user >> preset) & 1u);
+        return preset < UP_SLOTS && ((favorites.user[preset / 32u] >> (preset % 32u)) & 1u);
     b = fav_bit(engine, preset, &m);
     return b && (*b & m);
 }
@@ -33,8 +35,8 @@ static int favorite_set(uint32_t engine, uint32_t preset, int on)
     if (engine == NENGINES) {
         if (preset >= UP_SLOTS || favorite_has(engine, preset) == !!on)
             return 0;
-        if (on) favorites.user |= 1u << preset;
-        else favorites.user &= ~(1u << preset);
+        if (on) favorites.user[preset / 32u] |= 1u << (preset % 32u);
+        else favorites.user[preset / 32u] &= ~(1u << (preset % 32u));
         return 1;
     }
     b = fav_bit(engine, preset, &m);
@@ -46,12 +48,12 @@ static int favorite_set(uint32_t engine, uint32_t preset, int on)
 }
 
 /* MENU > DISPLAY > COLOR's 11th value, CUSTOM (1.6, #244, Discussion #239): a palette of the user's, five RGB565 colours
- * (color1 color2 color3 primary secondary, 16 bits little endian) in favorites.factory[15][0..9], flags in [12] (bit 0: one is
+ * (color1 color2 color3 primary secondary, 16 bits little endian) in favorites.prefs[0..9], flags in [12] (bit 0: one is
  * stored, bit 1: it is the palette in use, bit 2: the 1.7 layout), set from the editor (PALETTE_SET, editor_palette.c) and saved with the settings. settings.palette
  * stays a built-in palette (the one in use before, or after): firmware before 1.6 shows that and keeps the bytes. The value
  * is in COLOR only while one is stored. Zero (every older setting) = none */
-#define ui_cpal (&favorites.factory[15][0])
-#define ui_cpal_flags (favorites.factory[15][12])
+#define ui_cpal (&favorites.prefs[0])
+#define ui_cpal_flags (favorites.prefs[12])
 #define CPAL_STORED 1u
 #define CPAL_ACTIVE 2u
 #define CPAL_V2 4u                    /* the five are color1 color2 color3 primary secondary (1.7); without: BG SURF TEXT THEME ACCENT */

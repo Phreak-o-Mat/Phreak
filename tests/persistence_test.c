@@ -415,7 +415,7 @@ int main(void)
         ok &= ed_rep[0] == 0 && settings_hold == 3u;
         ed_repn = 0; ed_menu_handle(ED_MENU_SET, eq_bass, 3);
         ok &= ed_rep[0] == 0 && st_load(OBJ_SETTINGS, &q, sizeof q) == (int)sizeof q && q.lowcut == 2u &&
-              hold_from_stored(q.bold) == 3u && (q.favorites.factory[15][30] & PREF_LARGE) && leds_from_stored(q.zoom) == LEDS_OFF;
+              hold_from_stored(q.bold) == 3u && (q.favorites.prefs[30] & PREF_LARGE) && leds_from_stored(q.zoom) == LEDS_OFF;
         bad += check("MENU_SET stopped: rc 0, saved at once (LARGE, HOLD, SPEAKER EQ), the others kept", ok);
         before = erases;
         ed_repn = 0; ed_menu_handle(ED_MENU_SET, hold_06, 3);
@@ -441,7 +441,7 @@ int main(void)
     settings.zoom = 1;
     persist_saved.bold = 1;                       /* (an earlier firmware's font weight: kept as saved) */
     favorites.factory[8][0] = 1;
-    favorites.user = 1u << 31;
+    favorites.user[0] = 1u << 31;
     song.playing = 1;
     settings_save();
     bad += check("playing: settings queued, no erase, runtime kept", persist_pending && !erases &&
@@ -456,7 +456,7 @@ int main(void)
     bad += check("STOP: latest settings saved and request cleared", !persist_pending && erases == 1u &&
                   st_load(OBJ_SETTINGS, &p, sizeof p) == (int)sizeof p && p.palette == palette_to_stored(2) &&
                   p.lowcut == 2u && p.zoom == 1u && p.bold == 1u &&
-                  p.favorites.factory[8][0] == 1 && p.favorites.user == (1u << 31) &&
+                  p.favorites.factory[8][0] == 1 && p.favorites.user[0] == (1u << 31) &&
                   !memcmp(&p.panel, &panel, sizeof panel));
     settings_save();
     bad += check("unchanged settings do not erase", !persist_pending && erases == 1u);

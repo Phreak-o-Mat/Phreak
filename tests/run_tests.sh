@@ -317,7 +317,7 @@ if [ -f build/gen/felucca_tables.h ]; then
             python3 tests/text_spacing_test.py build/gen/ui_fonts.h
     fi
     $CC -O1 -w -Ibuild/gen -o "$OUT/settings_test" tests/settings_test.c
-    run "settings: PER1..PER4 migration, palette ids and preference preservation" "$OUT/settings_test"
+    run "settings (PHS1): shorter ones, palette ids, MIDI LEARN entries, preference preservation" "$OUT/settings_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/step_play_test" tests/step_play_test.c -lm
     run "step recording during playback: cursor, chords, live mode, MIDI and automation" "$OUT/step_play_test"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test" tests/ui_test.c -lm

@@ -10,6 +10,7 @@
 /* ------------------------------------------------------------ sizes --- */
 #define NVOICE 8                 /* voices per part, and the budget shared by all parts */
 #define NPART 4                  /* synth parts: tracks 1..4 */
+#define ML_N 64u                  /* MIDI LEARN's entries (midi_control.c, kept in the settings: favorites.c) */
 #define NPROJ 8u                 /* project slots A..H (project.c, storage.c ST_PROJ_SLOTS) */
 #define NTRK NPART               /* tracks (the formats and the protocol count these): every track is a part */
 #define NSTEP 64

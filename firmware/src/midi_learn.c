@@ -5,22 +5,15 @@
  * parameter of a track it edits) picks its parameter on the selected track, as it edits it; the next CC that comes
  * (midi_control.c midi_learned: any channel ROUT hears) is set to it, and stays until something else is learned on it.
  * Then turn the next knob. OCT- clears the picked parameter's CC, OCT+ (or GLO + D4 again) is done. The footer's first
- * row says what is picked and its CC (ml_line). The map: midi_control.c (ML_N entries in favorites.factory[14], kept
+ * row says what is picked and its CC (ml_line). The map: midi_control.c (ML_N entries in favorites.learn, kept
  * with the settings, saved as each one changes); one CC sets one parameter, a parameter has one CC: learning one again
  * replaces both. The editor reads and edits it (editor_learn.c). Its state: ui.ml (ui.c) */
-typedef char ml_row_free[FAV_ENGINES <= 14 ? 1 : -1];   /* (factory[14]: no engine's favourites; favorites.c) */
-static uint8_t *const ml_tab = favorites.factory[14];
+static uint32_t *const ml_tab = favorites.learn;
 static volatile uint8_t *const ml_io = ui.ml.io;         /* (midi_control.c ml_arm, ml_heard) */
 
-static uint32_t ml_code(uint32_t id) { return id >= P_E0 ? ML_E0 + id - P_E0 : id + 1u; }
-static uint32_t ml_get(uint32_t i) { return ml_tab[2u * i] | (uint32_t)ml_tab[2u * i + 1u] << 8; }
-static void ml_put(uint32_t i, uint32_t e)       /* (the ISR reads the two bytes: never half of one) */
-{
-    fm1_irq_off();
-    ml_tab[2u * i] = (uint8_t)e;
-    ml_tab[2u * i + 1u] = (uint8_t)(e >> 8);
-    fm1_irq_on();
-}
+static uint32_t ml_code(uint32_t id) { return param_id(id) + 1u; }   /* (an id without one: 256, never stored) */
+static uint32_t ml_get(uint32_t i) { return ml_tab[i]; }
+static void ml_put(uint32_t i, uint32_t e) { ml_tab[i] = e; }   /* (one aligned word: the ISR never reads half of it) */
 /* the CC of parameter id on track k, + 1; 0 none */
 static uint32_t ml_cc_of(uint32_t k, uint32_t id)
 {
@@ -56,7 +49,7 @@ static int ml_drop(uint32_t cc, uint32_t k, uint32_t id)
 static uint32_t ml_learn(uint32_t cc, uint32_t k, uint32_t id)
 {
     uint32_t i;
-    if (!ml_free_cc(cc) || k >= NTRK || id >= P_NSTORE)      /* (EDIT 3 / 4: not learnable until Phreak's map, step 5) */
+    if (!ml_free_cc(cc) || k >= NTRK || id >= P_COUNT || param_id(id) > 255u)
         return 2;
     (void)ml_drop(cc, k, id);
     for (i = 0; i < ML_N; i++)

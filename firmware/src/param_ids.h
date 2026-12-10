@@ -3,6 +3,7 @@
  * An id is never changed and never given to another parameter, also after its parameter is gone: a gone one moves to
  * PARAM_RETIRED. New common parameters take the next free id below 192; engine parameters (EDIT 1..4, up to 32)
  * are 192..223. tests/param_ids_test.py checks this file against tests/param_ids_frozen.txt (append-only). */
+#define PID_E0 192u                    /* EDIT 1's first parameter (P_E0); P_E0 + k is PID_E0 + k */
 #define PARAM_IDS(X) \
     X(P_LEVEL, 0) \
     X(P_ATK, 1) \

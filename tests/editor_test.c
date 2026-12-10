@@ -1056,9 +1056,9 @@ static int learn_entry(uint32_t i, uint32_t used, uint32_t cc, uint32_t k, uint3
 static int learn_protocol(void)
 {
     int bad = 0, ok;
-    uint32_t n, i;
+    uint32_t n, i, cc;
     reset();
-    memset(favorites.factory[14], 0, 32);
+    memset(favorites.learn, 0, sizeof favorites.learn);
     n = request(ED_LEARN_GET, 0, 0);
     ok = n == 6u + 1u + 4u * ML_N && host_wire[4] == ED_LEARN_GET && host_wire[5] == ML_N;
     for (i = 0; i < ML_N; i++)
@@ -1076,19 +1076,22 @@ static int learn_protocol(void)
         bad += check("LEARN_SET op 0: learns (DRUM's TONE on CC74); CC20 again replaces its parameter", ok);
     }
     {
-        const uint8_t bad1[] = {0, 64, 0, 1}, bad2[] = {0, 21, 4, 1}, bad3[] = {0, 21, 0, P_NSTORE}, bad4[] = {0, 120, 0, 1};
+        const uint8_t bad1[] = {0, 64, 0, 1}, bad2[] = {0, 21, 4, 1}, bad3[] = {0, 21, 0, P_COUNT}, bad4[] = {0, 120, 0, 1};
         ok = request(ED_LEARN_SET, bad1, 4) && host_wire[5] == 1u;
         ok &= request(ED_LEARN_SET, bad2, 4) && host_wire[5] == 1u;
         ok &= request(ED_LEARN_SET, bad3, 4) && host_wire[5] == 1u;
         ok &= request(ED_LEARN_SET, bad4, 4) && host_wire[5] == 1u;
         n = request(ED_LEARN_GET, 0, 0);
         ok &= learn_entry(0, 1, 74, 3, P_E0 + 2) && learn_entry(1, 1, 20, 1, P_PAN);
-        for (i = 0; i < ML_N - 2u; i++) {
-            const uint8_t f[] = {0, (uint8_t)(40u + i), 2, (uint8_t)i};
-            request(ED_LEARN_SET, f, 4);
+        for (i = 0, cc = 2; i < ML_N - 2u; i++, cc++) {
+            while (!ml_free_cc(cc) || cc == 20u || cc == 74u || cc == 90u) cc++;
+            {
+                const uint8_t f[] = {0, (uint8_t)cc, 2, (uint8_t)(P_LEVEL + 1u + i)};
+                request(ED_LEARN_SET, f, 4);
+            }
         }
-        { const uint8_t f[] = {0, 90, 2, 40}; ok &= request(ED_LEARN_SET, f, 4) && host_wire[5] == 5u; }
-        bad += check("LEARN_SET refuses CC64 / CC120, track 4, a parameter past P_NSTORE (rc 1); a 17th: rc 5 (full)", ok);
+        { const uint8_t f[] = {0, 90, 2, P_E0 + 5u}; ok &= request(ED_LEARN_SET, f, 4) && host_wire[5] == 5u; }
+        bad += check("LEARN_SET refuses CC64 / CC120, track 4, a parameter past the last (rc 1); a 65th: rc 5 (full)", ok);
     }
     {
         const uint8_t one[] = {1, 74}, all[] = {2}, odd[] = {3};
@@ -1097,7 +1100,7 @@ static int learn_protocol(void)
         ok = learn_entry(0, 0, 0, 0, 0) && learn_entry(1, 1, 20, 1, P_PAN) && ml_count() == ML_N - 1u;
         ok &= request(ED_LEARN_SET, odd, 1) && host_wire[5] == 1u;
         request(ED_LEARN_SET, all, 1);
-        ok &= host_wire[5] != 1u && host_wire[5] != 5u && !ml_count() && !favorites.factory[14][0] && !memcmp(favorites.factory[14], favorites.factory[14] + 1, 31);
+        ok &= host_wire[5] != 1u && host_wire[5] != 5u && !ml_count() && !favorites.learn[0] && !memcmp(favorites.learn, favorites.learn + 1, sizeof favorites.learn - 4u);
         ok &= request(ED_LEARN_GET, odd, 1) == 0u;          /* (GET takes no arguments) */
         bad += check("LEARN_SET op 1 clears one CC, op 2 all; unknown ops rc 1; GET with arguments: no reply", ok);
     }
@@ -1217,12 +1220,12 @@ static int custom_palette(void)
         palette_apply();
         ok &= T_BG == good[0] && T_ACCENT == good[4];
         bad += check("settings: CUSTOM kept by an export and an import, in use after palette_apply", ok);
-        p.favorites.factory[15][12] = 7; p.favorites.factory[15][0] = p.favorites.factory[15][4] = 0x55;   /* hard to read: kept as saved */
-        p.favorites.factory[15][1] = p.favorites.factory[15][5] = 0x55;
+        p.favorites.prefs[12] = 7; p.favorites.prefs[0] = p.favorites.prefs[4] = 0x55;   /* hard to read: kept as saved */
+        p.favorites.prefs[1] = p.favorites.prefs[5] = 0x55;
         ok = settings_import(&p, sizeof p) == 1 && ui_cpal_flags == 7u && ui_cpal[0] == 0x55 && palette_n() == NPALETTES + 1u;
         bad += check("settings: colours that are hard to read are kept as saved (the user's choice)", ok);
         {   /* 1.6 and before: BG SURF TEXT THEME ACCENT (flags 3) is read as BG THEME TEXT <red> ACCENT, once */
-            uint8_t *f = p.favorites.factory[15];
+            uint8_t *f = p.favorites.prefs;
             memset(f, 0, 16);
             for (i = 0; i < 5u; i++) { f[2 * i] = (uint8_t)good[i]; f[2 * i + 1] = (uint8_t)(good[i] >> 8); }
             f[12] = 3;
@@ -1234,7 +1237,7 @@ static int custom_palette(void)
             ok &= T_THEME == good[3] && T_REC == UI_REC_DARK;      /* (not migrated twice) */
             bad += check("settings: a CUSTOM of 1.6 (BG SURF TEXT THEME ACCENT) is read as the five of 1.7, once", ok);
         }
-        p.favorites.factory[15][12] = 0xFE;
+        p.favorites.prefs[12] = 0xFE;
         ok = settings_import(&p, sizeof p) == 1 && ui_cpal_flags == 0u && ui_cpal[0] == 0;
         bad += check("settings: a flags byte without the stored bit: none, the colours zero; the bits past the two dropped", ok);
     }

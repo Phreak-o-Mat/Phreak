@@ -406,8 +406,8 @@ static int route_track_test(void)
     /* MIDI LEARN: a learned CC sets its own track, from any heard channel; a channel no track hears stays ignored */
     {
         uint32_t e = 20u | 2u << 7 | (P_PAN + 1u) << 9;
-        uint8_t keep[2] = {ml_tab[0], ml_tab[1]};
-        ml_tab[0] = (uint8_t)e; ml_tab[1] = (uint8_t)(e >> 8);
+        uint32_t keep = ml_tab[0];
+        ml_tab[0] = e;
         trk[2].p[P_PAN] = 0;
         queued(0xB9, 20, 127, 1);
         ok = trk[2].p[P_PAN] == TP[P_PAN].max && trk[0].p[P_PAN] == 0;
@@ -416,7 +416,7 @@ static int route_track_test(void)
         ok &= trk[2].p[P_PAN] == TP[P_PAN].max;
         queued(0xB5, 20, 0, 1);
         ok &= trk[2].p[P_PAN] == TP[P_PAN].min;
-        ml_tab[0] = keep[0]; ml_tab[1] = keep[1];
+        ml_tab[0] = keep;
         bad += check("TRACK: a learned CC (T3 PAN) from channel 10 sets T3; from a channel no track hears, nothing", ok);
     }
     /* two tracks on one channel: the first */
@@ -653,16 +653,16 @@ static int cc_map_test(void)
     bad += check("not armed: the CC is the new value, no event", trk[0].p[P_E4] == 77 && motion.count == 1u);
     return bad;
 }
-/* 1.5 (Discussion #170): MIDI LEARN. GLO + D4 on, a knob picks, a CC is learned; the map in favorites.factory[14] */
+/* 1.5 (Discussion #170): MIDI LEARN. GLO + D4 on, a knob picks, a CC is learned; the map in favorites.learn */
 static int ml_entry(uint32_t cc, uint32_t k, uint32_t id) { return ml_cc_of(k, id) == cc + 1u; }
 static int learn_test(void)
 {
     int bad = 0, ok;
-    uint32_t i;
+    uint32_t i, n;
     int16_t before[P_COUNT], cut, lvl;
     midi_test_reset();
     bad += check("MIDI LEARN: nothing learned at power-on (every older setting: all 0)", !ui.ml.on && !ml_count() &&
-                 !ml_tab[0] && !memcmp(ml_tab, ml_tab + 1, 31));
+                 !ml_tab[0] && !memcmp(ml_tab, ml_tab + 1, sizeof favorites.learn - 4u));
     memcpy(before, trk[0].p, sizeof before);
     queued(0xB0, 20, 99, 1);
     bad += check("  an unlearned CC changes nothing (as before)", !memcmp(before, trk[0].p, sizeof before));
@@ -749,13 +749,15 @@ static int learn_test(void)
     bad += check("  OCT- keeps CC16 learned on another parameter", ok);
 
     /* full: ML_N; a CC never learned */
-    for (i = 0; i < ML_N - 1u; i++)
-        ml_learn(40u + i, 2, P_ATK + i);
+    for (i = 0, n = 2; i < ML_N - 1u; i++, n++) {
+        while (!ml_free_cc(n) || n == 16u || n == 90u) n++;
+        ml_learn(n, 2, P_ATK + i);
+    }
     turn(EN_K1, 1);
     queued(0xB0, 90, 5, 1); frame();
     ok = msg_is("LEARN FULL") && ml_count() == ML_N && !ml_cc_of(0, P_E4);
     ok &= ml_learn(64, 0, P_E4) == 2u && ml_learn(1, 0, P_E4) == 2u && ml_learn(123, 0, P_E4) == 2u;
-    bad += check("  16 learned: the 17th says LEARN FULL, nothing replaced; CC1 / 64 / 123 are never learned", ok);
+    bad += check("  64 learned: the 65th says LEARN FULL, nothing replaced; CC1 / 64 / 123 are never learned", ok);
 
     /* OCT+: done; a CC is no longer taken */
     press(B_OCTUP);
@@ -793,22 +795,29 @@ static int learn_test(void)
     press(B_HOME);
     bad += check("MENU > MIDI > LEARN CLEAR: OCT+ asks (1.8), OCT- keeps, OCT+ again clears every CC (LEARN CLEARED; none: NOTHING LEARNED)", ok);
 
-    /* the stored codes with 1.5's parameters (the INSERT 96..100, TYPE 101, ESYNC 102, P_E0 103): a common parameter
-     * id + 1, below ML_E0; an engine one ML_E0 + k whatever P_E0 is; every id back as it went in */
-    ok = P_E0 == 106u && P_NSTORE == 114u && P_E0 < ML_E0;   /* (1.8: AFTERTOUCH's three before P_E0) */
-    for (i = 0; i < P_NSTORE; i++)
-        ok &= ml_id(ml_code(i)) == i && (i < P_E0 ? ml_code(i) == i + 1u && ml_code(i) < ML_E0 : ml_code(i) == ML_E0 + i - P_E0);
-    ok &= ml_id(0) == P_COUNT && ml_id(P_E0 + 1u) == P_COUNT && ml_id(ML_E0 - 1u) == P_COUNT;   /* (no such parameter) */
-    memset(favorites.factory[14], 0, 32);
-    ok &= ml_learn(30, 1, P_IMIX) == 1u && ml_learn(31, 2, P_ESYNC) == 1u && ml_learn(33, 3, P_E0 + 3u) == 1u;
+    /* the stored codes (Phreak): a parameter's stable id + 1 (param_ids.h); the ISR's ml_id finds the P_* id without
+     * a search: the same as param_of_id for every parameter; EDIT 3 / 4 too; every id back as it went in */
+    ok = 1;
+    for (i = 0; i < P_COUNT; i++)
+        ok &= ml_code(i) == param_id(i) + 1u && ml_id(ml_code(i)) == i && param_of_id(param_id(i)) == i;
+    for (i = 0; i < 256u; i++)
+        ok &= ml_id(i + 1u) == param_of_id(i);
+    ok &= ml_id(0) == P_COUNT;
+    memset(favorites.learn, 0, sizeof favorites.learn);
+    ok &= ml_learn(30, 1, P_IMIX) == 1u && ml_learn(31, 2, P_ESYNC) == 1u && ml_learn(33, 3, P_E0 + 3u) == 1u &&
+          ml_learn(34, 0, P_E0 + 15u) == 1u;
     ok &= ml_get(0) == (30u | 1u << 7 | (P_IMIX + 1u) << 9) && ml_get(1) == (31u | 2u << 7 | (P_ESYNC + 1u) << 9) &&
-          ml_get(2) == (33u | 3u << 7 | (ML_E0 + 3u) << 9);
+          ml_get(2) == (33u | 3u << 7 | (PID_E0 + 3u + 1u) << 9) && ml_get(3) == (34u | (PID_E0 + 15u + 1u) << 9);
     queued(0xB0, 30, 0, 1);
     queued(0xB0, 31, 127, 1);
     queued(0xB0, 33, 127, 1);
     ok &= trk[1].p[P_IMIX] == 0 && trk[2].p[P_ESYNC] == 1 && trk[3].p[P_E0 + 3u] == param_desc_of(eng_idx(trk[3].eng_req), P_E0 + 3u)->max;
-    bad += check("MIDI LEARN codes with 1.5's P_E0 103: common ids + 1 (INSERT MIX, ESYNC), engine ML_E0 + k; all ids round trip", ok);
-    memset(favorites.factory[14], 0, 32);
+    bad += check("MIDI LEARN entries by stable id: common ones (INSERT MIX, ESYNC), EDIT 1 .. 4 (P_E15); ml_id = param_of_id", ok);
+    memset(favorites.learn, 0, sizeof favorites.learn);
+    for (i = 0; i < ML_N; i++)
+        ok &= ml_learn(i < 18u ? 102u + i : 40u + i % 20u, i & 3u, i % 20u) != 2u;
+    bad += check("64 entries learn (each CC and parameter once: a later one takes the place of an earlier)", ok);
+    memset(favorites.learn, 0, sizeof favorites.learn);
     return bad;
 }
 /* 1.5.1 (#179): MIDI Program Change. The audio side only notes it (ui.mpc); the main loop loads it, as PRESETS
