@@ -121,7 +121,7 @@ static void host_preset_req(track_t *t, uint32_t e, uint32_t pi)
     if (!n) {
         t->eng_req = (uint8_t)e;
         t->preset = 0;
-        for (uint32_t i = 0; i < 8u; i++)
+        for (uint32_t i = 0; i < 16u; i++)
             t->p[P_E0 + i] = ENGINES[e]->edit[i].def;
         return;
     }

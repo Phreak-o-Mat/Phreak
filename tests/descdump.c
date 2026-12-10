@@ -87,6 +87,10 @@ int main(void)
         js_str(en->page_title[0]);
         putchar(',');
         js_str(en->page_title[1]);
+        for (k = 2; k < 4u && en->page_title[k]; k++) {     /* (Phreak: EDIT 3 / 4, where an engine names them) */
+            putchar(',');
+            js_str(en->page_title[k]);
+        }
         printf("],\"edit\":[");                        /* (Phreak: 16, the ones an engine lacks "-") */
         for (k = 0; k < 16u; k++) {
             if (k)

@@ -47,6 +47,7 @@ static const engine_t ENG_GONE = {
     .knob = {P_E4, P_E5, P_E6, P_REL},
 };
 #if FELUCCA_STAB
+#include "vfilt.c"               /* Phreak's voice filter (STAB, CMPLX: EDIT 3 FILTER, EDIT 4 F.ENV) */
 #include "eng_stab.c"            /* STAB: PM stabs and dub chords */
 #include "eng_cmplx.c"           /* CMPLX: a raw complex oscillator (MAIN, RATIO, OCT) */
 #endif

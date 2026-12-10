@@ -582,6 +582,15 @@ static int follow_test(void)
 }
 
 /* #103: the standard CC map, on the track the channel plays, as a knob turn (and as AUTOMATION records one) */
+static uint32_t eng_by_name_mc(const char *n)
+{
+    uint32_t e;
+    for (e = 0; e < NENGINES; e++)
+        if (str_eq(ENGINES[e]->name, n))
+            return e;
+    return 0;
+}
+
 static int cc_map_test(void)
 {
     static const struct { uint8_t cc; uint8_t id; } COMMON[] = {
@@ -612,12 +621,15 @@ static int cc_map_test(void)
     bad += check("CC71 on FM6 (no resonance): ignored", !memcmp(before, trk[1].p, sizeof before));
     queued(0xB3, 74, 10, 1);
     bad += check("CC74 on DRUM (channel 4): TONE", trk[3].p[P_E2] == 10);
+    host_preset(&trk[3], eng_by_name_mc("STAB"), 0);
+    queued(0xB3, 74, 127, 1); queued(0xB3, 71, 0, 1);
+    bad += check("CC74 / CC71 on STAB: the voice filter's CUTOFF / RESO (EDIT 3)", trk[3].p[P_E8] == 127 && trk[3].p[P_E9] == 0);
     for (e = 0, ok = 1; e < NENGINES; e++) {   /* the table names a continuous EDIT value of every engine */
         uint32_t m = MIDI_CC_ENG[e], k;
         for (k = 0; k < 2u; k++) {
             uint32_t n = (m >> (k ? 0 : 4)) & 15u;
             const param_desc_t *d = n ? &ENGINES[e]->edit[n - 1u] : 0;
-            ok &= n <= 8u && (!d || (d->fmt != F_ENUM && d->max - d->min >= 24));
+            ok &= n <= 15u && (!d || (d->label && d->fmt != F_ENUM && d->max - d->min >= 24));
         }
     }
     bad += check("every engine's CC74 / CC71 target is a continuous EDIT value (or none)", ok);

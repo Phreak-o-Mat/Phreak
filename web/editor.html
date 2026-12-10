@@ -526,6 +526,7 @@ const parse = {
     for (let i = 0; i < n; i++) o.names.push(r.s());
     o.titles = [];
     try { o.titles.push(r.s(), r.s()); } catch (e) { o.titles = []; }   /* older firmware: no page titles */
+    try { while (r.i < a.length && o.titles.length < 4) o.titles.push(r.s()); } catch (e) { /* Phreak: EDIT 3 / 4 */ }
     return o;
   },
   [CMD.SMP_BEGIN](a) { const r = new Reader(a); return { slot: r.b(), rc: r.b() }; },
@@ -1712,6 +1713,10 @@ function makeMockDevice(opt = {}) {
   const NONE = D("-", F.INT, 0, 0, 0);
   const RATIO = [".5", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "14", "16"];
   const P = (name, e, env = [10, 70, 90, 60], mono = 0, pat = 0) => ({ name, e, env, mono, pat });
+  /* Phreak's voice filter (vfilt.c): EDIT 3 FILTER, EDIT 4 F.ENV of STAB and CMPLX */
+  const N_VF = ["OFF", "LP24", "LP12", "LP6", "BP", "HP"];
+  const VF = (type, cut, reso) => [D("CUTOFF", F.CUTOFF, 0, 127, cut), D("RESO", F.PCT, 0, 127, reso), D("ENV", F.BIPCT, -64, 63, 0),
+    D("DRIVE", F.PCT, 0, 127, 0), D("ATK", F.TIME, 0, 127, 0), D("DEC", F.TIME, 0, 127, 60), D("REL", F.TIME, 0, 127, 50), E("TYPE", N_VF, type)];
   const ENG = [
     { name: "ANALOG", titles: ["OSC", "FLT"], edit: [E("WAVE", ["SAW", "SQR", "TRI", "SIN", "PWM", "SYNC", "SUB"], 0), D("DTN", F.INT, 0, 127, 10, null, "ct"), D("MIX", F.PCT, 0, 127, 64),
         D("NOIS", F.PCT, 0, 127, 0), D("CUT", F.CUTOFF, 0, 127, 90), D("RES", F.PCT, 0, 127, 30), D("DRV", F.PCT, 0, 127, 0), D("KTR", F.PCT, 0, 127, 64)],
@@ -1773,11 +1778,11 @@ function makeMockDevice(opt = {}) {
         P("PAD", [0, 0, 0, 0, 0, 0, 30, 4], [0, 0, 127, 0], 0, 5), P("MARIMBA", [0, 0, 0, 0, 0, 0, 0, 5], [0, 0, 127, 0], 0, 3),
         P("ORGAN", [0, 0, 0, 0, 0, 0, 0, 6], [0, 0, 127, 0], 0, 6), P("PLUCK", [0, 0, 0, 0, 0, 0, 0, 7], [0, 0, 127, 0], 0, 13)] },
     /* 13: STAB (Phreak) */
-    { name: "STAB", titles: ["PM", "TONE"], edit: [E("RATIO", ["0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4", "5", "7", "9.5"], 1), D("INDEX", F.PCT, 0, 127, 10), D("IENV", F.PCT, 0, 127, 43), D("IDEC", F.PCT, 0, 127, 39), D("FOLD", F.PCT, 0, 127, 22), D("RING", F.PCT, 0, 127, 0), D("DRIVE", F.PCT, 0, 127, 62), D("TONE", F.CUTOFF, 0, 127, 46)],
-      presets: [P("PHREAK", [1, 10, 43, 39, 22, 6, 62, 46], [0, 85, 34, 75], 0, 6), P("FACHWERK", [5, 25, 89, 33, 38, 0, 57, 62], [0, 82, 20, 78], 0, 6), P("DUB CHRD", [1, 13, 44, 52, 13, 0, 19, 56], [0, 88, 30, 79], 0, 6), P("METAL", [9, 55, 114, 21, 70, 57, 76, 76], [0, 68, 0, 71], 0, 6), P("KAPUTT", [8, 95, 127, 12, 114, 89, 127, 85], [0, 65, 0, 68], 0, 6)] },
+    { name: "STAB", titles: ["PM", "TONE", "FILTER", "F.ENV"], edit: [E("RATIO", ["0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4", "5", "7", "9.5"], 1), D("INDEX", F.PCT, 0, 127, 10), D("IENV", F.PCT, 0, 127, 43), D("IDEC", F.PCT, 0, 127, 39), D("FOLD", F.PCT, 0, 127, 22), D("RING", F.PCT, 0, 127, 0), D("DRIVE", F.PCT, 0, 127, 62), NONE, ...VF(2, 46, 56)],
+      presets: [P("PHREAK", [1, 10, 43, 39, 22, 6, 62, 0, 46, 56, 0, 0, 0, 60, 50, 2], [0, 85, 34, 75], 0, 6), P("FACHWERK", [5, 25, 89, 33, 38, 0, 57, 0, 62, 56, 0, 0, 0, 60, 50, 2], [0, 82, 20, 78], 0, 6), P("DUB CHRD", [1, 13, 44, 52, 13, 0, 19, 0, 56, 56, 0, 0, 0, 60, 50, 2], [0, 88, 30, 79], 0, 6), P("METAL", [9, 55, 114, 21, 70, 57, 76, 0, 76, 56, 0, 0, 0, 60, 50, 2], [0, 68, 0, 71], 0, 6), P("KAPUTT", [8, 95, 127, 12, 114, 89, 127, 0, 85, 56, 0, 0, 0, 60, 50, 2], [0, 65, 0, 68], 0, 6)] },
     /* 14: CMPLX (Phreak) */
-    { name: "CMPLX", titles: ["OSC", "SHAPE"], edit: [E("RATIO", ["1/4", "1/2", "1", "5/4", "3/2", "7/4", "2", "9/4", "5/2", "3", "7/2", "4", "5", "6", "7", "8"], 4), E("OCT", ["1/2", "1", "2", "4"], 0), D("INDEX", F.BIPCT, -64, 63, -30), D("WAVE", F.PCT, 0, 127, 64), D("FOLD", F.BIPCT, -64, 63, 0), D("RING", F.BIPCT, -64, 63, 0), D("DETUNE", F.BIPCT, -64, 63, 6), D("PULSE", F.PCT, 0, 127, 0)],
-      presets: [P("RAW FM", [4, 0, -30, 64, 0, 0, 6, 0], [0, 60, 60, 30], 0, 6), P("SQR BASS", [2, 0, 40, 10, 0, 0, 0, 40], [0, 50, 40, 20], 1, 6), P("259 FOLD", [6, 1, -16, 64, -24, 0, 0, 0], [0, 65, 50, 30], 0, 6), P("CHEBY", [4, 2, 15, 90, 50, 0, -10, 0], [0, 70, 60, 35], 0, 6), P("RING BELL", [10, 2, -25, 64, 0, -45, 8, 0], [0, 80, 0, 70], 0, 6), P("DETUNE", [2, 1, -18, 100, -15, 20, 30, 20], [0, 90, 80, 40], 0, 6)] },
+    { name: "CMPLX", titles: ["OSC", "SHAPE", "FILTER", "F.ENV"], edit: [E("RATIO", ["1/4", "1/2", "1", "5/4", "3/2", "7/4", "2", "9/4", "5/2", "3", "7/2", "4", "5", "6", "7", "8"], 4), E("OCT", ["1/2", "1", "2", "4"], 0), D("INDEX", F.BIPCT, -64, 63, -30), D("WAVE", F.PCT, 0, 127, 64), D("FOLD", F.BIPCT, -64, 63, 0), D("RING", F.BIPCT, -64, 63, 0), D("DETUNE", F.BIPCT, -64, 63, 6), D("PULSE", F.PCT, 0, 127, 0), ...VF(0, 127, 0)],
+      presets: [P("RAW FM", [4, 0, -30, 64, 0, 0, 6, 0, 127, 0, 0, 0, 0, 60, 50, 0], [0, 60, 60, 30], 0, 6), P("SQR BASS", [2, 0, 40, 10, 0, 0, 0, 40, 127, 0, 0, 0, 0, 60, 50, 0], [0, 50, 40, 20], 1, 6), P("259 FOLD", [6, 1, -16, 64, -24, 0, 0, 0, 127, 0, 0, 0, 0, 60, 50, 0], [0, 65, 50, 30], 0, 6), P("CHEBY", [4, 2, 15, 90, 50, 0, -10, 0, 127, 0, 0, 0, 0, 60, 50, 0], [0, 70, 60, 35], 0, 6), P("RING BELL", [10, 2, -25, 64, 0, -45, 8, 0, 127, 0, 0, 0, 0, 60, 50, 0], [0, 80, 0, 70], 0, 6), P("DETUNE", [2, 1, -18, 100, -15, 20, 30, 20, 127, 0, 0, 0, 0, 60, 50, 0], [0, 90, 80, 40], 0, 6)] },
     /* 15: TDRUM (Phreak) */
     { name: "TDRUM", titles: ["KICK", "SD HAT"], edit: [D("BD TUN", F.BIPCT, -64, 63, 0), D("BD DEC", F.PCT, 0, 127, 64), D("BD ATK", F.PCT, 0, 127, 64), D("BD DRV", F.PCT, 0, 127, 64), D("SD SNP", F.PCT, 0, 127, 64), D("CH DEC", F.PCT, 0, 127, 64), D("OH DEC", F.PCT, 0, 127, 64), D("HT TON", F.PCT, 0, 127, 64)],
       presets: [P("TECHNO", [-6, 72, 70, 76, 60, 44, 70, 70], [0, 100, 127, 100], 0, 12), P("HARD", [-2, 60, 92, 110, 80, 30, 56, 84], [0, 100, 127, 100], 0, 12), P("DUB", [-9, 88, 50, 64, 48, 52, 96, 54], [0, 100, 127, 100], 0, 12), P("TIGHT", [0, 52, 80, 80, 70, 24, 40, 76], [0, 100, 127, 100], 0, 12)] },

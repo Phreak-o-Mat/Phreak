@@ -17,7 +17,10 @@
  *
  * Written against the Felucca-Engines interface (felucca_engine.h, dsp.c): fixed point only, no allocation, no
  * library calls. Voice state: ph[0] MAIN, ph[1] RATIO, ph[2] OCT; s[4], s[5] the DC blocker (Chebyshev's even
- * terms and the pulse carry DC). */
+ * terms and the pulse carry DC); s[1], s[2], s[3], s[6], s[7] the voice filter.
+ *
+ * FILTER (Phreak, vfilt.c: EDIT 3 / EDIT 4): CUTOFF RESO ENV DRIVE, its own AD-R envelope, TYPE. OFF in the factory
+ * sounds (CMPLX raw, as it was); the host's ENV -> FILTER, LFO and matrix CUT stay on INDEX, not the filter. */
 
 static const char *const N_CMPLX_RATIO[] = {"1/4", "1/2", "1", "5/4", "3/2", "7/4", "2", "9/4",
                                             "5/2", "3", "7/2", "4", "5", "6", "7", "8"};
@@ -78,7 +81,7 @@ static inline int32_t cmplx_cheby(int32_t x, int32_t amt)
 
 static void cmplx_note_on(track_t *t, voice_t *v)
 {
-    (void)t;
+    vf_note_on(t->p, v);
     v->ph[1] = 0;
     v->ph[2] = 0;
     v->s[4] = 0;
@@ -95,6 +98,7 @@ static void cmplx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     uint32_t inc = m->inc, incr = cmplx_mul_inc(inc, CMPLX_RATIO_Q8[r]), inco = cmplx_mul_inc(inc, CMPLX_OCT_Q8[o]);
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2], pw, i;
     int32_t idx, k, fg, ringq, fx1 = v->s[4], fhp = v->s[5];
+    int32_t buf[CTL];
 
     /* DETUNE: both modulators, up by up to 3 % (right) or by up to 6 Hz (left) */
     if (det > 0) {
@@ -132,11 +136,14 @@ static void cmplx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         /* DC blocker (~14 Hz) */
         fhp += s - fx1 - (fhp >> 9);
         fx1 = s;
-        out[i] += voice_amp(clamp(fhp, -65535, 65535), m, i);
+        buf[i] = fhp;
         ph0 += inc;
         ph1 += incr;
         ph2 += inco;
     }
+    vf_block(p, v, buf, n, 0);                        /* (the host's cutoff modulation is on INDEX) */
+    for (i = 0; i < n; i++)
+        out[i] += voice_amp(clamp(buf[i], -65535, 65535), m, i);
     v->ph[0] = ph0;
     v->ph[1] = ph1;
     v->ph[2] = ph2;
@@ -145,13 +152,15 @@ static void cmplx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 }
 
 static const preset_t CMPLX_PRESETS[] = {
-    /* name, {RATIO, OCT, INDEX, WAVE, FOLD, RING, DETUNE, PULSE}, {A D S R}, fenv (-> INDEX), mono */
-    {"RAW FM", {4, 0, -30, 64, 0, 0, 6, 0}, {0, 60, 60, 30}, 20, 0, FX(0, 0, 30, 15), PAT(6)},
-    {"SQR BASS", {2, 0, 40, 10, 0, 0, 0, 40}, {0, 50, 40, 20}, 30, 1, FX(10, 0, 0, 0), PAT(6)},
-    {"259 FOLD", {6, 1, -16, 64, -24, 0, 0, 0}, {0, 65, 50, 30}, 14, 0, FX(0, 0, 25, 20), PAT(6)},
-    {"CHEBY", {4, 2, 15, 90, 50, 0, -10, 0}, {0, 70, 60, 35}, 15, 0, FX(0, 20, 30, 25), PAT(6)},
-    {"RING BELL", {10, 2, -25, 64, 0, -45, 8, 0}, {0, 80, 0, 70}, 25, 0, FX(0, 0, 40, 40), PAT(6)},
-    {"DETUNE", {2, 1, -18, 100, -15, 20, 30, 20}, {0, 90, 80, 40}, 10, 0, FX(0, 30, 30, 30), PAT(6)},
+    /* name, {RATIO, OCT, INDEX, WAVE, FOLD, RING, DETUNE, PULSE, CUTOFF, RESO, ENV, F.DRIVE, F.ATK, F.DEC, F.REL,
+     * TYPE}, {A D S R}, fenv (-> INDEX), mono. The filter OFF (CMPLX raw) */
+#define CMPLX_VF 127, 0, 0, 0, 0, 60, 50, VF_OFF
+    {"RAW FM", {4, 0, -30, 64, 0, 0, 6, 0, CMPLX_VF}, {0, 60, 60, 30}, 20, 0, FX(0, 0, 30, 15), PAT(6)},
+    {"SQR BASS", {2, 0, 40, 10, 0, 0, 0, 40, CMPLX_VF}, {0, 50, 40, 20}, 30, 1, FX(10, 0, 0, 0), PAT(6)},
+    {"259 FOLD", {6, 1, -16, 64, -24, 0, 0, 0, CMPLX_VF}, {0, 65, 50, 30}, 14, 0, FX(0, 0, 25, 20), PAT(6)},
+    {"CHEBY", {4, 2, 15, 90, 50, 0, -10, 0, CMPLX_VF}, {0, 70, 60, 35}, 15, 0, FX(0, 20, 30, 25), PAT(6)},
+    {"RING BELL", {10, 2, -25, 64, 0, -45, 8, 0, CMPLX_VF}, {0, 80, 0, 70}, 25, 0, FX(0, 0, 40, 40), PAT(6)},
+    {"DETUNE", {2, 1, -18, 100, -15, 20, 30, 20, CMPLX_VF}, {0, 90, 80, 40}, 10, 0, FX(0, 30, 30, 30), PAT(6)},
 };
 
 /* chords for the two played as chords (CHEBY, DETUNE: MIN7 OPEN, spread); the others single notes (core.h preset_x_t) */
@@ -161,7 +170,7 @@ static const preset_x_t CMPLX_PRESET_X[] = {
 
 static const engine_t ENG_CMPLX = {
     .name = "CMPLX",
-    .page_title = {"OSC", "SHAPE"},
+    .page_title = {"OSC", "SHAPE", "FILTER", "F.ENV"},
     .edit = {
         {"RATIO", F_ENUM, 0, 15, 4, N_CMPLX_RATIO, 0},
         {"OCT", F_ENUM, 0, 3, 0, N_CMPLX_OCT, 0},
@@ -171,11 +180,12 @@ static const engine_t ENG_CMPLX = {
         {"RING", F_BIPCT, -64, 63, 0, 0, 0},
         {"DETUNE", F_BIPCT, -64, 63, 6, 0, 0},
         {"PULSE", F_PCT, 0, 127, 0, 0, 0},
+        VF_EDITS(VF_OFF, 127, 0),
     },
     .presets = CMPLX_PRESETS,
     .npresets = NELEM(CMPLX_PRESETS),
     .note_on = cmplx_note_on,
     .render = cmplx_render,
-    .keep = 0,
+    .keep = 0xC6,                /* the voice filter (vfilt.c) */
     .knob = {P_E2, P_E3, P_E4, P_E5},
 };
