@@ -87,7 +87,7 @@ static void vf_note_on(const int16_t *p, voice_t *v)
 
 /* one block of the filter on buf[n] (the voice's sound, before its amplitude): the envelope's step, the coefficients
  * at CUTOFF + modcut + the envelope, then the samples. modcut: the engine's own cutoff modulation (0..127 << 8 scale) */
-static void vf_block(const int16_t *p, voice_t *v, int32_t *buf, uint32_t n, int32_t modcut)
+static __attribute__((noinline)) void vf_block(const int16_t *p, voice_t *v, int32_t *buf, uint32_t n, int32_t modcut)
 {
     uint32_t type = (uint32_t)p[VF_TYPE], i;
     int32_t e = v->s[3] & ~VF_DONE, done = v->s[3] & VF_DONE, cut, drv = p[VF_DRIVE];
