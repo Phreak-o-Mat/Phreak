@@ -220,15 +220,9 @@ static void one_step(void)
     if (!song.playing && rnd(3) == 0) { fz_what = "play"; fz_play(); }
 }
 
-static int fz_song;                                        /* SONG playing (the chain) instead of PLAY */
 static void fz_play(void)
 {
-    if (fz_song) {
-        if (!song.playing && !transport_req)
-            chain_prepare();
-        fz_frame();
-    } else
-        fz_press(B_PLAY);
+    fz_press(B_PLAY);
 }
 static void setup(uint32_t synth)
 {
@@ -247,19 +241,6 @@ static void setup(uint32_t synth)
     song.g[G_BPM] = (int16_t)(60 + rnd(180));
     song.master_q12 = 4096;
     fz_audio(8);
-    if (fz_song) {
-        uint32_t k, j;
-        for (k = 0; k < 2u; k++) {
-            for (j = 0; j < 16u; j++)
-                if (rnd(2)) grid_hit(&trk[3], j, rnd(NLANE), 1);
-            trk[3].p[P_SLEN] = (int16_t)(8 + 8 * k);
-            project_save(k);
-        }
-        chain_config.count = 2;
-        chain_config.row[0] = chain_row_of(0, 4);
-        chain_config.row[1] = chain_row_of(1, 4);
-        project_save(2);
-    }
     fz_play();
     fz_audio(64);
     to_grid();
@@ -269,7 +250,6 @@ int main(int argc, char **argv)
 {
     uint32_t s0 = argc > 1 ? (uint32_t)atoi(argv[1]) : 1, ns = argc > 2 ? (uint32_t)atoi(argv[2]) : 20,
              steps = argc > 3 ? (uint32_t)atoi(argv[3]) : 2000, s;
-    fz_song = argc > 4 && !strcmp(argv[4], "song");
     setvbuf(stdout, NULL, _IONBF, 0);
     signal(SIGALRM, on_alarm);
 #ifdef PREEMPT
@@ -300,7 +280,7 @@ int main(int argc, char **argv)
             printf("isr blocks %u signals %u ", host_isr_n, host_sig_n);
 #endif
             fz_ui_max = 0;
-            printf("song %u seed %u (%s) ok, playing %u, voice starts %u, t4 engine %u, t4 hit steps %u, frames %u\n", chain.running, s,
+            printf("seed %u (%s) ok, playing %u, voice starts %u, t4 engine %u, t4 hit steps %u, frames %u\n", s,
                    ENGINES[synth]->name, song.playing, vage, trk[3].engine, h, fm1_ms / 16u);
         }
     }

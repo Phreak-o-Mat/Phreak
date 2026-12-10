@@ -76,9 +76,6 @@ int main(void)
     song.rec |= 2;
     bad += check("step live: another armed track still records live", !rec_on(t) && rec_on(&trk[1]));
     song.rec &= (uint8_t)~2u;
-    chain.running = 1; mode_gesture();
-    bad += check("step live: active SONG refuses mode changes", step_record_mask == 1 && msg_is("STOP SONG FIRST"));
-    chain.running = 0;
     cin_bars = 1;
     seq_stop();
     press(B_PLAY); events_block(64);

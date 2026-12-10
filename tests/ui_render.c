@@ -524,38 +524,9 @@ static void hk_blit(uint32_t x, uint32_t y, uint32_t r0, uint32_t w, uint32_t h)
     npend = 0;
 }
 
-/* SONG (ui_graph.c graph_song): its texts only in the lanes (their cushions, the slots' letters, + ADD), the ruler's
- * numbers under its line and ONE line at the panel's foot (at most a text left and one right, on one baseline) */
-static uint32_t nsong_txt;
-static void song_bands(void)
-{
-    uint32_t i, nl = 0;
-    int32_t py = (int32_t)Y_GRAPH, base = -1;
-    if (ui.home || ui.menu || ui.layer || ui.confirm || name_on() || cur_page()->graph != GR_SONG) return;
-    for (i = 0; i < nscr; i++) {
-        const rbox_t *b = &scr[i];
-        int32_t k, lane = 0;
-        if (b->y1 <= py || b->y0 >= py + (int32_t)H_GRAPH) continue;   /* (the header, the cards, the footer) */
-        nsong_txt++;
-        if ((b->flags & 4u) && strcmp(b->s, "icon")) continue;          /* (a keycap: with its hint's words) */
-        for (k = 0; k < NTRK; k++)                    /* in one lane, or (+ ADD's, centred on the four) the lanes' */
-            lane |= b->y0 >= py + SG_LY(k) && b->y1 <= py + SG_LY(k) + SG_LH;
-        lane |= !strcmp(b->s, "+") && b->y0 >= py + SG_Y && b->y1 <= py + SG_Y + SG_H;
-        if (lane && b->x0 >= SG_TX && b->x1 <= SG_X0 + SG_W) continue;
-        if (b->y0 > py + SG_RY && b->y1 <= py + SG_RY + 16 && b->x0 >= SG_X0) continue;   /* the ruler's numbers */
-        if (b->y0 >= py + SG_RY + 14 && b->y1 <= py + SG_IY + 2 && b->x0 >= SG_X0 && b->x1 <= SG_X0 + SG_W) {
-            nl++;                                     /* the line: one baseline, two texts at most */
-            if (base < 0) base = b->y1;
-            if (nl > 2u || b->y1 - base > 3 || base - b->y1 > 3) finding("SONG: a second line", b, 0);
-            continue;
-        }
-        finding("SONG: text outside its bands", b, 0);
-    }
-}
 static void lint(void)
 {
     uint32_t i, j;
-    song_bands();
     for (i = 0; i < nscr; i++) {
         const rbox_t *b = &scr[i];
         if (b->x0 < 0 || b->y0 < 0 || b->x1 > 240 || b->y1 > 240) finding("off the screen", b, 0);
@@ -727,40 +698,6 @@ static void drum(uint32_t kit)
     trk[3].p[P_SLEN] = 32;
 }
 static void eng(uint32_t e) { set_engine_of(TSEL, e); }
-/* SONG's pictures (ui_graph.c sg_picture): four patterns that differ by slot k: T1 a bass line (accents on the
- * beats, LEN as the slot's), T2 held chords (a note and its ties), T3 a sparse melody, T4 a beat (kick, hats) */
-static void song_steps(uint32_t k)
-{
-    uint32_t i, j;
-    for (j = 0; j < NTRK; j++)
-        for (i = 0; i < NSTEP; i++) {
-            step_t *s = &trk[j].step[i];
-            int on = j == 0u ? (i + k) % 3u != 1u : j == 1u ? i % 8u < 3u + k : j == 2u ? (i * 5u + k * 3u) % 7u < 2u
-                                                                                         : i % 2u == 0u || (i + k) % 7u == 0u;
-            memset(s, 0, sizeof *s);
-            s->time = j == 1u && i % 8u ? ST_TIE : ST_NOTE;
-            s->vel = 100;
-            if (!on) { s->time = ST_REST; continue; }
-            if (j == 3u) s->hit = (uint8_t)(i % 4u == 0u ? 1u : 8u);
-            else s->note[0] = (uint8_t)(48 + (i * 7u + k) % 12u), s->n = 1;
-            if ((j == 0u && i % 4u == 0u) || (j == 3u && i % 8u == 0u)) s->flags |= SF_ACCENT;
-        }
-}
-/* SONG's sources: project slot k saved with track 1's LEN steps of DIV (N_DIV's order), the patterns song_steps(k) */
-static void song_src(uint32_t k, int16_t len, int16_t div, const char *name)
-{
-    song_steps(k);
-    trk[0].p[P_SLEN] = len;
-    trk[0].p[P_SDIV] = div;
-    project_save_as(k, name);
-}
-/* SONG drawn as on entering it: the slots read again (ui_graph.c graph_project_used: twice a second) and the
- * timeline's view new */
-static void sg_fresh(void)
-{
-    fm1_ms += 1000u;
-    sgv.init = 0;
-}
 /* the FM engine of the FM screens: DIGITAL with FELUCCA_FM4, else FM6 (DIGITAL retired: its own screens, the OP ENV /
  * OP LEVEL pages and the algorithm charts, exist only there: fm4_screen) */
 #define E_FM ENGI_FM6
@@ -798,8 +735,9 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_MENU_SELECT, S_PROJECT_ERASE, S_CONFIRM_ERASE_PROJ, S_TOOLS_CLEAN, S_CONFIRM_CLEAN,
        S_MENU_MIDI_TRACK, S_MENU_MIDI_TCH_UNUSED, S_MENU_MIDI_AUTO, S_HOME_TRACKS_MIDI, S_MIXER_MIDI, S_EDIT_PHASE_FOLD, S_STEP_REC, S_LIVE_REC, S_COUNT };
 /* screens of what Phreak removed (DIGITAL's, SAMPLE WHEEL GRAIN PHYS, SLICE's, the missing-sample message): skipped */
+static int song_gone(uint32_t s);
 #define S_GONE(s) ((s) == S_OP_ENV || ((s) >= S_ALG1 && (s) <= S_OP_LEVEL) || (s) == S_MESSAGE_NOFILE || \
-                   ((s) >= S_EDIT_WHEEL && (s) <= S_EDIT_PHYS) || ((s) >= S_SLICES_BREAK && (s) <= S_SLICES_NOFILE))
+                   ((s) >= S_EDIT_WHEEL && (s) <= S_EDIT_PHYS) || ((s) >= S_SLICES_BREAK && (s) <= S_SLICES_NOFILE) || song_gone(s))
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "phrases", "project", "tools", "song_empty", "song", "step", "auto_steps", "auto_add_chance", "automation", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_from_home", "mixer_pan", "env", "env_dest", "lfo", "mod", "fx", "slicer", "dly", "scl", "chord", "chord_wide", "chord_off", "chord_kit", "arp",
@@ -1020,13 +958,8 @@ static void setup(int s)
     case S_PHRASES: go_page(GR_PATS); break;
     case S_PROJECT: song.playing = 0; project_save(1); song.g[G_SLOT] = 2; go_page(GR_SLOTS); ui.act = 4; break;
     case S_TOOLS: go_page(GR_TOOLS); ui.act = 1; break;
-    case S_SONG_EMPTY: song.playing = 0; go_page(GR_SONG); break;
-    case S_SONG:
-        song.playing = 0; project_save(0); project_save(1);
-        chain_config.count = 3;
-        chain_config.row[0] = chain_row_of(0, 2); chain_config.row[1] = chain_row_of(1, 4); chain_config.row[2] = chain_row_of(2, 1);
-        ui.song_row = 1; go_page(GR_SONG); sg_fresh(); chain_prepare(); events_block(32);
-        break;
+    case S_SONG_EMPTY: break;   /* (Phreak: no songs) */
+    case S_SONG: break;   /* (Phreak: no songs) */
     case S_STEP_REC: step_record_mask = 1; /* fall through: same playing piano roll, different recording mode */
     case S_LIVE_REC:
     case S_STEP: song.rec = 1; go_page(GR_ROLL); ui.cursor = 6; break;
@@ -1048,10 +981,7 @@ static void setup(int s)
     case S_REC_LAYER: go_home(); ui.layer = LAYER_REC; break;
     case S_REC_LAYER_SET: song.rec = 1; go_page(GR_ROLL); ui.cursor = 6; rp_put(RP_CLICK, 1u); rp_put(RP_COUNTIN, 2u);
         rp_put(RP_LEVEL, 2u); ui.layer = LAYER_REC; ui.hot_col = 1; ui.hot_t = 30; break;
-    case S_REC_LAYER_SONG: drum(1); track_defaults_steps(TSEL); go_page(GR_SONG); chain.running = 1; ui.layer = LAYER_REC;
-        break;
-    /* 1.1 (Discussion #131): the count-in over the page: 1 BAR on its second beat (3 to go); 2 BARS, the first bar's
-     * first beat (STEP under it); the MENU's AUDIO tab with CLICK REC selected, COUNT-IN 1 BAR */
+    case S_REC_LAYER_SONG: break;   /* (Phreak: no songs) */
     case S_COUNTIN: song.playing = 0; song.rec = 1; cin_total = 4; cin_left = 3; go_home(); break;
     case S_COUNTIN2: song.playing = 0; song.rec = 1; cin_total = 8; cin_left = 8; go_page(GR_ROLL); break;
     case S_MENU_AUDIO: ui.menu = 1; ui.menu_sel = MI_CLICK; rp_put(RP_CLICK, 1u); rp_put(RP_COUNTIN, 1u); break;
@@ -1070,51 +1000,13 @@ static void setup(int s)
     /* 1.2: SONG's lanes (ui_graph.c graph_song): four lanes, runs of one slot merged, "-" gaps, the cell selected (section
      * 3, T2); playing (section 2, its playhead across the lanes); the cursor on a "-" cell (T1 silent in section 2: the
      * section counts T2's loop) */
-    case S_SONG_LANES: case S_SONG_LANES_PLAYING: case S_SONG_LANES_SILENT: {
-        static const uint8_t R[5][5] = {{0, 0, 2, 1, 2}, {4, 0, 2, 1, 1}, {1, 1, 4, 1, 4}, {1, 0, 4, 3, 1}, {0, 0, 2, 4, 2}};
-        uint32_t k;
-        song.playing = 0;
-        song_src(0, 16, 2, "VERSE"); song_src(1, 32, 2, "CHORUS"); song_src(2, 16, 2, "DRUMS"); song_src(3, 8, 2, "FILL");
-        chain_config.count = 5;
-        for (k = 0; k < 5u; k++) chain_config.row[k] = (chain_row_t){{R[k][0], R[k][1], R[k][2], R[k][3]}, R[k][4]};
-        ui.song_row = s == S_SONG_LANES_SILENT ? 1 : 2; ui.song_trk = s == S_SONG_LANES_SILENT ? 0 : 1;
-        go_page(GR_SONG); ui.msg_t = 0; sg_fresh();
-        if (s == S_SONG_LANES_PLAYING) {
-            chain_prepare(); events_block(32);
-            for (k = 0; k < 4000u && chain.running && !(chain.row == 1u && chain.remaining == 1u); k++) events_block(div_samples(2));
-            for (k = 0; k < 6u; k++) events_block(div_samples(2));
-        }
-        break;
-    }
-    /* 1.2: SONG's pictures (ui_graph.c sg_picture): A x4 (four passes, notched), B x2 with T1 64 steps (two to a
-     * cell: the mean), C silent on T2 and T3, D not saved; the cursor on T4 (the beat) in section 2 */
-    case S_SONG_PICTURES: {
-        static const uint8_t R[4][5] = {{0, 0, 0, 0, 4}, {1, 1, 1, 1, 2}, {2, 4, 4, 2, 1}, {3, 0, 4, 3, 1}};
-        uint32_t k;
-        song.playing = 0;
-        song_src(0, 16, 2, "VERSE"); song_src(2, 16, 2, "BREAK");
-        song_steps(1);
-        trk[0].p[P_SLEN] = 64; trk[0].p[P_SDIV] = 2;
-        for (k = 16; k < 64u; k++) trk[0].step[k] = trk[0].step[k % 16u];
-        for (k = 32; k < 64u; k += 2u) trk[0].step[k].time = ST_REST;   /* (thinner in its second half) */
-        project_save_as(1, "CHORUS");
-        chain_config.count = 4;
-        for (k = 0; k < 4u; k++) chain_config.row[k] = (chain_row_t){{R[k][0], R[k][1], R[k][2], R[k][3]}, R[k][4]};
-        ui.song_row = 1; ui.song_trk = 3;
-        go_page(GR_SONG); ui.msg_t = 0; sg_fresh();
-        break;
-    }
-    /* 1.2: the header's slot letter (ui_draw.c head_slot): "1 A" (PROJECT A loaded; another track armed: the REC mark
-     * outlined after it); "1 A*" edited since, armed (the REC mark after it); a song playing, track 2 silent in its
-     * section: "2 -" */
+    case S_SONG_LANES: case S_SONG_LANES_PLAYING: case S_SONG_LANES_SILENT: break;   /* (Phreak: no songs) */
+    case S_SONG_PICTURES: break;   /* (Phreak: no songs) */
     case S_HEAD_SLOT: song.playing = 0; project_save(0); project_load(0); song.rec = 1u << ((song.sel + 2u) % NTRK); go_home(); ui.msg_t = 0; break;
     case S_HEAD_SLOT_EDITED:
         song.playing = 0; project_save(0); project_load(0); TSEL->step[3].note[0] = 70; TSEL->step[3].n = 1;
         song.rec = 1u << song.sel; go_home(); ui.msg_t = 0; break;
-    case S_HEAD_SLOT_SONG:
-        song.playing = 0; project_save(0);
-        chain_config.count = 1; chain_config.row[0] = (chain_row_t){{0, CHAIN_SILENT, 0, 0}, 4};
-        chain_prepare(); events_block(32); song.sel = 1; go_home(); ui.msg_t = 0; break;
+    case S_HEAD_SLOT_SONG: break;   /* (Phreak: no songs) */
     case S_DRUM: drum(0); go_page(GR_ROLL); ui.cursor = 4; ui.lane = 1; trk[3].seq_idx = 9; break;
     case S_DRUM_HAND: drum(1); go_page(GR_ROLL); ui.lane = 5; ui.cursor = 7; break;
     case S_DRUM_CYM: drum(2); go_page(GR_ROLL); ui.lane = 7; break;
@@ -1305,15 +1197,7 @@ static void setup(int s)
         go_home(); ui.hot_col = 2; ui.hot_t = 30;
         break;
     }
-    case S_SONG_HOME:                            /* the song playing: the disc and its row in the header */
-        song.playing = 0; project_save(0); project_save(1);
-        chain_config.count = 2;
-        chain_config.row[0] = chain_row_of(0, 2); chain_config.row[1] = chain_row_of(1, 4);
-        go_page(GR_SONG); chain_prepare(); events_block(32); go_home(); ui.msg_t = 0;
-        break;
-    /* the FX layer's map: held alone; REPEAT 1/16 + LPF + a mute playing with the macros turned;
-     * at 72 BPM: a REPEAT 1/16 waiting for its 1/16 (shown THEME) beside TAPE STOP playing, and REPEAT 1/8
-     * held, too long at that tempo (it and REVERSE dimmed) */
+    case S_SONG_HOME: break;   /* (Phreak: no songs) */
     case S_FX_PEEK: go_title("ENV"); ui.layer = LAYER_FX; break;
     case S_FX_HELD:
         go_home(); ui.layer = LAYER_FX;
@@ -1395,9 +1279,7 @@ static void setup(int s)
      * the lanes; CLAP selected), a song playing (every tool dimmed: STOP TO EDIT) */
     case S_SEQ_TOOLS: go_page(GR_ROLL); ui.layer = LAYER_SEQ; break;
     case S_SEQ_TOOLS_DRUM: drum(0); go_page(GR_ROLL); ui.lane = 2; ui.layer = LAYER_SEQ; break;
-    case S_SEQ_TOOLS_SONG: drum(1); go_page(GR_ROLL); ui.lane = 5; chain.running = 1; ui.layer = LAYER_SEQ; break;
-    /* 1.4.1 ENGINE QUICK ACTIONS: the EDIT layer on a DRUM track, KICK and HATOP muted (the black keys' row); on KIT 77
-     * (CL CY), CL muted; the grid with SD (the lane selected) and OH muted. A non-DRUM track's map: layer_edit_active */
+    case S_SEQ_TOOLS_SONG: break;   /* (Phreak: no songs) */
     case S_EDIT_DRUM: drum(0); go_home(); ui.layer = LAYER_EDIT; drum_mute[3] = 1u | 16u; break;
     case S_EDIT_DRUM_KIT: drum(8); go_home(); ui.layer = LAYER_EDIT; drum_mute[3] = 64u; break;
     case S_DRUM_MUTED: drum(0); go_page(GR_ROLL); ui.cursor = 4; ui.lane = 1; trk[3].seq_idx = 9; drum_mute[3] = 2u | 16u; break;
@@ -1433,51 +1315,10 @@ static void setup(int s)
         song.playing = 0; up_store_cat(4, "MWMWMWMWMWMW", CAT_PLUCK); go_page(GR_USER); name_open(NK_USER_RENAME, 4);
         break;
     case S_NAME_RANDOM: song.playing = 0; go_page(GR_SLOTS); name_open(NK_PROJ_SAVE, 1); nm.rnd = 12345u; nm_random(); break;
-    case S_SONG_NAMED:
-        song.playing = 0; project_save_as(0, "LOFI JAM"); project_save_as(1, "MWMWMWMWMWMW");
-        chain_config.count = 3;
-        chain_config.row[0] = chain_row_of(0, 2); chain_config.row[1] = chain_row_of(1, 4); chain_config.row[2] = chain_row_of(2, 1);
-        ui.song_row = 0; go_page(GR_SONG); sg_fresh(); ui.msg_t = 0;
-        break;
-    /* SONG's timeline (ui_graph.c graph_song): a long song scrolled to the cursor (row 10; D not saved: one bar,
-     * outlined); a short one playing (row 2, 2 of 4 repeats left, 3 steps into the third); the long one playing far
-     * from the cursor (the view on the playing row); the cursor on a slot not saved; on + ADD */
-    case S_SONG_LONG: case S_SONG_LONG_PLAYING: {
-        static const uint8_t R[15][2] = {{0, 4}, {1, 2}, {0, 4}, {1, 4}, {2, 1}, {0, 8}, {1, 2}, {3, 1}, {0, 4}, {1, 4},
-                                         {2, 2}, {0, 4}, {1, 8}, {0, 2}, {1, 1}};
-        uint32_t k;
-        song.playing = 0;
-        song_src(0, 16, 2, "VERSE"); song_src(1, 32, 2, "CHORUS"); song_src(2, 16, 6, "BRIDGE");   /* 1, 2, 8 bars */
-        if (s == S_SONG_LONG_PLAYING) song_src(3, 8, 2, "FILL");
-        chain_config.count = 15;
-        for (k = 0; k < 15u; k++) chain_config.row[k] = chain_row_of(R[k][0], R[k][1]);
-        ui.song_row = s == S_SONG_LONG ? 9 : 0; go_page(GR_SONG); ui.msg_t = 0; sg_fresh();
-        if (s == S_SONG_LONG_PLAYING) {
-            chain_prepare(); events_block(32);
-            for (k = 0; k < 4000u && chain.running && chain.row < 11u; k++) events_block(div_samples(2));
-            for (k = 0; k < 20u; k++) events_block(div_samples(2));
-        }
-        break;
-    }
-    case S_SONG_PLAYING: {
-        uint32_t k;
-        song.playing = 0;
-        song_src(0, 16, 2, "VERSE"); song_src(1, 8, 2, "FILL"); song_src(2, 32, 2, "CHORUS");
-        chain_config.count = 4;
-        chain_config.row[0] = chain_row_of(0, 2); chain_config.row[1] = chain_row_of(1, 4);
-        chain_config.row[2] = chain_row_of(2, 2); chain_config.row[3] = chain_row_of(0, 1);
-        ui.song_row = 2; go_page(GR_SONG); ui.msg_t = 0; sg_fresh();
-        chain_prepare(); events_block(32);
-        for (k = 0; k < 600u && chain.running && !(chain.row == 1u && chain.remaining == 2u); k++) events_block(div_samples(2));
-        for (k = 0; k < 3u; k++) events_block(div_samples(2));
-        break;
-    }
-    case S_SONG_UNSAVED: case S_SONG_ADD:
-        song.playing = 0; project_save_as(0, "LOFI JAM"); project_save(1);
-        chain_config.count = 3;
-        chain_config.row[0] = chain_row_of(0, 2); chain_config.row[1] = chain_row_of(1, 4); chain_config.row[2] = chain_row_of(2, 1);
-        ui.song_row = s == S_SONG_UNSAVED ? 2 : 3; go_page(GR_SONG); ui.msg_t = 0; sg_fresh();
-        break;
+    case S_SONG_NAMED: break;   /* (Phreak: no songs) */
+    case S_SONG_LONG: case S_SONG_LONG_PLAYING: break;   /* (Phreak: no songs) */
+    case S_SONG_PLAYING: break;   /* (Phreak: no songs) */
+    case S_SONG_UNSAVED: case S_SONG_ADD: break;   /* (Phreak: no songs) */
     case S_ROLL_EMPTY: case S_ROLL_ACID: case S_ROLL_CHORDS: case S_ROLL_TIES: case S_ROLL_LEN32: case S_ROLL_HIGH:
     case S_ROLL_LOW: case S_ROLL_WIDE: case S_ROLL_PLAYING: case S_ROLL_LEN: roll_scene(s); break;
     /* 1.1 parameter locks (ui_input.c lock_*): the roll's steps with a lock marked under them; a step held (the note
@@ -2234,6 +2075,14 @@ static void al_table(void)
             al_count, al_nst, al_fail, al_lost);
 }
 
+static int song_gone(uint32_t s)   /* SONG's screens (Phreak has no songs): skipped */
+{
+    static const uint16_t G[] = {S_SONG_EMPTY, S_SONG, S_REC_LAYER_SONG, S_SONG_LANES, S_SONG_LANES_PLAYING, S_SONG_LANES_SILENT, S_SONG_PICTURES, S_HEAD_SLOT_SONG, S_SONG_HOME, S_SEQ_TOOLS_SONG, S_SONG_NAMED, S_SONG_LONG, S_SONG_LONG_PLAYING, S_SONG_PLAYING, S_SONG_UNSAVED, S_SONG_ADD};
+    uint32_t i;
+    for (i = 0; i < sizeof G / sizeof G[0]; i++)
+        if (G[i] == s) return 1;
+    return 0;
+}
 static uint32_t n_shown;
 int main(int argc, char **argv)
 {
@@ -2531,7 +2380,6 @@ int main(int argc, char **argv)
             "neutral; %u column values swept; %u FM6 charts linted; %u cards linted with MOTION's icon\n", nfind, nink, nfree, mono_bad,
             nsweep, fmp_charts, nmotion);
     if (!nmotion) { fprintf(stderr, "ui_render: the MOTION sweep marked no card\n"); nfind++; }
-    if (!nsong_txt) { fprintf(stderr, "ui_render: SONG's bands checked no text\n"); nfind++; }
     fclose(rep);
     {
         uint32_t q;

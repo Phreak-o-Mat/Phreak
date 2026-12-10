@@ -188,10 +188,10 @@ static int select_page(void)
         turn(EN_SELECT, 1);
         ok &= !ui.home && cur_page()->fam == FAM_EDIT && page_visible(ui.page);
     }
-    go_title("SONG"); frame();
+    go_title("DLY"); frame();
     turn(EN_SELECT, 1);
-    ok &= title_is("SONG");                             /* (GLO: one page) */
-    bad += check("  PAGE: EDIT's round is the engine's pages; a family of one page stays", ok);
+    ok &= title_is("REVERB");                           /* (Phreak: GLO's pages are the global effects) */
+    bad += check("  PAGE: EDIT's round is the engine's pages; GLO's round its effects", ok);
 
     go_title("ENV"); frame();
     b0 = song.g[G_BPM];

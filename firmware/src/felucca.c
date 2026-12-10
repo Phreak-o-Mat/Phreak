@@ -101,7 +101,7 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 #if FELUCCA_UART
 #include "midi_uart.c"
 #endif
-#include "song_chain.c"
+#include "seq_store.c"            /* (Phreak: the stored chain's layout, no songs) */
 #include "seq.c"
 #include "audio.c"
 

@@ -286,8 +286,6 @@ static int ev_act_ready(void)
 {
     uint16_t rw[EV_ROWS];
     uint32_t c = ev_cur(rw, 0), k = c >> 8;
-    if (chain_busy())
-        return 0;
     if (k == EVK_TOP)
         return motion_count(TSEL) != 0u;
     if (k == EVK_ADD)
@@ -295,13 +293,7 @@ static int ev_act_ready(void)
     return k == EVK_REC;
 }
 
-static int ev_busy(void)
-{
-    if (!chain_busy())
-        return 0;
-    ui_message("STOP TO EDIT");
-    return 1;
-}
+static int ev_busy(void) { return 0; }   /* (busy while a song played; Phreak has none) */
 
 /* a CHANCE / RATCH / NUDGE / VEL row (code c, kind k, step a) turned s on KNOB slot (2 the step, 4 the value) */
 static void ev_step_knob(track_t *t, uint32_t slot, int32_t s, uint32_t c)
