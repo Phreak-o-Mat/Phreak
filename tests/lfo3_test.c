@@ -157,6 +157,25 @@ int main(void)
         blocks3(2);
         trk_note_on(t, 64, 100);
         d3 = t->lx[0].done;
+        {   /* ONE finished, then back to LOOP, the note held (no retrigger): it runs on at once (LFO 2 and LFO 1) */
+            uint32_t ph0, ph1, n2, n1;
+            for (i = 0; i < 2000u; i++)
+                track_lfo_tick(t);
+            t->p[P_L1MODE] = 1; t->p[P_LRATE] = 120;
+            for (i = 0; i < 2000u; i++)
+                track_lfo_tick(t);
+            n1 = t->lfo_done;
+            ph0 = t->lx[0].ph; ph1 = t->lfo_ph;
+            t->p[P_L2MODE] = 0; t->p[P_L1MODE] = 0;
+            for (i = 0; i < 50u; i++)
+                track_lfo_tick(t);
+            n2 = t->lx[0].done | t->lfo_done;
+            printf("    ONE done (LFO 2 %u, LFO 1 %u), back to LOOP: phases %08x -> %08x, %08x -> %08x\n", d1, n1, ph0,
+                   t->lx[0].ph, ph1, t->lfo_ph);
+            check3("MODE ONE back to LOOP (no retrigger): the LFO runs on at once (LFO 1, LFO 2)", n1 && !n2 &&
+                   t->lx[0].ph != ph0 && t->lfo_ph != ph1);
+            t->p[P_L2MODE] = 1; t->p[P_L2TRIG] = 0;
+        }
         printf("    ONE: done %u, held %d / %d; after a fresh phrase done %u (NOTE), %u (FREE)\n", d1, v1, v2, d2, d3);
         check3("MODE ONE: one cycle, held at its end; a fresh phrase restarts it (TRIG NOTE and FREE)",
               d1 && v1 == v2 && v1 < -32000 && !d2 && !d3);

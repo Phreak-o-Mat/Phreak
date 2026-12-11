@@ -131,6 +131,8 @@ static void lfo_x_tick(track_t *t)
     uint32_t n;
     for (n = 1; n < 3u; n++) {
         lfo_t *l = &t->lx[n - 1u];
+        if (l->done && !LP(t, n, LK_MODE))              /* ONE turned back to LOOP: it runs on from its end */
+            l->done = 0;
         if (!l->done) {
             uint32_t old = l->ph;
             l->ph += lfo_inc(t, n);
@@ -157,6 +159,8 @@ static void lfo_x_tick(track_t *t)
 static inline uint32_t lfo1_adv(track_t *t)
 {
     uint32_t old = t->lfo_ph;
+    if (t->lfo_done && !t->p[P_L1MODE])                 /* ONE turned back to LOOP: it runs on from its end */
+        t->lfo_done = 0;
     if (t->lfo_done)
         return 0;
     t->lfo_ph += lfo_inc(t, 0);
