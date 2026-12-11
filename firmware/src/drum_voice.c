@@ -640,7 +640,8 @@ static void dv_setup_kit(dv_coef_t *c, const dv_param_t *p)
     }
 }
 
-static void dv_setup(dv_coef_t *c, const dv_param_t *p)
+/* (noinline, Phreak: a parameter moved, not per sample; inlined it counted in drum_render's loops) */
+static __attribute__((noinline)) void dv_setup(dv_coef_t *c, const dv_param_t *p)
 {
     if (DV_KITOF(p->type) - 1u < DV_NKIT)
         dv_setup_kit(c, p);
@@ -648,7 +649,8 @@ static void dv_setup(dv_coef_t *c, const dv_param_t *p)
         dv_setup_own(c, p);
 }
 
-static void dv_metal_tune(dv_metal_t *b, const dv_coef_t *c)
+/* (noinline, Phreak: a parameter moved, not per sample; inlined it counted in drum_render's loops) */
+static __attribute__((noinline)) void dv_metal_tune(dv_metal_t *b, const dv_coef_t *c)
 {
     uint32_t i, inc = DV_P16(c->metal);
     const uint16_t *r = DV_METAL_R[c->mrow];

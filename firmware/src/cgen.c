@@ -150,7 +150,7 @@ static void cg_lead(const cgen_t *c, uint8_t *out, uint32_t n)
 }
 
 /* the chord on degree d, velocity vel, on track k */
-static void cg_play(uint32_t k, uint32_t d, uint32_t vel)
+static __attribute__((noinline)) void cg_play(uint32_t k, uint32_t d, uint32_t vel)   /* (a tick's, not the ISR's every block) */
 {
     track_t *t = &trk[k];
     cgen_t *c = &cgs[k];
