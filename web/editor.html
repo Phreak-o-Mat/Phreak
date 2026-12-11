@@ -1726,6 +1726,7 @@ function makeMockDevice(opt = {}) {
     E("TYPE", ["ROOM", "SPRING", "HALL"], 2),       /* G_RTYPE (id 24, was G_DRCH): the reverb's model (HALL: 1.2) */
     D("-", F.INT, 0, 0, 0), D("-", F.INT, 0, 0, 0),   /* G_DRLVL, G_DRREV: inert since 1.0 */
     E("MODE", ["MONO", "PING"], 0), D("LOCUT", F.PCT, 0, 127, 0), D("SAT", F.PCT, 0, 127, 0), D("WOW", F.PCT, 0, 127, 0),   /* Phreak: the dub delay */
+    D("LEVEL", F.PCT, 0, 127, 64), D("PRE", F.PCT, 0, 127, 0), D("MOD", F.PCT, 0, 127, 64), E("FREEZE", ["OFF", "ON"], 0),   /* Phreak: the reverb */
   ];
   const NONE = D("-", F.INT, 0, 0, 0);
   const RATIO = [".5", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "14", "16"];
@@ -1804,7 +1805,7 @@ function makeMockDevice(opt = {}) {
     { name: "TDRUM", titles: ["KICK", "SD HAT"], edit: [D("BD TUN", F.BIPCT, -64, 63, 0), D("BD DEC", F.PCT, 0, 127, 64), D("BD ATK", F.PCT, 0, 127, 64), D("BD DRV", F.PCT, 0, 127, 64), D("SD SNP", F.PCT, 0, 127, 64), D("CH DEC", F.PCT, 0, 127, 64), D("OH DEC", F.PCT, 0, 127, 64), D("HT TON", F.PCT, 0, 127, 64)],
       presets: [P("TECHNO", [-6, 72, 70, 76, 60, 44, 70, 70], [0, 100, 127, 100], 0, 12), P("HARD", [-2, 60, 92, 110, 80, 30, 56, 84], [0, 100, 127, 100], 0, 12), P("DUB", [-9, 88, 50, 64, 48, 52, 96, 54], [0, 100, 127, 100], 0, 12), P("TIGHT", [0, 52, 80, 80, 70, 24, 40, 76], [0, 100, 127, 100], 0, 12)] },
     /* 16: KICK (Phreak, eng_kick.c) */
-    { name: "KICK", titles: ["KICK", "SHAPE", "DYN", "TRACK"], edit: [E("FREQ", ["C0", "C#0", "D0", "D#0", "E0", "F0", "F#0", "G0", "G#0", "A0", "A#0", "B0", "C1", "C#1", "D1", "D#1", "E1", "F1", "F#1", "G1", "G#1", "A1", "A#1", "B1", "C2", "C#2", "D2", "D#2", "E2", "F2", "F#2", "G2", "G#2", "A2", "A#2", "B2", "C3", "C#3", "D3", "D#3", "E3", "F3", "F#3", "G3", "G#3", "A3", "A#3", "B3"], 19), D("DEPTH", F.PCT, 0, 127, 70), D("P.DEC", F.PCT, 0, 127, 28), D("RESO", F.PCT, 0, 127, 56), D("PUNCH", F.PCT, 0, 127, 62), D("CHAR", F.PCT, 0, 127, 56), D("RIPPLE", F.PCT, 0, 127, 0), D("CLICK", F.PCT, 0, 127, 24), D("DYN", F.PCT, 0, 127, 85), D("BASS", F.PCT, 0, 127, 55), D("GAIN", F.PCT, 0, 127, 44), D("VEL", F.PCT, 0, 127, 64), D("TRACK", F.PCT, 0, 127, 0)],
+    { name: "KICK", titles: ["KICK", "SHAPE", "DYN", "DUCK"], edit: [E("FREQ", ["C0", "C#0", "D0", "D#0", "E0", "F0", "F#0", "G0", "G#0", "A0", "A#0", "B0", "C1", "C#1", "D1", "D#1", "E1", "F1", "F#1", "G1", "G#1", "A1", "A#1", "B1", "C2", "C#2", "D2", "D#2", "E2", "F2", "F#2", "G2", "G#2", "A2", "A#2", "B2", "C3", "C#3", "D3", "D#3", "E3", "F3", "F#3", "G3", "G#3", "A3", "A#3", "B3"], 19), D("DEPTH", F.PCT, 0, 127, 70), D("P.DEC", F.PCT, 0, 127, 28), D("RESO", F.PCT, 0, 127, 56), D("PUNCH", F.PCT, 0, 127, 62), D("CHAR", F.PCT, 0, 127, 56), D("RIPPLE", F.PCT, 0, 127, 0), D("CLICK", F.PCT, 0, 127, 24), D("DYN", F.PCT, 0, 127, 85), D("BASS", F.PCT, 0, 127, 55), D("GAIN", F.PCT, 0, 127, 44), D("VEL", F.PCT, 0, 127, 64), D("TRACK", F.PCT, 0, 127, 0), D("DUCK", F.PCT, 0, 127, 0), D("D.REL", F.PCT, 0, 127, 50)],
       presets: [P("808 BOOM", [17, 38, 40, 92, 18, 34, 0, 6, 40, 60, 18, 40], [0, 0, 127, 110], 1, 0), P("808 PUNCH", [17, 50, 26, 86, 56, 58, 0, 30, 40, 60, 18, 56], [0, 0, 127, 110], 1, 0), P("808 SUB", [14, 30, 44, 98, 30, 40, 0, 4, 35, 70, 16, 40], [0, 0, 127, 110], 1, 0), P("909", [21, 76, 28, 54, 44, 64, 4, 46, 60, 35, 26, 64], [0, 0, 127, 110], 1, 0), P("909 DRIVE", [21, 78, 24, 48, 96, 72, 6, 50, 100, 50, 72, 70], [0, 0, 127, 110], 1, 0), P("TECHNO", [19, 70, 28, 56, 62, 56, 0, 24, 85, 55, 44, 64], [0, 0, 127, 110], 1, 0), P("RUMBLE", [17, 60, 36, 98, 70, 36, 4, 10, 110, 95, 60, 64], [0, 0, 127, 110], 1, 0), P("DUB", [17, 44, 48, 74, 30, 32, 0, 6, 65, 75, 26, 48], [0, 0, 127, 110], 1, 0)] },
   ];
   const NEDIT = 16;   /* Phreak: EDIT 1..4, 16 engine parameters (P_E0..P_E15); the ones an engine lacks are "-" */
@@ -1847,7 +1848,7 @@ function makeMockDevice(opt = {}) {
     E("AT", ["OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"], 0), E("ATDST", MDST, 0),   /* 1.8: AFTERTOUCH (103..105) */
     D("ATAMT", F.BIPCT, -64, 63, 0));
   TP.push(...LFOX().slice(6));                     /* Phreak: LFO 3's POL MODE DEST DEPTH STEP (106..110) */
-  const P_COUNT = 127, G_COUNT = 31, NSTEP = 64, P_E0 = 111, G_ENGSEL = 20, P_SLCR = 45;
+  const P_COUNT = 127, G_COUNT = 35, NSTEP = 64, P_E0 = 111, G_ENGSEL = 20, P_SLCR = 45;
   /* firmware/src/param_ids.h: a parameter's stable id by its place. Phreak: place 8 (P_ED_FX's) LFO 1's MODE (106),
      61..80 (DIGITAL's OP ENV) 107..126, 106..110 127..131; every other common one its place, P_E0 + k 192 + k */
   const PARAM_ID = (i) => i >= P_E0 ? 192 + i - P_E0 : i === 8 ? 106 : i >= 61 && i <= 80 ? 107 + i - 61 : i >= 106 ? 127 + i - 106 : i;
@@ -2901,7 +2902,7 @@ const LAYOUT = (pe0) => [
     ...[0, 1, 2, 3].map((k) => [`OP${k + 1}`, 0, [61 + 5 * k, 62 + 5 * k, 63 + 5 * k, 64 + 5 * k]]),
     ["OP LVL", 0, [65, 70, 75, 80]]] }] : []),
   { t: "VOICE", pages: [["LEVEL", 0, [0]], ["VOICE", 0, [37, 38, 41, 42]], ["VOICE 2", 0, [43, 44, 39, 40]]] },
-  { t: "FX", pages: [["FX", 0, [33, 34, 35, 36]], ["SLICER", 0, [45, 46, 47, 48]], ["DLY", 1, [4, 5, 6, 7]], ["REVERB", 1, [24, 8, 9]], ["CHORUS", 1, [10, 11]]] },   /* G_RTYPE 24: ROOM / SPRING / HALL */
+  { t: "FX", pages: [["FX", 0, [33, 34, 35, 36]], ["SLICER", 0, [45, 46, 47, 48]], ["DLY", 1, [4, 5, 6, 7]], ["REVERB", 1, [24, 8, 9, 31]], ["REVERB 2", 1, [32, 33, 34]], ["CHORUS", 1, [10, 11]]] },   /* G_RTYPE 24: ROOM / SPRING / HALL */
   { t: "SCL", pages: [["SCL", 0, [25, 26, 27, 28]], ...(pe0 >= 83 ? [["CHORD", 0, P_CHORD]] : [])] },   /* CHRD VOIC 81, 82 */
   { t: "ARP", pages: [["ARP", 0, [17, 18, 19, 20]], ["ARP 2", 0, [21, 22, 23, 24]]] },
   { t: "SEQ PATTERN", tab: "seqgroups", pages: [["PATTERN", 0, [29, 30, 31, 32]]] },

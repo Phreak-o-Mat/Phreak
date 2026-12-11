@@ -639,7 +639,7 @@ static int cc_map_test(void)
     memcpy(before, trk[0].p, sizeof before);
     queued(0xB0, 121, 0, 1);
     bad += check("CC121 resets no mapped parameter (RP-015)", !memcmp(before, trk[0].p, sizeof before));
-    queued(0xB0, 20, 99, 1); queued(0xB0, 76, 99, 1); queued(0xB0, 95, 99, 1);
+    queued(0xB0, 52, 99, 1); queued(0xB0, 54, 99, 1); queued(0xB0, 55, 99, 1);   /* (Phreak: 20 76 95 are mapped now, MIDI_CC.md) */
     bad += check("CCs outside the map change nothing", !memcmp(before, trk[0].p, sizeof before));
     memcpy(before, trk[2].p, sizeof before);
     queued(0xB4, 7, 5, 1); queued(0xB9, 74, 5, 2); queued(0xBF, 91, 5, 1);
@@ -676,7 +676,7 @@ static int learn_test(void)
     bad += check("MIDI LEARN: nothing learned at power-on (every older setting: all 0)", !ui.ml.on && !ml_count() &&
                  !ml_tab[0] && !memcmp(ml_tab, ml_tab + 1, sizeof favorites.learn - 4u));
     memcpy(before, trk[0].p, sizeof before);
-    queued(0xB0, 20, 99, 1);
+    queued(0xB0, 52, 99, 1);
     bad += check("  an unlearned CC changes nothing (as before)", !memcmp(before, trk[0].p, sizeof before));
 
     /* on: GLO + D4 */
@@ -685,7 +685,7 @@ static int learn_test(void)
     ok &= ((leds_at(0) | leds_at(250)) >> white(5)) & 1u;          /* (lit: on) */
     btn_up(B_GLO); frame();
     bad += check("GLO + D4: MIDI LEARN on (the D4 cell / LED lit), the map closes with GLO", ok && ui.ml.on && !ui.layer);
-    queued(0xB0, 20, 99, 1); frame();
+    queued(0xB0, 52, 99, 1); frame();
     bad += check("  no parameter picked yet: a CC learns nothing, sets nothing", !ml_count() &&
                  !memcmp(before, trk[0].p, sizeof before));
 
@@ -699,20 +699,20 @@ static int learn_test(void)
     queued(0xB0, 1, 99, 1); queued(0xB0, 64, 127, 1); queued(0xB0, 64, 0, 1); queued(0xB0, 0, 5, 1);
     frame();
     ok &= !ml_count() && ui.ml.pick;                                   /* (CC1, CC64, CC0: never learned) */
-    queued(0xB0, 20, 100, 1); frame();
-    ok &= ml_count() == 1u && ml_entry(20, 0, P_E4) && msg_is("CC20 -> T1 CUT") && !ui.ml.pick && !ml_arm;
+    queued(0xB0, 52, 100, 1); frame();
+    ok &= ml_count() == 1u && ml_entry(52, 0, P_E4) && msg_is("CC52 -> T1 CUT") && !ui.ml.pick && !ml_arm;
     ok &= trk[0].p[P_E4] == cut - 3;                                /* (the learning CC sets nothing itself) */
     { char b[24]; ml_line(b); ok &= str_eq(b, "LEARN: TURN A KNOB"); }
-    bad += check("  EDIT 2 KNOB 1 picks T1 CUT; CC1 / CC64 / CC0 are passed over; CC20 is learned", ok);
-    queued(0xB0, 20, 127, 1);
+    bad += check("  EDIT 2 KNOB 1 picks T1 CUT; CC1 / CC64 / CC0 are passed over; CC52 is learned", ok);
+    queued(0xB0, 52, 127, 1);
     ok = trk[0].p[P_E4] == 127;
-    queued(0xB2, 20, 0, 1);                                          /* (channel 3: track 3's, still T1 CUT) */
+    queued(0xB2, 52, 0, 1);                                          /* (channel 3: track 3's, still T1 CUT) */
     ok &= trk[0].p[P_E4] == 0;
     turn(EN_K1, 1);
-    { char b[24]; ml_line(b); ok &= str_eq(b, "T1 CUT = CC20"); }
-    bad += check("  CC20 sets T1 CUT on any channel ROUT hears; the knob again shows its CC", ok);
-    song.g[G_ROUTE] = 0; queued(0xB9, 20, 64, 1);
-    bad += check("  ROUT CH1-4: CC20 on channel 10 is ignored as before", trk[0].p[P_E4] == 1);
+    { char b[24]; ml_line(b); ok &= str_eq(b, "T1 CUT = CC52"); }
+    bad += check("  CC52 sets T1 CUT on any channel ROUT hears; the knob again shows its CC", ok);
+    song.g[G_ROUTE] = 0; queued(0xB9, 52, 64, 1);
+    bad += check("  ROUT CH1-4: CC52 on channel 10 is ignored as before", trk[0].p[P_E4] == 1);
 
     /* the standard map: a learned CC no longer reaches it; GLO's knobs pick a track's LEVEL */
     btn_down(B_GLO); frame();
@@ -729,14 +729,14 @@ static int learn_test(void)
     /* one CC one parameter, a parameter one CC */
     go_title("EDIT 2");
     turn(EN_K1, 1);
-    queued(0xB0, 21, 0, 1); frame();
-    ok = ml_count() == 2u && ml_entry(21, 0, P_E4) && !ml_entry(20, 0, P_E4);
-    queued(0xB0, 20, 99, 1);
+    queued(0xB0, 53, 0, 1); frame();
+    ok = ml_count() == 2u && ml_entry(53, 0, P_E4) && !ml_entry(52, 0, P_E4);
+    queued(0xB0, 52, 99, 1);
     ok &= trk[0].p[P_E4] != 99;
     turn(EN_K2, 1);                                                  /* T1 RES */
-    queued(0xB0, 21, 0, 1); frame();
-    ok &= ml_count() == 2u && ml_entry(21, 0, P_E5) && !ml_cc_of(0, P_E4);
-    bad += check("  learning again replaces: CUT on CC21 drops CC20; CC21 on RES drops CUT's", ok);
+    queued(0xB0, 53, 0, 1); frame();
+    ok &= ml_count() == 2u && ml_entry(53, 0, P_E5) && !ml_cc_of(0, P_E4);
+    bad += check("  learning again replaces: CUT on CC53 drops CC52; CC53 on RES drops CUT's", ok);
 
     /* OCT- clears the picked parameter's CC; no octave */
     turn(EN_K2, -1);
@@ -745,7 +745,7 @@ static int learn_test(void)
     press(B_OCTDN);
     ok &= msg_is("NO CC TO CLEAR") && song.octave == 0;
     memcpy(before, trk[0].p, sizeof before);
-    queued(0xB0, 21, 50, 1);
+    queued(0xB0, 53, 50, 1);
     ok &= !memcmp(before, trk[0].p, sizeof before) && ml_count() == 1u;
     bad += check("  OCT- clears the picked parameter's CC (OCT- again: none), no octave", ok);
 

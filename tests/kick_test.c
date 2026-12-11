@@ -312,6 +312,32 @@ int main(void)
         quiet();
     }
 
+    {   /* DUCK: a held pad on track 2 (the kick at LEVEL 0: the mix is the pad alone) */
+        double hitlvl = 0, after = 0, off_hit = 1;
+        uint32_t b2;
+        int32_t o[2 * CTL];
+        kick_reset();
+        trk[1].p[P_MUTE] = 0; set_engine_of(&trk[1], 0); trk[1].p[P_VOICE] = V_POLY; trk[1].p[P_SUS] = 127;
+        for (b2 = 0; b2 < 8u; b2++) events_block(CTL);
+        trk[0].p[P_LEVEL] = 0;
+        trk_note_on(&trk[1], 57, 100);
+        for (b2 = 0; b2 < 300u; b2++) mix_block(o, CTL);
+        for (b2 = 0; b2 < 2u; b2++) {
+            uint32_t k3;
+            trk[0].p[P_E13] = b2 ? 127 : 0; trk[0].p[P_E14] = 50;
+            hit(MS(100), MS(20), 127);
+            hitlvl = rms(MS(3), MS(15));
+            after = rms(MS(80), MS(100));
+            if (!b2) off_hit = hitlvl;
+            else printf("    DUCK 100 %%: the pad at the hit %.0f (DUCK 0: %.0f), 80-100 ms after %.0f\n", hitlvl, off_hit, after);
+            trk_note_off(&trk[0], kn);
+            for (k3 = 0; k3 < 600u; k3++) mix_block(o, CTL);
+        }
+        ck("DUCK: the other track pulled down at the hit, back after D.REL", hitlvl < off_hit * 0.4 && after > off_hit * 0.6);
+        trk_note_off(&trk[1], 57);
+        quiet();
+    }
+
     printf(bad_k ? "kick tests FAILED\n" : "kick tests passed\n");
     return bad_k != 0;
 }

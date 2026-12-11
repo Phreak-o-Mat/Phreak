@@ -223,7 +223,35 @@ static const uint8_t MIDI_CC_ENG[NENGINES] = {
     0x00, 0x00, 0x30, 0x34, 0x30,                     /* 8, 9 removed, DRUM TONE, NOISE FREQ RES, FM6 MLVL */
     0x9A, 0x3A, 0x00,                                 /* STAB CUTOFF RESO, CMPLX INDEX RESO, TDRUM - (Phreak;
                                                        * the voice filter: vfilt.c, E8 E9) */
+    0x64,                                             /* KICK CHAR RESO (Phreak) */
 };
+
+/* Phreak's CC map (MIDI_CC.md): the standard map above, and more on the same terms: on the track's channel EDIT 1..16
+ * of its engine (CC16..31), its SUS, LFOs, DIST send, DETUNE, SPREAD, chord type and CHORD GEN; on any channel the
+ * global effects. Each is sent too, as a knob moves it (midi_cc_out: the track's channel; a global one the selected
+ * track's): a controller learns it by turning the knob */
+enum { MCK_TRK, MCK_CG, MCK_GLB, MCK_ROLL };           /* a track parameter, a CHORD GEN setting, a global one, ROLL */
+static const uint8_t MIDI_CC_MORE[][3] = {             /* {cc, kind, id} */
+    {12, MCK_TRK, P_DIST}, {70, MCK_TRK, P_SUS}, {76, MCK_TRK, P_LRATE}, {77, MCK_TRK, P_L1DEPTH},
+    {78, MCK_TRK, P_L2RATE}, {79, MCK_TRK, P_L2DEPTH}, {102, MCK_TRK, P_L3RATE}, {103, MCK_TRK, P_L3DEPTH},
+    {104, MCK_TRK, P_DETUNE}, {105, MCK_TRK, P_SPRD}, {119, MCK_TRK, P_CHRD},
+    {106, MCK_CG, CG_ON}, {107, MCK_CG, CG_RATE}, {108, MCK_CG, CG_DENS}, {109, MCK_CG, CG_DJVU},
+    {110, MCK_CG, CG_SPRD}, {111, MCK_CG, CG_BIAS}, {112, MCK_CG, CG_LEN}, {113, MCK_CG, CG_OCT},
+    {114, MCK_CG, CG_LOCK}, {115, MCK_ROLL, 0}, {116, MCK_CG, CG_CDET}, {117, MCK_CG, CG_VLEAD}, {118, MCK_CG, CG_JIT},
+    {80, MCK_GLB, G_DTIME}, {81, MCK_GLB, G_DFDBK}, {82, MCK_GLB, G_DCOLOR}, {83, MCK_GLB, G_DMIX},
+    {84, MCK_GLB, G_DMODE}, {85, MCK_GLB, G_DLOCUT}, {86, MCK_GLB, G_DSAT}, {87, MCK_GLB, G_DWOW},
+    {88, MCK_GLB, G_RTYPE}, {89, MCK_GLB, G_RSIZE}, {90, MCK_GLB, G_RDAMP}, {92, MCK_GLB, G_CRATE},
+    {95, MCK_GLB, G_CDEPTH}, {3, MCK_GLB, G_RLVL}, {9, MCK_GLB, G_RPRE}, {14, MCK_GLB, G_RMOD}, {15, MCK_GLB, G_RFRZ},
+};
+#define MCC_E0 16u                                      /* EDIT 1..16: CC16..31 */
+static int32_t mcc_scale_in(const param_desc_t *d, uint32_t value)
+{
+    return d->min + ((int32_t)value * (d->max - d->min) + 63) / 127;
+}
+static uint32_t mcc_scale_out(const param_desc_t *d, int32_t v)
+{
+    return d->max > d->min ? (uint32_t)clamp(((v - d->min) * 127 + (d->max - d->min) / 2) / (d->max - d->min), 0, 127) : 0u;
+}
 /* a CC sets parameter id of track t as a knob would: 0..127 over its range */
 static void midi_cc_set(track_t *t, uint32_t id, uint32_t value)
 {
@@ -280,6 +308,25 @@ static void __attribute__((noinline)) midi_cc_map(track_t *t, uint32_t cc, uint3
     uint32_t i, id = 0xFFFFu, e;
     if (midi_learned(cc, value))                /* (a learned CC is the user's: not the map's) */
         return;
+    if (cc >= MCC_E0 && cc < MCC_E0 + 16u) {    /* (Phreak) EDIT 1..16 of the track's engine */
+        id = P_E0 + cc - MCC_E0;
+        if (param_desc_of(eng_idx(t->eng_req), id)->label)
+            midi_cc_set(t, id, value);
+        return;
+    }
+    for (i = 0; i < NELEM(MIDI_CC_MORE); i++)   /* (Phreak) the rest of the map */
+        if (MIDI_CC_MORE[i][0] == cc) {
+            uint32_t k = MIDI_CC_MORE[i][1], x = MIDI_CC_MORE[i][2], tk = trk_index(t) % NTRK;
+            if (k == MCK_TRK)
+                midi_cc_set(t, x, value);
+            else if (k == MCK_CG)
+                cg_set[tk][x] = (int16_t)mcc_scale_in(&CGP[x], value);
+            else if (k == MCK_GLB)
+                song.g[x] = (int16_t)mcc_scale_in(&GP[x], value);
+            else if (value >= 64u)
+                cgen_roll(tk);                  /* ROLL: a new sequence, locked */
+            return;
+        }
     for (i = 0; i < NELEM(MIDI_CC_MAP); i++)
         if (MIDI_CC_MAP[i][0] == cc)
             id = MIDI_CC_MAP[i][1];
@@ -400,4 +447,44 @@ static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint3
         mod_midi(midi_track(ch), st, d1, d2);
     else if (st == 0xC0u && mpc_io)                /* Program Change: the main loop loads it (ui.c midi_pc_poll) */
         mpc_io[trk_index(midi_track(ch))] = (uint8_t)(0x80u | d1);
+}
+
+/* (Phreak) the CC a knob's parameter is sent as: kind MCK_TRK (id a P_*, engine e), MCK_CG, MCK_GLB; 0 none. A
+ * learned one first (MIDI LEARN: the user's), then the map's (EDIT 1..16 as CC16..31, not CC74 / CC71) */
+static uint32_t midi_cc_of(uint32_t kind, uint32_t id, uint32_t k)
+{
+    uint32_t i;
+    if (kind == MCK_TRK) {
+        uint32_t i2, e;
+        for (i2 = 0; ml_tab && i2 < ML_N; i2++)
+            if (((e = ml_tab[i2]) >> 9) && ml_id(e >> 9) == id && ((e >> 7) & 3u) == k)
+                return e & 127u;
+        if (id >= P_E0 && id < P_E0 + 16u)
+            return MCC_E0 + id - P_E0;
+        for (i = 0; i < NELEM(MIDI_CC_MAP); i++)
+            if (MIDI_CC_MAP[i][1] == id)
+                return MIDI_CC_MAP[i][0];
+    }
+    for (i = 0; i < NELEM(MIDI_CC_MORE); i++)
+        if (MIDI_CC_MORE[i][1] == kind && MIDI_CC_MORE[i][2] == id)
+            return MIDI_CC_MORE[i][0];
+    return 0;
+}
+/* a knob moved a parameter: its CC out (USB, TRS) on the track's channel (a global one: the selected track's), when
+ * its 7-bit value changed since it was last sent. The main loop's (the UI's): a CC that came in is not sent back */
+static uint8_t midi_cc_last[NTRK + 1u][128];            /* the value last sent + 1, 0 = none yet */
+static void midi_cc_out(uint32_t kind, uint32_t id, uint32_t k, int32_t v)
+{
+    const param_desc_t *d;
+    uint32_t cc = midi_cc_of(kind, id, k % NTRK), ch, x, slot;
+    if (!cc || cc > 119u)
+        return;
+    d = kind == MCK_CG ? &CGP[id] : kind == MCK_GLB ? &GP[id] : param_desc_of(eng_idx(trk[k % NTRK].eng_req), id);
+    x = mcc_scale_out(d, v);
+    slot = kind == MCK_GLB ? NTRK : k % NTRK;
+    if (midi_cc_last[slot][cc] == x + 1u)
+        return;
+    midi_cc_last[slot][cc] = (uint8_t)(x + 1u);
+    ch = trk_midi_ch(kind == MCK_GLB ? song.sel % NTRK : k % NTRK);
+    midi_out_event(0x0Bu | (0xB0u | ch) << 8 | cc << 16 | x << 24);
 }

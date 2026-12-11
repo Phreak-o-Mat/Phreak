@@ -269,6 +269,10 @@ static const param_desc_t GP[G_COUNT] = {
     [G_DLOCUT] = PD("LOCUT", F_PCT, 0, 127, 0),
     [G_DSAT] = PD("SAT", F_PCT, 0, 127, 0),
     [G_DWOW] = PD("WOW", F_PCT, 0, 127, 0),
+    [G_RLVL] = PD("LEVEL", F_PCT, 0, 127, 64),     /* Phreak: the reverb (fx.c rev_pre, rev_hall) */
+    [G_RPRE] = PD("PRE", F_PCT, 0, 127, 0),
+    [G_RMOD] = PD("MOD", F_PCT, 0, 127, 64),
+    [G_RFRZ] = PE("FREEZE", N_ONOFF, 0),
 };
 
 /* EDIT k of engine e (Phreak: k < 16); one the engine does not have (no label: EDIT 3 / 4 of most) reads as "-", 0 */
@@ -538,7 +542,8 @@ static const page_t PAGES[] = {
     {"INSERT 2", FAM_FX, SC_TRACK, GR_INS, {P_IMIX, 0xFF, 0xFF, 0xFF}},  /* .. its dry / wet */
     {"DLY", FAM_GLO, SC_GLOBAL, GR_NONE, {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX}},   /* Phreak: the global effects */
     {"DLY 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_DMODE, G_DLOCUT, G_DSAT, G_DWOW}},   /* Phreak: the dub delay */
-    {"REVERB", FAM_GLO, SC_GLOBAL, GR_NONE, {G_RTYPE, G_RSIZE, G_RDAMP, 0xFF}},   /* on GLO (Felucca's SONG went); */
+    {"REVERB", FAM_GLO, SC_GLOBAL, GR_NONE, {G_RTYPE, G_RSIZE, G_RDAMP, G_RLVL}},   /* on GLO (Felucca's SONG went); */
+    {"REVERB 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_RPRE, G_RMOD, G_RFRZ, 0xFF}},   /* Phreak: PRE, HALL's MOD, FREEZE */
     {"CHORUS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_CRATE, G_CDEPTH, 0xFF, 0xFF}},     /* TYPE: ROOM / SPRING / HALL */
     {"SCL", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, P_SCALE, P_QUANT, P_TRANS}},
     {"CHORD", FAM_SCL, SC_TRACK, GR_CHORD, {P_CHRD, P_VOIC, 0xFF, 0xFF}},   /* SCL again: the chord keys (chord.c) */

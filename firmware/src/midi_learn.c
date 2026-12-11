@@ -97,6 +97,8 @@ static void ml_toggle(void)
 /* a knob turned parameter id of track t (ui_input.c): picked while learning */
 static void ml_knob(const track_t *t, uint32_t id)
 {
+    if (id < P_COUNT)                                    /* (Phreak) its CC out (midi_control.c midi_cc_out) */
+        midi_cc_out(MCK_TRK, id, trk_index(t), t->p[id]);
     if (!ui.ml.on || id >= P_COUNT)
         return;
     ui.ml.trk = (uint8_t)trk_index(t);

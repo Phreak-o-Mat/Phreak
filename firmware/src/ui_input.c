@@ -998,6 +998,10 @@ static void edit_param(uint32_t slot, int32_t steps)
         motion_capture(TSEL, (uint32_t)(vp - TSEL->p), *vp);
         ml_knob(TSEL, (uint32_t)(vp - TSEL->p));        /* (MIDI LEARN: picked) */
     }
+    else if (pg->scope == SC_GLOBAL)                    /* (Phreak) its CC out (midi_control.c) */
+        midi_cc_out(MCK_GLB, (uint32_t)(vp - song.g), song.sel, *vp);
+    else if (vp >= cg_set[0] && vp < cg_set[0] + NTRK * CG_N)
+        midi_cc_out(MCK_CG, (uint32_t)(vp - cg_set[song.sel % NTRK]), song.sel, *vp);
 }
 
 /* OCT+ on an action page: the picked action. A load stays picked (browse and load again); the others

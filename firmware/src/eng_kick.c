@@ -26,6 +26,9 @@
  *   TRACK  TRACK  how far the played note moves FREQ (from C2, the grid's first lane): 0 every lane the same kick,
  *                 100 % in tune (lanes 2..8 a semitone, 2, 3, 6, 9, 10, 20 above: 808 toms; notes from MIDI: a
  *                 bass); bend, glide's offset and the pitch LFOs always
+ *   DUCK   DUCK   the sidechain: each hit pulls every other track and the delay's and the reverb's returns down
+ *                 by this much (0 off .. 100 %: to silence), then they come back in D.REL
+ *          D.REL  20 .. 800 ms (fx.c duck_tick)
  * The track is a drum track (seq.c drum_track): the DRUM grid, every lane strikes the kick (with TRACK, tuned).
  * The limiter: a soft knee on the part's output, always on (clean below it).
  *
@@ -37,6 +40,7 @@
  * The part's (its engine memory): kick_part_t, the dynamics section. */
 
 #define KICK_E1 (1 << 24)
+static volatile uint8_t kick_duck_hit;   /* (fx.c duck_tick) the parts a KICK note started on since the last block */
 
 typedef struct {
     int32_t lp;                  /* BASS: the detector's high-pass (its low-pass state) */
@@ -73,7 +77,8 @@ static inline uint32_t kick_isqrt(uint32_t x)          /* floor(sqrt(x)) */
 
 static void kick_note_on(track_t *t, voice_t *v)
 {
-    (void)t;
+    if (t >= &trk[0] && t < &trk[NPART])
+        kick_duck_hit |= (uint8_t)(1u << (t - trk));   /* DUCK: the other parts down from this hit (fx.c) */
     v->s[0] = KICK_E1;
     v->s[1] = KICK_E1;
     v->s[4] = v->s[5] = 0;                               /* (a sounding voice's come back: engine_t.keep) */
@@ -238,7 +243,7 @@ static const preset_t KICK_PRESETS[] = {
 
 static const engine_t ENG_KICK = {
     .name = "KICK",
-    .page_title = {"KICK", "SHAPE", "DYN", "TRACK"},
+    .page_title = {"KICK", "SHAPE", "DYN", "DUCK"},
     .edit = {
         {"FREQ", F_ENUM, 0, 47, 19, N_KICK_FREQ, 0},
         {"DEPTH", F_PCT, 0, 127, 70, 0, 0},
@@ -253,6 +258,8 @@ static const engine_t ENG_KICK = {
         {"GAIN", F_PCT, 0, 127, 44, 0, 0},
         {"VEL", F_PCT, 0, 127, 64, 0, 0},
         {"TRACK", F_PCT, 0, 127, 0, 0, 0},
+        {"DUCK", F_PCT, 0, 127, 0, 0, 0},
+        {"D.REL", F_PCT, 0, 127, 50, 0, 0},
     },
     .presets = KICK_PRESETS,
     .npresets = NELEM(KICK_PRESETS),

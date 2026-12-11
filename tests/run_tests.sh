@@ -113,6 +113,10 @@
 #                   the track's CHRD, SPREAD / BIAS, DEJA VU / LENGTH, DENSITY, JITTER, VOICE LEADING, kits, stop, the project.
 # KICK (tests/kick_test.c, Phreak): eng_kick.c, the dual-core resonator kick: FREQ / DEPTH / P.DEC, RESO (a short gate
 #                   does not cut it; 127 holds), PUNCH CHAR RIPPLE CLICK, DYN BASS GAIN, VEL, a retrigger, every preset.
+# MIDI CC (tests/midicc_test.c, Phreak): midi_control.c's map both ways (MIDI_CC.md): EDIT 1..16, the delay, CHORD GEN
+#                   and ROLL in; a knob's CC out on its track's channel, not twice, nothing sent back.
+# REVERB 2 (tests/reverb2_test.c, Phreak): fx.c rev_pre, rev_hall: LEVEL (x2 at 127), PRE (~90 ms), HALL's MOD,
+#                   FREEZE (the tail holds, nothing new gets in).
 # DUB DELAY (tests/dubdelay_test.c, Phreak): fx.c dly_dub, GLO > DLY 2: PING (left, right, ..), LOCUT, SAT and FDBK past
 #                   100 (a runaway held, no DC), WOW, ECHO THROW; all 0: the delay as before (regress.c's goldens).
 # SOUND 1.5 (tests/sound15_test.c; #104 #175): ANALOG's filter TYPE (LP bit for bit, every other engine ignores it, BP / HP
@@ -386,8 +390,12 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "CHORD GEN (Phreak): RATE, CHRD, SPREAD / BIAS, DEJA VU / LENGTH, DENSITY, JITTER, VOICE LEADING, kits, project" "$OUT/cgen_test"
     $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/kick_test" tests/kick_test.c -lm -lpthread
     run "KICK (Phreak): pitch sweep, ring, shape, dynamics, velocity, retrigger, presets" "$OUT/kick_test"
+    $CC -O1 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/midicc_test" tests/midicc_test.c -lm -lpthread
+    run "MIDI CC (Phreak): the map in (EDIT, delay, CHORD GEN, ROLL) and out (a knob's CC, its channel)" "$OUT/midicc_test"
     $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/dubdelay_test" tests/dubdelay_test.c -lm -lpthread
     run "DUB DELAY (Phreak): PING, LOCUT, SAT and FDBK past 100, WOW, ECHO THROW" "$OUT/dubdelay_test"
+    $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/reverb2_test" tests/reverb2_test.c -lm -lpthread
+    run "REVERB 2 (Phreak): LEVEL, PRE, MOD, FREEZE" "$OUT/reverb2_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/sound15_test" tests/sound15_test.c -lm
     mkdir -p build/sound15_demo
     run "1.5 sound items: ANALOG filter TYPE LP / BP / HP (responses, LP and other engines bit for bit), ENV SYNC (times at several tempi), cost, demos" \

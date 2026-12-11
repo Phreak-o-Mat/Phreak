@@ -78,7 +78,7 @@ static const uint16_t HL_AP[HL_NAP] = {131, 307};
 static const int16_t HL_APG[HL_NAP] = {11469, 10240};               /* Q14: 0.7, 0.625 */
 _Static_assert(467 + 509 + 547 + 593 + 631 + 673 + 709 + 743 + HL_NL <= sizeof rev_comb / 2u &&
                131 + 307 <= sizeof rev_u.ap / 2u, "HALL in ROOM's buffers");
-_Static_assert(CTL % 2u == 0u && HL_NC + 2u * HL_MOD + 2u < 467u && HL_NC <= 131u, "HALL: one wrap a block at most");
+_Static_assert(CTL % 2u == 0u && HL_NC + 2u * 2u * HL_MOD + 2u < 467u && HL_NC <= 131u, "HALL: one wrap a block at most");
 static struct {                          /* HALL's state (in the pool: no .bss) */
     uint16_t i[HL_NL], d[HL_NAP];        /* the lines' write indices, the diffusers' */
     int32_t lp[HL_NL], le[HL_NL];        /* the low-passes and their steps' remainders */
@@ -409,7 +409,9 @@ static __attribute__((noinline)) void rev_hall(const int32_t *rev_in, int32_t *o
 {
     int16_t *b = rev_comb, *a = rev_ap;
     uint32_t i, k, s, m, d;
-    int32_t kd = HL_KD(song.g[G_RDAMP]);
+    int frz = song.g[G_RFRZ] != 0;                       /* (Phreak) FREEZE: no send in, unity gains, no damping */
+    int32_t kd = frz ? 32767 : HL_KD(song.g[G_RDAMP]);
+    int32_t md = (song.g[G_RMOD] * HL_MOD + 32) >> 6;   /* (Phreak) MOD: the taps' swing (64: HL_MOD, as before) */
     int32_t xp = hl.x, hp = hl.hp, he = hl.he, mp = hl.m, sp = hl.s;
     (void)n;
     if (hl.sz != song.g[G_RSIZE] + 1)
@@ -421,7 +423,7 @@ static __attribute__((noinline)) void rev_hall(const int32_t *rev_in, int32_t *o
         v = x - hp + he;                                /* the low cut, its step's remainder kept */
         he = v & 31;
         hp += v >> 5;
-        hl.bx[i] = x - hp;
+        hl.bx[i] = frz ? 0 : x - hp;
     }
     hl.x = xp, hl.hp = hp, hl.he = he;
     for (k = 0; k < HL_NAP; k++) {                      /* the diffusers */
@@ -432,12 +434,12 @@ static __attribute__((noinline)) void rev_hall(const int32_t *rev_in, int32_t *o
     }
     hl.ph += HL_LFO;
     for (k = 0; k < HL_NL; k++) {                       /* the lines' ends */
-        int32_t g = hl.g[k], f = 0, lo;
+        int32_t g = frz ? 6192 : hl.g[k], f = 0, lo;   /* (FREEZE: ~1 / sqrt(7), the matrix keeps the level) */
         if ((HL_LPM >> k) & 1u)
             d = hl.i[k];                                /* (low-passed: the line's end) */
         else {                                          /* (drifting: HL_MOD + 2 +- HL_MOD samples short of it) */
-            uint32_t r = (uint32_t)(((HL_MOD + 2) << 8) +
-                                    ((osc_sine(hl.ph * (1u + (k & 1u)) + k * 0x2C000000u) * HL_MOD) >> 7));
+            uint32_t r = (uint32_t)(((md + 2) << 8) +
+                                    ((osc_sine(hl.ph * (1u + (k & 1u)) + k * 0x2C000000u) * md) >> 7));
             f = (int32_t)(r & 255u);
             d = hl.i[k] + (r >> 8);
             d = d >= HL_LEN[k] ? d - HL_LEN[k] : d;
@@ -626,6 +628,30 @@ static __attribute__((noinline)) void dly_side_mix(int32_t *l, int32_t *r, uint3
 }
 
 /* process the three buses for one block; sends in, wet stereo-equal out */
+/* (Phreak) the reverb's send through PRE (0 .. ~91 ms: a line of RPRE_LEN, the send >> 4 in int16) and LEVEL (Q6:
+ * 64 x 1, 127 ~x2); both at their defaults: the send itself (bit for bit as before) */
+#define RPRE_LEN 4096u
+static int16_t rpre_buf[RPRE_LEN] __attribute__((section(".pool")));
+static uint32_t rpre_w;
+static int32_t rpre_out[CTL];
+static __attribute__((noinline)) const int32_t *rev_pre(const int32_t *x, uint32_t n)
+{
+    uint32_t i, dl = (uint32_t)song.g[G_RPRE] * 4000u / 127u;
+    int32_t lv = song.g[G_RLVL];
+    if (!dl && lv == 64)
+        return x;
+    for (i = 0; i < n; i++) {
+        int32_t y = x[i];
+        if (dl) {
+            rpre_buf[rpre_w & (RPRE_LEN - 1u)] = (int16_t)clamp(y >> 4, -32768, 32767);
+            y = rpre_buf[(rpre_w - dl) & (RPRE_LEN - 1u)] * 16;
+            rpre_w++;
+        }
+        rpre_out[i] = (y * lv) >> 6;
+    }
+    return rpre_out;
+}
+
 static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
                      uint32_t n)
 {
@@ -667,6 +693,7 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
     fx.dside = 0;
     if (dub)
         dly_dub(dly_in, wet, n, dl, fb, dmix);
+    rev_in = rev_pre(rev_in, n);                        /* (Phreak) PRE and LEVEL (as before at 0 and 64) */
     rt = song.g[G_RTYPE];
     rt = rt == 1 || rt == 2 ? rt : 0;
     hl.side = 0;
@@ -954,6 +981,46 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, 0, 162, 67, 0, 0, 0, 0, 0, 0, 
 
 /* one synth part into the dry mix and the sends of sm (mx[0]; mx[1] on the second core); a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
+/* DUCK (Phreak; KICK's DUCK page, eng_kick.c): a KICK part with DUCK set pulls the other parts and the FX buses' returns
+ * down at each of its hits (kick_duck_hit) by DUCK, back in D.REL (an exponential). Its envelope once a block, before
+ * the parts render (the second core's too: they only read duck_g*), the gain ramped across the block (Q12) */
+static int32_t duck_env[NPART];                         /* each KICK part's, Q15 */
+static int32_t duck_g0 = 4096, duck_g1 = 4096;          /* the others' gain at the block's start and end */
+static uint8_t duck_src;                                /* the parts that duck (never ducked themselves) */
+static void duck_tick(void)
+{
+    uint32_t k;
+    int32_t amt = 0;
+    uint8_t src = 0, hit = kick_duck_hit;
+    kick_duck_hit = 0;
+    for (k = 0; k < NPART; k++) {
+        const track_t *t = &trk[k];
+        int32_t d = t->p[P_E13], r = t->p[P_E14];
+        if (ENGINES[t->engine % NENGINES] != &ENG_KICK || d <= 0) {
+            duck_env[k] = 0;
+            continue;
+        }
+        src |= (uint8_t)(1u << k);
+        if ((hit >> k) & 1u)
+            duck_env[k] = 32767;
+        else
+            duck_env[k] -= duck_env[k] / kick_tau(20 + r * r * 780 / (127 * 127));
+        if (duck_env[k] * d / 127 > amt)
+            amt = duck_env[k] * d / 127;
+    }
+    duck_g0 = duck_g1;
+    duck_g1 = 4096 - (amt >> 3);                        /* (Q15 -> Q12) */
+    duck_src = src;
+}
+static int duck_on(void) { return duck_g0 < 4096 || duck_g1 < 4096; }
+static __attribute__((noinline)) void duck_apply(int32_t *x, uint32_t n)          /* (|x| < 2^27: (x >> 4) * 4096 fits) */
+{
+    uint32_t i;
+    int32_t d = (duck_g1 - duck_g0) / (int32_t)n;
+    for (i = 0; i < n; i++)
+        x[i] = ((x[i] >> 4) * (duck_g0 + d * (int32_t)i)) >> 8;
+}
+
 static void mix_part(track_t *t, uint32_t n SM_DECL)
 {
     int32_t *b = SM(b);
@@ -979,6 +1046,11 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         if (MOD(t).on)
             mod_end(t);
         return;
+    }
+    if (duck_on() && !((duck_src >> (t - trk)) & 1u)) {   /* (Phreak) DUCK: under a KICK part's hits */
+        duck_apply(b, n);
+        if (T_SPREAD(t))
+            duck_apply(SPREAD_BUF(t), n);
     }
     if (T_SPREAD(t))
         mix_spread(t, b, n SM_ARG(sm));
@@ -1116,6 +1188,7 @@ static void mix_block(int32_t *out, uint32_t n)
     for (i = 0; i < n; i++)
         send_c[i] = send_d[i] = send_r[i] = mix_l[i] = mix_r[i] = 0;
     events_block(n);
+    duck_tick();                                        /* (Phreak) DUCK: before the parts (and the second core) */
     perf = perf_begin(n);                               /* the FX hold layer at work (perform.c) */
 #if FELUCCA_CPU2
     uint32_t m = C1_ON() ? C1_SPLIT() & ((1u << NPART) - 1u) : 0u;
@@ -1146,6 +1219,13 @@ static void mix_block(int32_t *out, uint32_t n)
     if (perf)
         perf_pre(mix_l, mix_r, send_d, send_r, n);
     fx_buses(send_c, send_d, send_r, wet, n);
+    if (duck_on()) {                                    /* (Phreak) DUCK: the returns too (their sides: below) */
+        duck_apply(wet, n);
+        if (hl.side)
+            duck_apply(rev_side, n);
+        if (fx.dside)
+            duck_apply(dly_side, n);
+    }
     if (hl.side)
         rev_side_mix(mix_l, mix_r, n);                  /* HALL: stereo */
     if (fx.dside)

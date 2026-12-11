@@ -107,6 +107,8 @@ enum {                          /* global parameters */
                                  * the import of an old project reads them: proj_drums_to_part) */
     G_DMODE, G_DLOCUT, G_DSAT, G_DWOW,   /* Phreak: the dub delay (fx.c dly_dub): MONO / PING, its feedback's low
                                           * cut and saturation, the tape's wow; 0 each: the delay as before */
+    G_RLVL, G_RPRE, G_RMOD, G_RFRZ,      /* Phreak: the reverb's LEVEL (64: as before), PRE-delay, HALL's MOD (64: as
+                                          * before) and FREEZE (fx.c rev_pre, rev_hall) */
     G_COUNT
 };
 
