@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Phreak-o-Mat */
 /* KICK (firmware/src/eng_kick.c): the dual-core resonator kick on the real voice, mix and sequencer code:
- *   pitch      FREQ: the note - 29 rests at G1 (49 Hz); DEPTH sweeps it from above at the hit, P.DEC how fast;
- *              DEPTH 0: no sweep
+ *   pitch      FREQ G1 rests at 49 Hz whatever note plays (TRACK 0); TRACK 100 %: a note an octave below C2,
+ *              an octave lower; a drum track (the grid); DEPTH sweeps it from above at the hit, P.DEC how fast; DEPTH 0: no sweep
  *   ring       RESO: a longer ring; a drum step's short gate does not cut it (the engine's own envelope);
  *              RESO 127 holds while the note is held, then falls in REL
  *   shape      PUNCH, RIPPLE, CLICK: more overtones; CHAR low: darker
@@ -43,20 +43,21 @@ static void kick_reset(void)
     song.master_q12 = 4096;                            /* (the master at unity, as hostsim) */
 }
 /* ns samples of the mix's left channel into buf; note on at 0 (vel), off at gate samples (0: held) */
+static uint8_t kn = 60;                                /* (the note played) */
 static void hit(uint32_t ns, uint32_t gate, uint32_t vel)
 {
     uint32_t b, i;
     int32_t o[2 * CTL];
-    trk_note_on(&trk[0], 60, (uint8_t)vel);
+    trk_note_on(&trk[0], kn, (uint8_t)vel);
     for (b = 0; b < ns; b += CTL) {
         if (gate && b == (gate / CTL) * CTL)
-            trk_note_off(&trk[0], 60);
+            trk_note_off(&trk[0], kn);
         mix_block(o, CTL);
         for (i = 0; i < CTL; i++)
             buf[b + i] = o[2u * i];
     }
 }
-static void quiet(void) { uint32_t b; int32_t o[2 * CTL]; trk_note_off(&trk[0], 60); for (b = 0; b < (uint32_t)FS * 4u; b += CTL) mix_block(o, CTL); }
+static void quiet(void) { uint32_t b; int32_t o[2 * CTL]; trk_note_off(&trk[0], kn); for (b = 0; b < (uint32_t)FS * 4u; b += CTL) mix_block(o, CTL); }
 /* the frequency around ms (the zero crossings in a window of w ms) */
 static double freq_at(double ms, double w)
 {
@@ -123,9 +124,20 @@ int main(void)
     hit(KN, MS(20), 127);
     f2 = freq_first(); f100 = freq_at(100, 60);
     printf("    the default kick: %.0f Hz at the hit, %.0f Hz at 100 ms\n", f2, f100);
-    ck("FREQ: the note - 29 rests near G1 (49 Hz); DEPTH sweeps it from well above", fabs(f100 - 49) < 3 && f2 > 2.5 * f100);
+    ck("FREQ G1 rests near 49 Hz; DEPTH sweeps it from well above", fabs(f100 - 49) < 3 && f2 > 2.5 * f100 &&
+       str_eq(ENG_KICK.edit[0].names[ENG_KICK.edit[0].def], "G1"));
     ck("  a 20 ms gate does not cut the ring (the engine's own envelope)", rms(MS(150), MS(200)) > rms(MS(20), MS(60)) * 0.05);
     quiet();
+    {   /* TRACK */
+        double lo0, lo1;
+        trk[0].p[P_E3] = 110;                          /* (a long ring: the slow cycles counted) */
+        kn = 24; hit(KN, MS(20), 127); lo0 = freq_at(100, 300); quiet();
+        trk[0].p[P_E12] = 127; hit(KN, MS(20), 127); lo1 = freq_at(100, 300); quiet();
+        trk[0].p[P_E12] = 0; trk[0].p[P_E3] = ENG_KICK.edit[3].def; kn = 60;
+        printf("    note C1: TRACK 0 %.1f Hz, TRACK 100 %% %.1f Hz\n", lo0, lo1);
+        ck("TRACK 0: the kick whatever note plays; 100 %: an octave below C2 (lane 1), an octave lower", fabs(lo0 - 49) < 3 &&
+           fabs(lo1 - 49 / 2.0) < 2);
+    }
     trk[0].p[P_E1] = 0; trk[0].p[P_E7] = 0;
     hit(KN, MS(20), 127);
     f2 = freq_first();
@@ -238,6 +250,37 @@ int main(void)
             ok &= !trk[0].v[0].active;
         }
         ck("every preset sounds, bounded, and ends", ok);
+    }
+
+    kick_reset();
+    {
+        uint32_t pg, cg = 0;
+        for (pg = 0; pg < NPAGES; pg++)
+            cg |= PAGES[pg].scope == SC_CGEN && page_visible(pg);
+        ck("a drum track: the DRUM grid (seq.c drum_track), no CHORD GEN pages", drum_track(&trk[0]) && !cg);
+    }
+    {   /* the grid as on the device: STEP, white keys 1 5 9 13 (lane 1), PLAY: four kicks a bar */
+        uint32_t k, b, hits = 0, on = 0;
+        int32_t o[2 * CTL];
+        kick_reset();
+        song.sel = 0;
+        for (k = 0; k < NSTEP; k++) trk[0].step[k].time = ST_REST, trk[0].step[k].n = 0, trk[0].step[k].hit = 0;
+        trk[0].p[P_SLEN] = 16;
+        go_title("STEP"); frames(10);
+        for (k = 0; k < 16u; k += 4u) { key_down(white(k)); key_up(white(k)); frame(); }
+        for (k = 0; k < 16u; k++) hits += (trk[0].step[k].hit & 1u) != 0;
+        song.g[G_BPM] = 120;
+        transport_req = 1;
+        for (b = 0; b < (uint32_t)(2.0 * FS / CTL); b++) {   /* 2 s: a bar at 120 BPM */
+            uint32_t i, a = 0;
+            events_block(CTL);
+            mix_block(o, CTL);
+            for (i = 0; i < CTL; i++) a = (uint32_t)abs(o[2u * i]) > a ? (uint32_t)abs(o[2u * i]) : a;
+            on += a > 3000u && b && (b % (uint32_t)(0.5 * FS / CTL)) < 4u;   /* (each beat's first blocks) */
+        }
+        transport_req = 2; events_block(CTL);
+        printf("    the grid: %u hits on lane 1, PLAY: %u beats that sound\n", hits, on);
+        ck("STEP grid: white keys set lane 1 hits; PLAY strikes the kick on them", hits == 4u && on >= 3u);
     }
 
     printf(bad_k ? "kick tests FAILED\n" : "kick tests passed\n");

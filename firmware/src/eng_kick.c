@@ -5,7 +5,7 @@
  * toms, sub bass and FM-ish tones. Written against the Felucca-Engines interface (felucca_engine.h, dsp.c): fixed
  * point only, no allocation, no library calls.
  *
- *   KICK   FREQ   the main core's pitch: semitones from the played note (C4 - 29: G1, 49 Hz)
+ *   KICK   FREQ   the main core's pitch at rest: a note, C0 .. B3 (G1: 49 Hz); the played note moves it by TRACK
  *          DEPTH  the pitch envelope's height: 0 .. 5 octaves above FREQ at the hit
  *          P.DEC  how fast the pitch falls back: 2 .. 1200 ms (to -40 dB); it also opens the character core's
  *                 resonance (the two cores beat against each other at the attack, longer with a longer P.DEC)
@@ -23,6 +23,10 @@
  *                 come out louder, into the limiter: the bass drive
  *          GAIN   the compressor's make-up gain, 1 .. 8x: past the limiter's knee it distorts
  *          VEL    how much the velocity changes DEPTH and PUNCH as well as the level (0: the level only)
+ *   TRACK  TRACK  how far the played note moves FREQ (from C2, the grid's first lane): 0 every lane the same kick,
+ *                 100 % in tune (lanes 2..8 a semitone, 2, 3, 6, 9, 10, 20 above: 808 toms; notes from MIDI: a
+ *                 bass); bend, glide's offset and the pitch LFOs always
+ * The track is a drum track (seq.c drum_track): the DRUM grid, every lane strikes the kick (with TRACK, tuned).
  * The limiter: a soft knee on the part's output, always on (clean below it).
  *
  * The engine's envelopes are the voice's amplitude (ownenv): the ring of the main core, independent of the note's
@@ -88,7 +92,8 @@ static __attribute__((noinline)) void kick_render(track_t *t, voice_t *v, int32_
     const int16_t *p = t->p;
     int32_t vel = v->vel ? v->vel : 100, vs = p[P_E11], i;
     int32_t acc = 127 * 127 - vs * (127 - vel);         /* VEL: the velocity's share, x 127^2 at full */
-    int32_t base = clamp((int32_t)m->pitch16 + p[P_E0] * 16, 0, 2047);
+    int32_t base = clamp((12 + p[P_E0]) * 16 + (v->pitch_cur - 36 * 16) * p[P_E12] / 127 + (m->pitch16 - v->pitch_cur),
+                         0, 2047);                       /* FREQ, TRACK of the note, the modulation */
     int32_t depth = p[P_E1] * 960 / 127 * acc / (127 * 127);          /* 1/16 semitones at the top: up to 5 oct */
     int32_t pd = p[P_E2], ms = 2 + pd * pd * 1198 / (127 * 127);    /* P.DEC: 2 .. 1200 ms to -40 dB */
     int32_t r = p[P_E3], e0 = v->s[0], e1, a0 = v->s[1], a1, tau;
@@ -211,24 +216,31 @@ static __attribute__((noinline)) uint32_t kick_post(track_t *t, int32_t *out, in
     return 0;
 }
 
+/* FREQ's notes: C0 .. B3 (MIDI 12 .. 59, 16 .. 247 Hz) */
+static const char *const N_KICK_FREQ[48] = {
+    "C0", "C#0", "D0", "D#0", "E0", "F0", "F#0", "G0", "G#0", "A0", "A#0", "B0",
+    "C1", "C#1", "D1", "D#1", "E1", "F1", "F#1", "G1", "G#1", "A1", "A#1", "B1",
+    "C2", "C#2", "D2", "D#2", "E2", "F2", "F#2", "G2", "G#2", "A2", "A#2", "B2",
+    "C3", "C#3", "D3", "D#3", "E3", "F3", "F#3", "G3", "G#3", "A3", "A#3", "B3",
+};
 static const preset_t KICK_PRESETS[] = {
-    /* name, {FREQ, DEPTH, P.DEC, RESO, PUNCH, CHAR, RIPPLE, CLICK, DYN, BASS, GAIN, VEL, -, -, -, -},
+    /* name, {FREQ (0: C0, 19: G1), DEPTH, P.DEC, RESO, PUNCH, CHAR, RIPPLE, CLICK, DYN, BASS, GAIN, VEL, TRACK},
      * {A D S R}: only R (after a held note), fenv, mono */
-    {"808 BOOM", {-31, 38, 40, 92, 18, 34, 0, 6, 40, 60, 18, 40}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6), PAT(1)},
-    {"808 PUNCH", {-31, 50, 26, 86, 56, 58, 0, 30, 40, 60, 18, 56}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6), PAT(1)},
-    {"808 SUB", {-34, 30, 44, 98, 30, 40, 0, 4, 35, 70, 16, 40}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6), PAT(1)},
-    {"909", {-27, 76, 28, 54, 44, 64, 4, 46, 60, 35, 26, 64}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6), PAT(1)},
-    {"909 DRIVE", {-27, 78, 24, 48, 96, 72, 6, 50, 100, 50, 72, 70}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 8), PAT(1)},
-    {"TECHNO", {-29, 70, 28, 56, 62, 56, 0, 24, 85, 55, 44, 64}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 8), PAT(1)},
-    {"RUMBLE", {-31, 60, 36, 98, 70, 36, 4, 10, 110, 95, 60, 64}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 35), PAT(1)},
-    {"DUB", {-31, 44, 48, 74, 30, 32, 0, 6, 65, 75, 26, 48}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 10, 20), PAT(1)},
+    {"808 BOOM", {17, 38, 40, 92, 18, 34, 0, 6, 40, 60, 18, 40}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
+    {"808 PUNCH", {17, 50, 26, 86, 56, 58, 0, 30, 40, 60, 18, 56}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
+    {"808 SUB", {14, 30, 44, 98, 30, 40, 0, 4, 35, 70, 16, 40}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
+    {"909", {21, 76, 28, 54, 44, 64, 4, 46, 60, 35, 26, 64}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
+    {"909 DRIVE", {21, 78, 24, 48, 96, 72, 6, 50, 100, 50, 72, 70}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 8)},
+    {"TECHNO", {19, 70, 28, 56, 62, 56, 0, 24, 85, 55, 44, 64}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 8)},
+    {"RUMBLE", {17, 60, 36, 98, 70, 36, 4, 10, 110, 95, 60, 64}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 35)},
+    {"DUB", {17, 44, 48, 74, 30, 32, 0, 6, 65, 75, 26, 48}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 10, 20)},
 };
 
 static const engine_t ENG_KICK = {
     .name = "KICK",
-    .page_title = {"KICK", "SHAPE", "DYN", 0},
+    .page_title = {"KICK", "SHAPE", "DYN", "TRACK"},
     .edit = {
-        {"FREQ", F_SEMI, -48, 24, -29, 0, 0},
+        {"FREQ", F_ENUM, 0, 47, 19, N_KICK_FREQ, 0},
         {"DEPTH", F_PCT, 0, 127, 70, 0, 0},
         {"P.DEC", F_PCT, 0, 127, 28, 0, 0},
         {"RESO", F_PCT, 0, 127, 56, 0, 0},
@@ -240,6 +252,7 @@ static const engine_t ENG_KICK = {
         {"BASS", F_PCT, 0, 127, 55, 0, 0},
         {"GAIN", F_PCT, 0, 127, 44, 0, 0},
         {"VEL", F_PCT, 0, 127, 64, 0, 0},
+        {"TRACK", F_PCT, 0, 127, 0, 0, 0},
     },
     .presets = KICK_PRESETS,
     .npresets = NELEM(KICK_PRESETS),

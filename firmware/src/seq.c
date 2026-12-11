@@ -81,8 +81,8 @@ static uint32_t trk_midi_ch(uint32_t i)
 static int drum_track(const track_t *t)
 {
 #if FELUCCA_STAB
-    if (ENGINES[eng_idx(t->eng_req)] == &ENG_TDRUM)
-        return 1;
+    if (ENGINES[eng_idx(t->eng_req)] == &ENG_TDRUM || ENGINES[eng_idx(t->eng_req)] == &ENG_KICK)
+        return 1;                                   /* (Phreak: KICK too: the grid, its lanes all the kick) */
 #endif
     return ENGINES[eng_idx(t->eng_req)] == &ENG_DRUM;
 }
