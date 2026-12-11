@@ -159,7 +159,7 @@ static int preferences(void)
     uint8_t a[4] = {0, 7, 0, 0};
     reset();
     uint32_t n = request(ED_INFO, a, 0) - 3u;            /* (Phreak: 49 01 P_COUNT after them, below) */
-    uint32_t e = n - 6u;                                  /* (1.5.5: 4B 01 NCOND, 1.6: 45 01 5, below) */
+    uint32_t e = n - 9u;                                  /* (1.5.5: 4B 01 NCOND, 1.6: 45 01 5, Phreak 4A 01 6, below) */
     bad += check("INFO explicitly tags display capabilities after SONG without changing command 33",
         ED_SONG == 33 && ED_UI_STATE == 34 && ED_FAV_SET == 38 &&
         host_wire[e - 47] == 0 /* (song rows: none, Phreak) */ && host_wire[e - 46] == 0x55 &&
@@ -180,9 +180,11 @@ static int preferences(void)
         host_wire[e - 7] == 0x56 && host_wire[e - 6] == 1 && host_wire[e - 5] == 32 &&   /* 1.4.1: FM6 voice bank */
         host_wire[e - 4] == 0x43 && host_wire[e - 3] == 1 && host_wire[e - 2] == ML_N);   /* 1.5: MIDI LEARN */
     bad += check("INFO 1.5.5: 4B 01 11, a step's condition after its nudge",
-        host_wire[n - 7] == 0x4B && host_wire[n - 6] == 1 && host_wire[n - 5] == NCOND);
+        host_wire[n - 10] == 0x4B && host_wire[n - 9] == 1 && host_wire[n - 8] == NCOND);
     bad += check("INFO 1.6: 45 01 5, CUSTOM's colours",
-        host_wire[n - 4] == 0x45 && host_wire[n - 3] == 1 && host_wire[n - 2] == 5);
+        host_wire[n - 7] == 0x45 && host_wire[n - 6] == 1 && host_wire[n - 5] == 5);
+    bad += check("INFO Phreak: 4A 01 6, a step's notes 5 and 6 after its condition",
+        host_wire[n - 4] == 0x4A && host_wire[n - 3] == 1 && host_wire[n - 2] == SNOTES);
     bad += check("INFO Phreak: 49 01 P_COUNT (the parameters' stable ids, cmd 82), last",
         host_wire[n - 1] == 0x49 && host_wire[n] == 1 && host_wire[n + 1] == P_COUNT);
     {
@@ -306,10 +308,10 @@ static int steps(void)
     reset();
     TSEL->step[0].hit = TSEL->step[0].acc = 0x80;
     bad += check("legacy 8-byte step writes preserve lane data",
-                 request(ED_STEP_SET, a, 9) == 22u && TSEL->step[0].note[0] == 60 &&
+                 request(ED_STEP_SET, a, 9) == 24u && TSEL->step[0].note[0] == 60 &&
                  TSEL->step[0].hit == 0x80 && TSEL->step[0].acc == 0x80);
     bad += check("full grid step writes preserve high lane bits and constrain accents",
-                 request(ED_STEP_SET, a, 12) == 22u && TSEL->step[0].hit == 0x92 && TSEL->step[0].acc == 2);
+                 request(ED_STEP_SET, a, 12) == 24u && TSEL->step[0].hit == 0x92 && TSEL->step[0].acc == 2);
     before = TSEL->step[0]; a[2] = 71;
     for (n = 2; n <= sizeof a; n++) {
         if (n == 9u || n == 12u || n == 13u) continue;   /* (14: a[13], the ratchet, 0 is refused) */
@@ -318,7 +320,7 @@ static int steps(void)
     bad += check("partial or oversized step payloads never mutate a valid step", ok);
     a[0] = 1; a[1] = 0; memcpy(a + 2, (const uint8_t[]){1,64,0,0,0,ST_NOTE,0,99}, 8);
     bad += check("TRACK_STEP accepts its legacy payload on an unselected track",
-                 request(ED_TRACK_STEP, a, 10) == 23u && trk[1].step[0].note[0] == 64 && song.sel == 0);
+                 request(ED_TRACK_STEP, a, 10) == 25u && trk[1].step[0].note[0] == 64 && song.sel == 0);
     before = trk[1].step[0]; a[3] = 65;
     bad += check("TRACK_STEP rejects an incomplete grid extension",
                  !request(ED_TRACK_STEP, a, 11) && !memcmp(&before, &trk[1].step[0], sizeof before));
@@ -326,13 +328,13 @@ static int steps(void)
     memcpy(a, (const uint8_t[]){0, 1, 60, 0, 0, 0, ST_NOTE, SF_ACCENT, 100, 0, 0, 0, 80, 3}, 14);
     n = request(ED_STEP_SET, a, 14);
     bad += check("STEP_SET with the ratchet: x3 kept, replied after the chance, flags without it",
-                 n == 22u && step_ratchet(&TSEL->step[0]) == 3u && step_chance(&TSEL->step[0]) == 80u &&
-                 host_wire[n - 4] == 3 && host_wire[n - 5] == 80 && host_wire[n - 3] == 8 && host_wire[12] == SF_ACCENT);
+                 n == 24u && step_ratchet(&TSEL->step[0]) == 3u && step_chance(&TSEL->step[0]) == 80u &&
+                 host_wire[n - 6] == 3 && host_wire[n - 7] == 80 && host_wire[n - 5] == 8 && host_wire[12] == SF_ACCENT);
     a[7] = SF_SLIDE; n = request(ED_STEP_SET, a, 13);
-    ok = n == 22u && step_ratchet(&TSEL->step[0]) == 3u && TSEL->step[0].flags == (SF_SLIDE | 2u << SF_RATCH_SH);
+    ok = n == 24u && step_ratchet(&TSEL->step[0]) == 3u && TSEL->step[0].flags == (SF_SLIDE | 2u << SF_RATCH_SH);
     n = request(ED_STEP_SET, a, 9);
     bad += check("STEP_SET without the ratchet (an older editor) keeps the step's own",
-                 ok && n == 22u && step_ratchet(&TSEL->step[0]) == 3u);
+                 ok && n == 24u && step_ratchet(&TSEL->step[0]) == 3u);
     before = TSEL->step[0]; ok = 1;
     for (n = 0; n < 8u; n++) {
         a[13] = (uint8_t)(n < 4u ? 0u : 5u + n);
@@ -341,17 +343,17 @@ static int steps(void)
     bad += check("STEP_SET refuses a ratchet outside 1..4 and leaves the step", ok);
     memcpy(a, (const uint8_t[]){1, 2, 1, 64, 0, 0, 0, ST_NOTE, 0, 99, 0, 0, 0, 100, 4}, 15);
     n = request(ED_TRACK_STEP, a, 15);
-    ok = n == 23u && step_ratchet(&trk[1].step[2]) == 4u && host_wire[n - 4] == 4;
+    ok = n == 25u && step_ratchet(&trk[1].step[2]) == 4u && host_wire[n - 6] == 4;
     a[14] = 1; n = request(ED_TRACK_STEP, a, 15);
     bad += check("TRACK_STEP sets the ratchet of any track (x4, then back to x1)",
-                 ok && n == 23u && step_ratchet(&trk[1].step[2]) == 1u && !(trk[1].step[2].flags & SF_RATCH));
+                 ok && n == 25u && step_ratchet(&trk[1].step[2]) == 1u && !(trk[1].step[2].flags & SF_RATCH));
     /* NUDGE (1.2, INFO 54 01 16): the nudge + 8 after the ratchet, both ways; a write without it keeps the step's */
     memcpy(a, (const uint8_t[]){0, 1, 60, 0, 0, 0, ST_NOTE, SF_ACCENT, 100, 0, 0, 0, 80, 1, 8 - 5}, 15);
     n = request(ED_STEP_SET, a, 15);
-    ok = n == 22u && step_nudge(&TSEL->step[0]) == -5 && host_wire[n - 3] == 3 && host_wire[12] == SF_ACCENT &&
+    ok = n == 24u && step_nudge(&TSEL->step[0]) == -5 && host_wire[n - 5] == 3 && host_wire[12] == SF_ACCENT &&
          (TSEL->step[0].flags & (SF_ACCENT | SF_SLIDE)) == SF_ACCENT;
     a[7] = SF_SLIDE; n = request(ED_STEP_SET, a, 14);
-    ok &= n == 22u && step_nudge(&TSEL->step[0]) == -5 && host_wire[12] == SF_SLIDE;
+    ok &= n == 24u && step_nudge(&TSEL->step[0]) == -5 && host_wire[12] == SF_SLIDE;
     n = request(ED_STEP_SET, a, 9);
     ok &= step_nudge(&TSEL->step[0]) == -5;
     bad += check("STEP_SET with the nudge (-5): kept, replied + 8 after the ratchet; a write without it keeps it", ok);
@@ -361,18 +363,18 @@ static int steps(void)
                  !request(ED_STEP_SET, a, 15) && !memcmp(&before, &TSEL->step[0], sizeof before));
     memcpy(a, (const uint8_t[]){2, 7, 1, 64, 0, 0, 0, ST_NOTE, 0, 99, 0, 0, 0, 100, 1, 15}, 16);
     n = request(ED_TRACK_STEP, a, 16);
-    bad += check("TRACK_STEP sets the nudge of any track (+7)", n == 23u && step_nudge(&trk[2].step[7]) == 7 &&
-                 host_wire[n - 3] == 15);
+    bad += check("TRACK_STEP sets the nudge of any track (+7)", n == 25u && step_nudge(&trk[2].step[7]) == 7 &&
+                 host_wire[n - 5] == 15);
     /* 1.5.5 (#209, INFO 4B 01 11): the condition after the nudge (0 none, 1..11), replied with the chance 100 before
      * it; a write without it and a chance of 100 keeps the condition (an editor that does not know them), another
      * chance replaces it */
     memcpy(a, (const uint8_t[]){0, 1, 60, 0, 0, 0, ST_NOTE, 0, 100, 0, 0, 0, 100, 1, 8, 6}, 16);
     n = request(ED_STEP_SET, a, 16);
-    ok = n == 22u && step_cond(&TSEL->step[0]) == 6u && host_wire[n - 2] == 6 && host_wire[n - 5] == 100;
+    ok = n == 24u && step_cond(&TSEL->step[0]) == 6u && host_wire[n - 4] == 6 && host_wire[n - 7] == 100;
     n = request(ED_STEP_SET, a, 13);                  /* (chance 100, no condition byte) */
-    ok &= n == 22u && step_cond(&TSEL->step[0]) == 6u;
+    ok &= n == 24u && step_cond(&TSEL->step[0]) == 6u;
     a[12] = 40; n = request(ED_STEP_SET, a, 13);
-    ok &= step_chance(&TSEL->step[0]) == 40u && !step_cond(&TSEL->step[0]) && host_wire[n - 2] == 0;
+    ok &= step_chance(&TSEL->step[0]) == 40u && !step_cond(&TSEL->step[0]) && host_wire[n - 4] == 0;
     a[12] = 100; a[15] = 10; n = request(ED_STEP_SET, a, 16);
     ok &= step_cond(&TSEL->step[0]) == COND_FILL;
     a[15] = 0; n = request(ED_STEP_SET, a, 16);
@@ -384,8 +386,21 @@ static int steps(void)
                  !request(ED_STEP_SET, a, 16) && !memcmp(&before, &TSEL->step[0], sizeof before));
     memcpy(a, (const uint8_t[]){3, 9, 1, 64, 0, 0, 0, ST_NOTE, 0, 99, 0, 0, 0, 100, 1, 8, 11}, 17);
     n = request(ED_TRACK_STEP, a, 17);
-    bad += check("TRACK_STEP sets the condition of any track (!FILL)", n == 23u && step_cond(&trk[3].step[9]) == COND_NFILL &&
-                 host_wire[n - 2] == 11);
+    bad += check("TRACK_STEP sets the condition of any track (!FILL)", n == 25u && step_cond(&trk[3].step[9]) == COND_NFILL &&
+                 host_wire[n - 4] == 11);
+    /* Phreak (INFO 4A 01 06): notes 5 and 6 after the condition (17 bytes); an editor of 4 notes keeps them */
+    memcpy(a, (const uint8_t[]){0, 6, 60, 63, 67, 70, ST_NOTE, 0, 100, 0, 0, 0, 100, 1, 8, 0, 74, 77}, 18);
+    n = request(ED_STEP_SET, a, 18);
+    ok = n == 24u && TSEL->step[0].n == 6u && TSEL->step[0].note[4] == 74 && TSEL->step[0].note[5] == 77 &&
+         host_wire[n - 3] == 74 && host_wire[n - 2] == 77 && host_wire[6] == 6;
+    a[1] = 4; a[2] = 62; n = request(ED_STEP_SET, a, 16);   /* (an editor of 4 notes: n 4, its notes 1..4) */
+    ok &= n == 24u && TSEL->step[0].n == 6u && TSEL->step[0].note[0] == 62 && TSEL->step[0].note[5] == 77;
+    a[1] = 2; n = request(ED_STEP_SET, a, 16);          /* (.. fewer notes: those) */
+    ok &= TSEL->step[0].n == 2u;
+    memcpy(a, (const uint8_t[]){1, 3, 6, 48, 52, 55, 59, ST_NOTE, 0, 99, 0, 0, 0, 100, 1, 8, 0, 62, 65}, 19);
+    n = request(ED_TRACK_STEP, a, 19);
+    ok &= n == 25u && trk[1].step[3].n == 6u && trk[1].step[3].note[5] == 65;
+    bad += check("Phreak: STEP_SET / TRACK_STEP with notes 5, 6 (6-note chords); an editor of 4 notes keeps them", ok);
     return bad;
 }
 

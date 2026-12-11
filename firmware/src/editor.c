@@ -106,6 +106,7 @@ static int16_t *ed_val(uint32_t i) { return i < P_COUNT ? &TSEL->p[i] : &song.g[
 static uint32_t ed_step_sig(const step_t *s)
 {
     return ((uint32_t)s->note[0] | (uint32_t)s->note[1] << 7 | (uint32_t)s->note[2] << 14 | (uint32_t)s->note[3] << 21) ^
+           ((uint32_t)s->note[4] * 0x2545F491u) ^ ((uint32_t)s->note[5] * 0x9E3779B9u) ^
            ((uint32_t)s->n << 28) ^ ((uint32_t)s->time * 0x9E3779B1u) ^ ((uint32_t)s->flags * 0x85EBCA6Bu) ^
            ((uint32_t)s->vel * 0xC2B2AE35u) ^ ((uint32_t)(s->hit | s->acc << 8) * 0x27D4EB2Fu) ^ ((uint32_t)s->probability * 0x165667B1u);
 }
@@ -252,11 +253,20 @@ static const param_desc_t *ed_desc(uint32_t scope, uint32_t id, int16_t **vp)
  * made valid. 8 bytes (an editor of before the grid): the hits stay; without the chance, the ratchet or the nudge
  * the step keeps its own (flags carry accent and slide only). 1.5.5 (#209, INFO 4B 01 0B): then the condition, 0 none,
  * 1..11 (core.h step_cond: it takes the chance's place). Without it a chance of 100 keeps the step's condition (an
- * editor that does not know them saw 100 there and writes it back); another chance replaces it */
+ * editor that does not know them saw 100 there and writes it back); another chance replaces it. Phreak (INFO 4A 01 06):
+ * then notes 5 and 6 (17 bytes). Without them a step keeps its notes 5, 6 while its count says it has them (an
+ * editor of 4 notes saw n 4 at most) */
 static void ed_step_put(step_t *st, const uint8_t *a, uint32_t na)
 {
-    uint32_t i;
-    st->n = (uint8_t)(a[0] > 4u ? 4u : a[0]);
+    uint32_t i, n = a[0];
+    if (na >= 17u) {
+        st->note[4] = a[15] & 0x7Fu;
+        st->note[5] = a[16] & 0x7Fu;
+    }
+    if (na >= 17u)
+        st->n = (uint8_t)(n > SNOTES ? SNOTES : n);
+    else if (n < 4u || st->n <= 4u)                     /* (an editor of 4 notes: its n 4 keeps notes 5, 6) */
+        st->n = (uint8_t)(n > 4u ? 4u : n);
     for (i = 0; i < 4u; i++)
         st->note[i] = a[1 + i] & 0x7Fu;
     st->time = (uint8_t)(a[5] > ST_REST ? ST_REST : a[5]);
@@ -272,7 +282,7 @@ static void ed_step_put(step_t *st, const uint8_t *a, uint32_t na)
     if (na >= 14u) step_set_nudge(st, (int32_t)(a[13] & 15u) - 8);
     ui.force = 1;
 }
-static void ed_step_reply(const step_t *st)              /* the same 15 bytes */
+static void ed_step_reply(const step_t *st)              /* the same 17 bytes */
 {
     uint32_t i;
     ed_b(st->n);
@@ -288,6 +298,8 @@ static void ed_step_reply(const step_t *st)              /* the same 15 bytes */
     ed_b(step_ratchet(st));
     ed_b((uint32_t)(step_nudge(st) + 8));
     ed_b(step_cond(st));                                 /* (1.5.5: the chance before it 100) */
+    ed_b(st->note[4]);                                   /* (Phreak: notes 5, 6) */
+    ed_b(st->note[5]);
 }
 
 /* a flash write from the editor while the transport runs: stop it first (the erase silences the audio and
@@ -357,8 +369,8 @@ static int ed_args_ok(uint32_t cmd, const uint8_t *a, uint32_t n)
         return n == 3u;
     case ED_STEP_SET:
         return n == 9u || n == 12u || (n == 13u && a[12] <= 100u) ||               /* notes only, or the complete grid extension, */
-               ((n == 14u || (n == 15u && a[14] <= 15u) || (n == 16u && a[14] <= 15u && a[15] <= NCOND)) &&
-                a[12] <= 100u && a[13] >= 1u && a[13] <= 4u);   /* its chance, its ratchet, its nudge (1.2), its
+               ((n == 14u || (n == 15u && a[14] <= 15u) || ((n == 16u || n == 18u) && a[14] <= 15u && a[15] <= NCOND)) &&
+                a[12] <= 100u && a[13] >= 1u && a[13] <= 4u);   /* (Phreak: 18, notes 5 and 6) */   /* its chance, its ratchet, its nudge (1.2), its
                                                                  * condition (1.5.5) */
     case ED_TRACK:
         return n <= 1u;
@@ -366,7 +378,7 @@ static int ed_args_ok(uint32_t cmd, const uint8_t *a, uint32_t n)
         return n == 1u || n == 4u;
     case ED_TRACK_STEP:
         return n == 2u || n == 10u || n == 13u || (n == 14u && a[13] <= 100u) ||
-               ((n == 15u || (n == 16u && a[15] <= 15u) || (n == 17u && a[15] <= 15u && a[16] <= NCOND)) &&
+               ((n == 15u || (n == 16u && a[15] <= 15u) || ((n == 17u || n == 19u) && a[15] <= 15u && a[16] <= NCOND)) &&
                 a[13] <= 100u && a[14] >= 1u && a[14] <= 4u);
     case ED_MOTION:
         return (n == 1u || (n == 2u && (a[1] == 2u || a[1] == 7u || a[1] == 8u)) || (n == 3u && a[1] == 1u && a[2] <= 1u) ||
@@ -446,7 +458,8 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(0x43); ed_b(1); ed_b(ML_N);   /* 1.5: MIDI LEARN's map (cmds 78, 79; editor_learn.c) */
         ed_b(0x4B); ed_b(1); ed_b(NCOND);   /* 1.5.5: a step's condition (1..11) after its nudge */
         ed_b(0x45); ed_b(1); ed_b(ED_PAL_N);   /* 1.6: CUSTOM, the user's palette: 5 colours (cmds 80, 81; editor_palette.c) */
-        ed_b(0x49); ed_b(1); ed_b(P_COUNT);   /* Phreak: the parameters' stable ids (cmd 82, param_ids.h) */
+        ed_b(0x4A); ed_b(1); ed_b(SNOTES);    /* Phreak: a step's notes 5 and 6 after its condition (6-note chords) */
+        ed_b(0x49); ed_b(1); ed_b(P_COUNT);   /* Phreak: the parameters' stable ids (cmd 82, param_ids.h); the last */
         break;
     case ED_PARAM_IDS:                                     /* -> P_COUNT, then each parameter's stable id: two 7-bit bytes,
                                                             * low then high (0..255; 127 127: none) */

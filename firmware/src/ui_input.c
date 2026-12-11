@@ -251,8 +251,8 @@ static uint32_t midi_leds(const track_t *t)
 static uint32_t play_leds(void)
 {
     const track_t *t = TSEL;
-    uint8_t s[4 + NLANE + 4];
-    uint32_t n = t->seq_n < 4u + NLANE ? t->seq_n : 4u + NLANE, i, k, note, used = 0, m = 0, hit;
+    uint8_t s[SNOTES + NLANE + 4];
+    uint32_t n = t->seq_n < SNOTES + NLANE ? t->seq_n : SNOTES + NLANE, i, k, note, used = 0, m = 0, hit;
     for (i = 0; i < n; i++)
         s[i] = t->seq_notes[i];
     if (t->arp_note)
@@ -289,7 +289,7 @@ static uint32_t step_leds(void)
         return 0;
     for (k = 0; k < 27u; k++) {
         note = kb_map(t, k);
-        for (i = 0; i < st->n && i < 4u; i++)
+        for (i = 0; i < st->n && i < SNOTES; i++)
             if (st->note[i] == note && !((used >> i) & 1u)) {
                 used |= 1u << i;
                 m |= 1u << k;
@@ -1131,7 +1131,7 @@ static void step_toggle(const track_t *t, step_t *st, const uint8_t *ch, uint32_
         st->n = 1;
         return;
     }
-    for (i = 0; i < n && st->n < 4u; i++) {
+    for (i = 0; i < n && st->n < SNOTES; i++) {
         for (j = 0; j < st->n && st->note[j] != ch[i]; j++)
             ;
         if (j == st->n)
@@ -1140,7 +1140,7 @@ static void step_toggle(const track_t *t, step_t *st, const uint8_t *ch, uint32_
 }
 
 /* SEQ step entry = step recording (armed and stopped, or explicitly STEP REC while playing), acid
- * style: the keys pressed together (POLY: up to 4 notes, MONO: the last one) become the cursor step; releasing all
+ * style: the keys pressed together (POLY: up to SNOTES notes, MONO: the last one) become the cursor step; releasing all
  * keys moves on one step (wrapping inside LEN). With CHRD on a key writes what it sounds, as live recording does:
  * POLY its chord, MONO the chord's root. MENU > CONTROL > CHORD ENTRY ADD (1.2, #155): each key adds its notes to
  * the cursor step or takes them out (step_toggle), one after another with one hand, and letting go moves nothing: the
@@ -1177,7 +1177,7 @@ static void seq_entry(uint32_t pressed)
             st->note[0] = ch[0];
             st->n = 1;
         } else {
-            for (i = 0; i < n && st->n < 4u; i++) {
+            for (i = 0; i < n && st->n < SNOTES; i++) {
                 for (j = 0; j < st->n && st->note[j] != ch[i]; j++)
                     ;
                 if (j == st->n)

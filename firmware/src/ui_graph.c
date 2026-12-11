@@ -133,11 +133,11 @@ static struct {
 } proll;
 static const uint8_t KEY_BLACK[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};
 
-static int32_t pr_note(const step_t *st, uint32_t j)   /* the step's note j (0..3), then its lane hits (-1: none) */
+static int32_t pr_note(const step_t *st, uint32_t j)   /* the step's note j (0..SNOTES-1), then its lane hits (-1: none) */
 {
-    if (j < 4u)
+    if (j < SNOTES)
         return j < st->n ? st->note[j] : -1;
-    return (st->hit >> (j - 4u)) & 1u ? DRUM_LANE_NOTE[j - 4u] : -1;
+    return (st->hit >> (j - SNOTES)) & 1u ? DRUM_LANE_NOTE[j - SNOTES] : -1;
 }
 static uint32_t pr_src(const track_t *t, uint32_t si, uint32_t len)   /* the step whose notes sound at si (NSTEP: none) */
 {
@@ -170,7 +170,7 @@ static void pr_follow(const track_t *t)
         return;
     for (i = 0; i < 16u && base + i < len; i++) {
         uint32_t s = pr_src(t, base + i, len);
-        for (j = 0; s < NSTEP && j < 4u + NLANE; j++) {
+        for (j = 0; s < NSTEP && j < SNOTES + NLANE; j++) {
             int32_t n = pr_note(&seq_steps(t)[s], j);
             if (n < 0)
                 continue;
@@ -212,12 +212,12 @@ static void pr_bars(const step_t *st, int32_t x, int32_t w, uint16_t c, int acc_
 {
     uint32_t j;
     int32_t ybot = PR_Y0 + PR_ROWS * PR_RH;
-    for (j = 0; j < 4u + NLANE; j++) {
+    for (j = 0; j < SNOTES + NLANE; j++) {
         int32_t n = pr_note(st, j), y;
         int acc;
         if (n < 0)
             continue;
-        acc = acc_all || (j >= 4u && ((st->acc >> (j - 4u)) & 1u));
+        acc = acc_all || (j >= SNOTES && ((st->acc >> (j - SNOTES)) & 1u));
         y = pr_row_y(n);
         if (*first < -1000)
             *first = y;
@@ -580,7 +580,8 @@ static uint32_t steps_hash(const track_t *t)
         h = (h ^ (st->note[0] + st->n * 128u + st->time * 1024u + st->flags * 4096u + st->note[1] * 65536u)) *
             16777619u;
         h = (h ^ (st->hit | (uint32_t)st->acc << 8 | (uint32_t)st->note[2] << 16 | (uint32_t)st->note[3] << 24)) * 16777619u;
-        h = (h ^ (st->vel | (uint32_t)st->probability << 8)) * 16777619u;   /* (1.5.1: DETAIL, the marks) */
+        h = (h ^ (st->vel | (uint32_t)st->probability << 8 | (uint32_t)st->note[4] << 16 | (uint32_t)st->note[5] << 24)) *
+            16777619u;   /* (1.5.1: DETAIL, the marks; Phreak: notes 5, 6) */
     }
     return h;
 }
@@ -793,10 +794,10 @@ static void graph_fm6env(const track_t *t, uint16_t c)
 }
 
 #if FELUCCA_STAB
-/* EDIT 4 F.ENV (Phreak, vfilt.c: STAB, CMPLX): the cutoff's path over a note, on the cutoff's scale (0..127, bottom to
- * top): from CUTOFF (a RAISE line) to CUTOFF + ENV in ATK (linear), back in DEC (exponential: no sustain); REL dim,
- * from the top: a note let go there. ENV - draws it downward, ENV 0 a flat line. Widths grow with the times (ATK
- * 4..54 px, DEC 8..128, REL 8..68). TYPE top left (OFF: the curve dim), CUTOFF and ENV top right */
+/* EDIT 4 F.ENV (Phreak, vfilt.c: STAB, CMPLX): the filter envelope's shape over the whole height: from the RAISE line
+ * (CUTOFF) up in ATK (linear), back in DEC (exponential: no sustain); REL dim, from the top: a note let go there. ENV -
+ * draws it downward; ENV 0 or TYPE OFF dim (it moves nothing). Widths grow with the times (ATK 4..54 px, DEC 8..128,
+ * REL 8..68). TYPE top left, CUTOFF and ENV (the depth) top right */
 static int fenv_page(const page_t *pg, const track_t *t)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
@@ -813,10 +814,13 @@ static void graph_fenv(const track_t *t, uint16_t c)
     int32_t a = 4 + p[VF_ATK] * 50 / 127, d = 8 + p[VF_DEC] * 120 / 127, r = 8 + p[VF_REL] * 60 / 127;
     int32_t x0 = 12, x1 = x0 + a, e = 32768;
     uint32_t ty = (uint32_t)p[VF_TYPE] < VF_NTYPE ? (uint32_t)p[VF_TYPE] : 0u;
-    uint16_t cc = ty == VF_OFF ? T_DIM : c;
+    uint16_t cc = ty == VF_OFF || !amt ? T_DIM : c;     /* (OFF, or ENV 0: the shape dim, nothing moves) */
     char b[24];
 #define FCY(v) (bot - clamp((v), 0, 127) * (bot - top) / 127)
-    pk = cut + amt * 127 / 63;                          /* (vf_cut: ENV 63 is + 127 at the top) */
+    /* the envelope's shape over the whole height (its depth: ENV, top right): up for ENV +, down for ENV - (CUTOFF
+     * the line it starts from); a high CUTOFF does not squeeze it */
+    pk = amt < 0 ? 0 : 127;
+    cut = amt < 0 ? 127 : 0;
     cv_rect(PANEL_X0, bot + 2, PANEL_W, 1, T_RAISE);
     cv_rect(x0, FCY(cut), 228 - x0, 1, T_RAISE);        /* CUTOFF */
     if (x1 + r < 228) {                                 /* REL: let go at the top */
@@ -846,7 +850,7 @@ static void graph_fenv(const track_t *t, uint16_t c)
 #undef FCY
     cv_text(10, 4 - GOY, &AF_S, N_VF_TYPE[ty], ty == VF_OFF ? T_DIM : T_MID);
     str_cpy(b, "CUT ", sizeof b);
-    fmt_int(b + str_len(b), cut);
+    fmt_int(b + str_len(b), p[VF_CUT]);
     str_cpy(b + str_len(b), "  ENV ", 7);
     if (amt > 0)
         str_cpy(b + str_len(b), "+", 2);

@@ -603,7 +603,7 @@ static void grid_own(step_t *s, uint32_t l)
             s->hit |= (uint8_t)(1u << l);
         else
             s->note[j++] = s->note[k];
-    for (k = j; k < 4u; k++)
+    for (k = j; k < SNOTES; k++)
         s->note[k] = 0;
     s->n = (uint8_t)j;
 }

@@ -502,7 +502,10 @@ const parse = {
   [CMD.STEP_GET](a) {
     const r = new Reader(a);
     const o = { index: r.b(), n: r.b(), notes: [r.b(), r.b(), r.b(), r.b()], time: r.b(), flags: r.b(), vel: r.b() };
-    return readHits(r, o);
+    readHits(r, o);
+    if (r.i + 4 <= a.length) { o.nudge = r.b(); o.cond = r.b(); o.notes.push(r.b(), r.b()); }   /* Phreak (INFO 4A 01 06): notes 5, 6 */
+    else o.n = Math.min(4, o.n);
+    return o;
   },
   [CMD.STEP_SET](a) { return parse[CMD.STEP_GET](a); },
   [CMD.PRESET](a) { const r = new Reader(a); return { engine: r.b(), preset: r.b() }; },
@@ -617,7 +620,7 @@ const req = {
   desc: (scope, id) => [CMD.DESC, [scope, id]],
   stepGet: (i) => [CMD.STEP_GET, [i]],
   stepSet: (i, st) => {
-    const n = Math.max(0, Math.min(4, st.n | 0));
+    const n = Math.max(0, Math.min(4, st.n | 0));   /* (4 notes: a step of 5 or 6 keeps its 5th and 6th, editor.c ed_step_put) */
     const notes = [0, 1, 2, 3].map((k) => (st.notes[k] | 0) & 0x7F);
     return [CMD.STEP_SET, [i, n, ...notes, Math.max(0, Math.min(2, st.time | 0)), st.flags & 3, (st.vel | 0) & 0x7F,
       ...(st.hit == null && st.chance == null ? [] : hitsEnc(st.hit | 0, st.acc | 0)),
@@ -1828,7 +1831,7 @@ function makeMockDevice(opt = {}) {
   const LFOX = () => [D("RATE", F.LFOHZ, 0, 127, 60), E("WAVE", LWAVE, 0), D("PHS", F.INT, 0, 127, 0), D("FADE", F.TIME, 0, 127, 0),
     E("SYNC", LSYNC, 0), E("TRIG", LTRIG, 0), E("POL", LPOL, 0), E("MODE", LMODE, 0), E("DEST", LDEST, 0), D("DEPTH", F.BIPCT, -64, 63, 0), E("STEP", LSTEP, 0)];
   TP.push(E("DEST", LDEST, 0), D("DEPTH", F.BIPCT, -64, 63, 0), E("STEP", LSTEP, 0), ...LFOX(), ...LFOX().slice(0, 6));
-  TP.push(E("CHRD", ["OFF", "DIA3", "DIA7", "MAJ", "MIN", "DOM7", "MAJ7", "MIN7", "SUS4", "POW"], 0),   /* the chord keys 81, 82 */
+  TP.push(E("CHRD", ["OFF", "DIA3", "DIA7", "MAJ", "MIN", "DOM7", "MAJ7", "MIN7", "SUS4", "POW", "DIA9", "DIA11", "MIN9", "MIN11", "MAJ9", "DOM9", "6/9", "M7#11"], 0),   /* the chord keys 81, 82 */
     E("VOIC", ["CLOSE", "OPEN", "INV1", "INV2", "+OCT"], 0));
   for (const l of ["KICK", "SNARE", "CLAP", "HATCL", "HATOP", "TOM", "RIM", "BELL"]) TP.push(D(l, F.PCT, 0, 127, 127));   /* 83..90: DRUM lane levels */
   TP.push(E("SYNC", LSYNC, 0),   /* 1.2: LFO 2 (91..93) */

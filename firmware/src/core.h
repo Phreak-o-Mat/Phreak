@@ -8,7 +8,9 @@
 #include <stdint.h>
 
 /* ------------------------------------------------------------ sizes --- */
-#define NVOICE 8                 /* voices per part, and the budget shared by all parts */
+#define NVOICE 8                 /* voices per part */
+#define VBUDGET 12               /* the voices of all parts sounding at once (Phreak: 12, Felucca's 8: a 6-note chord
+                                  * leaves room for the other parts) */
 #define NPART 4                  /* synth parts: tracks 1..4 */
 #define ML_N 64u                  /* MIDI LEARN's entries (midi_control.c, kept in the settings: favorites.c) */
 #define NPROJ 8u                 /* project slots A..H (project.c, storage.c ST_PROJ_SLOTS) */
@@ -168,8 +170,9 @@ enum { ST_NOTE, ST_TIE, ST_REST };
 #define SF_RATCH_SH 3u                   /* RATCH: the hits of a NOTE step - 1 (0..3: x1..x4, seq.c seq_ratchet); */
 #define SF_RATCH (3u << SF_RATCH_SH)     /* bits 3..4, so a user preset's pattern (flag 4 = tie) carries it too */
 #define NLANE 8                  /* drum lanes of a step (the DRUM engine's: eng_drum.c DRUM_LANE_NOTE) */
-typedef struct {                 /* acid-style step: up to 4 notes (POLY), time, accent, slide; drum hits */
-    uint8_t note[4];
+#define SNOTES 6                 /* a step's notes (Phreak: 6, a 6-note chord; Felucca's 4) */
+typedef struct {                 /* acid-style step: up to SNOTES notes (POLY), time, accent, slide; drum hits */
+    uint8_t note[SNOTES];
     uint8_t n;                   /* notes in use, 0 = empty */
     uint8_t time;                /* ST_NOTE / ST_TIE / ST_REST */
     uint8_t flags;               /* SF_ACCENT | SF_SLIDE | SF_RATCH */
@@ -287,7 +290,7 @@ typedef struct track {
     step_t step[NSTEP];
     uint32_t seq_pos;            /* q8 samples into the current step */
     uint16_t seq_idx;
-    uint8_t seq_notes[4 + NLANE];   /* sounding seq notes (the step's notes, then its hits) */
+    uint8_t seq_notes[SNOTES + NLANE];   /* sounding seq notes (the step's notes, then its hits) */
     uint8_t seq_n;
     uint8_t seq_hold;            /* last step slides: keep the notes until the next step */
     uint8_t slide_glide;         /* next legato note glides (slide) */
@@ -301,7 +304,7 @@ typedef struct track {
     uint32_t nd_early;           /* the next step plays early, at this seq_pos + 1 of this one (0: on its start) */
     uint8_t nd_fired;            /* that step + 1 once it played early (its start then plays nothing), 0 = none */
     /* live recording of held notes (seq.c rec_hold): the steps they are held into become TIEs */
-    uint8_t rh_n, rh_note[4];    /* recorded notes still held, 0 = none */
+    uint8_t rh_n, rh_note[SNOTES];   /* recorded notes still held, 0 = none */
     uint8_t rh_start;            /* the step they were recorded into */
     uint8_t rh_ties;             /* TIE steps written after it */
     uint8_t rh_last;             /* the last of them; rh_bak: what it held (an early release puts it back) */
@@ -323,15 +326,15 @@ typedef struct track {
     uint8_t lfo_wrap;            /* the LFO's phase wrapped this block: its S&H is drawn after the parts (voice.c) */
     uint32_t esync_k[3];         /* ATK's step, DEC's and REL's coefficient (Q16) this block (voice.c esync_coef) */
     uint8_t spread_on;           /* SPREAD this block (fx.c mix_part, voice.c track_render) */
-    uint8_t rsv_sz[11];          /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH grew it by 14, Phreak's LFOs) */
+    uint8_t rsv_sz[19];          /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH grew it by 14, Phreak's LFOs) */
 #else
-    uint8_t rsv_sz[8];          /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH took 2 of it; Phreak's LFOs) */
+    uint8_t rsv_sz[16];          /* (sizeof(track_t) a multiple of 16: below; 1.8's AFTERTOUCH took 2 of it; Phreak's LFOs) */
 #endif
     int16_t armp, aholdp;        /* P_AMODE / P_AHOLD as last seen by the ISR */
     /* engine switch (voice.c engine_block): the old engine's voices fade out, then it switches */
     uint8_t xf_on, xf;           /* fading; blocks of the fade still to render */
     int16_t pe_old[16];          /* P_E0..P_E15 of the sounding engine: the fade renders with these */
-    uint8_t xp_n, xp_note[4], xp_vel[4];   /* note-ons during the fade, played on the new engine */
+    uint8_t xp_n, xp_note[SNOTES], xp_vel[SNOTES];   /* note-ons during the fade, played on the new engine */
     /* modulation matrix (mod.c): MIDI performance controllers of the track's channel, 0..127 */
     uint8_t mw, at;              /* CC1 mod wheel, channel aftertouch */
     uint8_t ex_off;              /* 127 - CC11 expression (0: full, the MIDI default) */

@@ -52,11 +52,11 @@ static int projects(void)
     n = proj_pack(proj_ram[2], PROJ_STORE_MAX, &p);
     pos = blk_at(proj_ram[2], PB_STEPS) + 4u + 2u;          /* track 1's step 1 */
     proj_ram[2][pos + 9u] = 200;                            /* its velocity */
-    proj_ram[2][pos + 6u] = 6;                              /* its notes in use */
+    proj_ram[2][pos + 6u] = 9;                              /* its notes in use (Phreak: 6 at most) */
     proj_ram_len[2] = n;
     project_load(2);
-    bad += check("a stored slot loads bounded (velocity 200 -> inside 0..127, notes 6 -> 4)",
-                 trk[0].step[0].n == 4u && trk[0].step[0].note[0] == 60u && trk[0].step[0].vel <= 127u);
+    bad += check("a stored slot loads bounded (velocity 200 -> inside 0..127, notes 9 -> 6)",
+                 trk[0].step[0].n == SNOTES && trk[0].step[0].note[0] == 60u && trk[0].step[0].vel <= 127u);
     return bad;
 }
 

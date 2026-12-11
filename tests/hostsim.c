@@ -297,7 +297,7 @@ static int tracks_demo(const char *dir, const char *name, uint32_t solo)
     }
     fclose(w);
     if (solo)
-        return bmax > NVOICE;
+        return bmax > VBUDGET;
     {
         const step_t *s4 = &td->step[4], *l1 = &t3->step[1], *p14 = &t2->step[14];
         /* (DRUM: the clap goes into the grid, its lane's hit, seq.c; a sampled kit took it as a 4th note) */
@@ -311,8 +311,8 @@ static int tracks_demo(const char *dir, const char *name, uint32_t solo)
         printf("tracks: recording: MIDI ch 3 -> lead step 1 = %u (want 84) %s; keys -> pad step 14 = %u notes %u %u %s\n",
                l1->note[0], ok_lead ? "ok" : "FAIL", p14->n, p14->note[0], p14->note[1], ok_keys ? "ok" : "FAIL");
         printf("tracks: voices sounding at most %u (budget %u) %s; given up to another part %u; %u samples near full "
-               "scale\n", bmax, NVOICE, bmax <= NVOICE ? "ok" : "FAIL", voice_kills - kills0, clips);
-        fail = !ok_clap + !ok_lead + !ok_keys + (bmax > NVOICE) + (clips > 0);
+               "scale\n", bmax, VBUDGET, bmax <= VBUDGET ? "ok" : "FAIL", voice_kills - kills0, clips);
+        fail = !ok_clap + !ok_lead + !ok_keys + (bmax > VBUDGET) + (clips > 0);
     }
     return (int)fail;
 }
@@ -413,11 +413,14 @@ static int steal_test(const char *dir)
     for (f = 0; f < frames; f += CTL) {
         int32_t o[2 * CTL];
         uint32_t ms = f * 1000u / FS, k0 = voice_kills;
-        if (f == 0)
+        if (f == 0) {
             for (i = 0; i < 7u; i++)
                 trk_note_on(&trk[0], N1[i], 90);
+            for (i = 0; i < VBUDGET - NVOICE; i++)  /* (Phreak's budget of 12: part 4 holds the rest) */
+                trk_note_on(&trk[3], 36u + 5u * i, 90);
+        }
         if (f == FS / 2u / CTL * CTL)
-            trk_note_on(&trk[1], 74, 90);          /* 8: the budget is full */
+            trk_note_on(&trk[1], 74, 90);          /* VBUDGET: the budget is full */
         if (ms >= 1000u && ms % 500u == 0u && f % (FS / 2u) < CTL && ms < 3500u) {
             p = ms / 500u % 2u ? 1u : 2u;          /* parts 2, 3 in turn: each takes a voice */
             trk_note_on(&trk[p], 76u + ms / 250u, 90);
@@ -820,7 +823,7 @@ static int tracks_test(const char *dir)
                four_full / worst);
         printf("tracks: two VOICE parts, 4 + 4 voices (the heaviest 8 the budget allows): %.1f ns (%.2f x); "
                "no notes but the drums (buses, 3 idle parts): %.1f ns\n", two_voice, two_voice / worst, none);
-        if (bm > NVOICE || bm2 > NVOICE || bm3 > NVOICE)
+        if (bm > VBUDGET || bm2 > VBUDGET || bm3 > VBUDGET)
             fail++;
     }
     printf("tracks: %s\n", fail ? "FAILED" : "all checks ok");

@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Chord keys (firmware/src/chord.c; SCL > CHORD: CHRD, VOIC) against the real keyboard, MIDI IN, arp, recording
  * and voice code: the diatonic triads and sevenths of several scales and roots as music theory has them, the
- * fixed shapes, the voicings, at most 4 notes, the names, MONO plays the root, a key's or a MIDI note's release
+ * fixed shapes, the voicings, at most 6 notes (Phreak: DIA9 DIA11 MIN9 MIN11 MAJ9 DOM9 6/9 M7#11), the names, MONO plays the root, a key's or a MIDI note's release
  * ends exactly the notes it started (CHRD / VOIC changed while held too), shared notes, live recording writes the
  * chord into one step, the ARP gets the chord as held notes, QNT WHITE maps the key first, a kit (the DRUM engine,
  * SAMPLE PERC) ignores CHRD, MIDI OUT of the keys, and OFF plays exactly as before.
@@ -67,40 +67,40 @@ static int theory(void)
     uint32_t i;
     reset();
     t->p[P_CHRD] = CH_DIA3;
-    bad += check("C major DIA3 on D: D F A", chord_is(62, (const uint8_t[]){62, 65, 69, 0}));
-    bad += check("C major DIA3 on B: B D F (diminished)", chord_is(71, (const uint8_t[]){71, 74, 77, 0}));
+    bad += check("C major DIA3 on D: D F A", chord_is(62, (const uint8_t[]){62, 65, 69, 0, 0}));
+    bad += check("C major DIA3 on B: B D F (diminished)", chord_is(71, (const uint8_t[]){71, 74, 77, 0, 0}));
     t->p[P_CHRD] = CH_DIA7;
-    bad += check("C major DIA7 on G: G B D F", chord_is(67, (const uint8_t[]){67, 71, 74, 77}));
-    bad += check("C major DIA7 on C: C E G B", chord_is(60, (const uint8_t[]){60, 64, 67, 71}));
+    bad += check("C major DIA7 on G: G B D F", chord_is(67, (const uint8_t[]){67, 71, 74, 77, 0}));
+    bad += check("C major DIA7 on C: C E G B", chord_is(60, (const uint8_t[]){60, 64, 67, 71, 0}));
     for (i = 0, ok = 1; i < 7u; i++) {
         t->p[P_CHRD] = CH_DIA3; ok &= name_is(CMAJ[i], MAJ3[i]);
         t->p[P_CHRD] = CH_DIA7; ok &= name_is(CMAJ[i], MAJ7[i]);
     }
     bad += check("C major: C Dm Em F G Am Bdim, Cmaj7 Dm7 Em7 Fmaj7 G7 Am7 Bm7b5", ok);
     t->p[P_SCALE] = 2; t->p[P_ROOT] = 9; t->p[P_CHRD] = CH_DIA3;   /* A minor */
-    bad += check("A minor DIA3 on B: B D F", chord_is(71, (const uint8_t[]){71, 74, 77, 0}));
+    bad += check("A minor DIA3 on B: B D F", chord_is(71, (const uint8_t[]){71, 74, 77, 0, 0}));
     bad += check("A minor DIA3 on A: A C E (Am), on C: C E G, on E: E G B (Em)",
-                 chord_is(69, (const uint8_t[]){69, 72, 76, 0}) && chord_is(60, (const uint8_t[]){60, 64, 67, 0}) &&
-                 chord_is(64, (const uint8_t[]){64, 67, 71, 0}) && name_is(69, "Am") && name_is(64, "Em"));
+                 chord_is(69, (const uint8_t[]){69, 72, 76, 0, 0}) && chord_is(60, (const uint8_t[]){60, 64, 67, 0, 0}) &&
+                 chord_is(64, (const uint8_t[]){64, 67, 71, 0, 0}) && name_is(69, "Am") && name_is(64, "Em"));
     t->p[P_SCALE] = 7;                                             /* A harmonic minor */
     bad += check("A harmonic minor DIA3 on E: E G# B (E), on C: C E G# (Caug)",
-                 chord_is(64, (const uint8_t[]){64, 68, 71, 0}) && name_is(64, "E") &&
-                 chord_is(60, (const uint8_t[]){60, 64, 68, 0}) && name_is(60, "Caug"));
+                 chord_is(64, (const uint8_t[]){64, 68, 71, 0, 0}) && name_is(64, "E") &&
+                 chord_is(60, (const uint8_t[]){60, 64, 68, 0, 0}) && name_is(60, "Caug"));
     t->p[P_CHRD] = CH_DIA7;
     bad += check("A harmonic minor DIA7 on E: E G# B D (E7), on G#: G# B D F (G#dim7), on A: AmM7",
-                 chord_is(64, (const uint8_t[]){64, 68, 71, 74}) && name_is(64, "E7") && name_is(68, "G#dim7") &&
+                 chord_is(64, (const uint8_t[]){64, 68, 71, 74, 0}) && name_is(64, "E7") && name_is(68, "G#dim7") &&
                  name_is(69, "AmM7"));
     t->p[P_SCALE] = 1; t->p[P_ROOT] = 3;                           /* Eb major */
-    bad += check("Eb major DIA7 on Bb: Bb D F Ab (A#7)", chord_is(58, (const uint8_t[]){58, 62, 65, 68}) && name_is(58, "A#7"));
+    bad += check("Eb major DIA7 on Bb: Bb D F Ab (A#7)", chord_is(58, (const uint8_t[]){58, 62, 65, 68, 0}) && name_is(58, "A#7"));
     t->p[P_SCALE] = 3; t->p[P_ROOT] = 2; t->p[P_CHRD] = CH_DIA3;   /* D dorian */
     bad += check("D dorian DIA3 on D: Dm, on G: G (the major IV)", name_is(62, "Dm") && name_is(67, "G") &&
-                 chord_is(67, (const uint8_t[]){67, 71, 74, 0}));
+                 chord_is(67, (const uint8_t[]){67, 71, 74, 0, 0}));
     t->p[P_SCALE] = 1; t->p[P_ROOT] = 0;
-    bad += check("a key outside the scale: the scale note below (C# in C major: C)", chord_is(61, (const uint8_t[]){60, 64, 67, 0}));
+    bad += check("a key outside the scale: the scale note below (C# in C major: C)", chord_is(61, (const uint8_t[]){60, 64, 67, 0, 0}));
     t->p[P_SCALE] = 0; t->p[P_ROOT] = 7;                           /* CHR: the major scale of G */
     bad += check("CHR: the major scale of ROOT (G: on A, Am; on F#, F#dim)", name_is(69, "Am") && name_is(66, "F#dim"));
     t->p[P_SCALE] = 5; t->p[P_ROOT] = 0;                           /* C major pentatonic: every other note */
-    bad += check("pentatonic DIA3: in the scale (C E A: C6)", chord_is(60, (const uint8_t[]){60, 64, 69, 0}) && name_is(60, "C6"));
+    bad += check("pentatonic DIA3: in the scale (C E A: C6)", chord_is(60, (const uint8_t[]){60, 64, 69, 0, 0}) && name_is(60, "C6"));
     {   /* every scale, root, mode: every note in the scale */
         uint32_t s, r, n, k, note;
         uint8_t out[CHORD_MAX];
@@ -125,25 +125,25 @@ static int shapes_voicings(void)
     int bad = 0, ok;
     track_t *t = &trk[0];
     reset();
-    t->p[P_CHRD] = CH_MAJ; bad += check("MAJ on C4: C E G", chord_is(60, (const uint8_t[]){60, 64, 67, 0}) && name_is(60, "C"));
-    t->p[P_CHRD] = CH_MIN; bad += check("MIN: C Eb G (Cm)", chord_is(60, (const uint8_t[]){60, 63, 67, 0}) && name_is(60, "Cm"));
-    t->p[P_CHRD] = CH_DOM7; bad += check("DOM7: C E G Bb (C7)", chord_is(60, (const uint8_t[]){60, 64, 67, 70}) && name_is(60, "C7"));
-    t->p[P_CHRD] = CH_MAJ7; bad += check("MAJ7: C E G B (Cmaj7)", chord_is(60, (const uint8_t[]){60, 64, 67, 71}) && name_is(60, "Cmaj7"));
-    t->p[P_CHRD] = CH_MIN7; bad += check("MIN7: C Eb G Bb (Cm7)", chord_is(60, (const uint8_t[]){60, 63, 67, 70}) && name_is(60, "Cm7"));
-    t->p[P_CHRD] = CH_SUS4; bad += check("SUS4: C F G (Csus4)", chord_is(60, (const uint8_t[]){60, 65, 67, 0}) && name_is(60, "Csus4"));
-    t->p[P_CHRD] = CH_POW; bad += check("POW: C G C (C5)", chord_is(60, (const uint8_t[]){60, 67, 72, 0}) && name_is(60, "C5"));
+    t->p[P_CHRD] = CH_MAJ; bad += check("MAJ on C4: C E G", chord_is(60, (const uint8_t[]){60, 64, 67, 0, 0}) && name_is(60, "C"));
+    t->p[P_CHRD] = CH_MIN; bad += check("MIN: C Eb G (Cm)", chord_is(60, (const uint8_t[]){60, 63, 67, 0, 0}) && name_is(60, "Cm"));
+    t->p[P_CHRD] = CH_DOM7; bad += check("DOM7: C E G Bb (C7)", chord_is(60, (const uint8_t[]){60, 64, 67, 70, 0}) && name_is(60, "C7"));
+    t->p[P_CHRD] = CH_MAJ7; bad += check("MAJ7: C E G B (Cmaj7)", chord_is(60, (const uint8_t[]){60, 64, 67, 71, 0}) && name_is(60, "Cmaj7"));
+    t->p[P_CHRD] = CH_MIN7; bad += check("MIN7: C Eb G Bb (Cm7)", chord_is(60, (const uint8_t[]){60, 63, 67, 70, 0}) && name_is(60, "Cm7"));
+    t->p[P_CHRD] = CH_SUS4; bad += check("SUS4: C F G (Csus4)", chord_is(60, (const uint8_t[]){60, 65, 67, 0, 0}) && name_is(60, "Csus4"));
+    t->p[P_CHRD] = CH_POW; bad += check("POW: C G C (C5)", chord_is(60, (const uint8_t[]){60, 67, 72, 0, 0}) && name_is(60, "C5"));
     t->p[P_CHRD] = CH_MIN; t->p[P_SCALE] = 1;
-    bad += check("a fixed shape ignores the scale (MIN on D# in C major: D# F# A#)", chord_is(63, (const uint8_t[]){63, 66, 70, 0}));
+    bad += check("a fixed shape ignores the scale (MIN on D# in C major: D# F# A#)", chord_is(63, (const uint8_t[]){63, 66, 70, 0, 0}));
     t->p[P_CHRD] = CH_MAJ;
-    t->p[P_VOIC] = VC_OPEN; bad += check("OPEN: C G E (1-5-3)", chord_is(60, (const uint8_t[]){60, 67, 76, 0}));
-    t->p[P_VOIC] = VC_INV1; bad += check("INV1: E G C", chord_is(60, (const uint8_t[]){64, 67, 72, 0}));
-    t->p[P_VOIC] = VC_INV2; bad += check("INV2: G C E", chord_is(60, (const uint8_t[]){67, 72, 76, 0}));
-    t->p[P_VOIC] = VC_BASS; bad += check("+OCT: C3 C E G", chord_is(60, (const uint8_t[]){48, 60, 64, 67}));
+    t->p[P_VOIC] = VC_OPEN; bad += check("OPEN: C G E (1-5-3)", chord_is(60, (const uint8_t[]){60, 67, 76, 0, 0}));
+    t->p[P_VOIC] = VC_INV1; bad += check("INV1: E G C", chord_is(60, (const uint8_t[]){64, 67, 72, 0, 0}));
+    t->p[P_VOIC] = VC_INV2; bad += check("INV2: G C E", chord_is(60, (const uint8_t[]){67, 72, 76, 0, 0}));
+    t->p[P_VOIC] = VC_BASS; bad += check("+OCT: C3 C E G", chord_is(60, (const uint8_t[]){48, 60, 64, 67, 0}));
     t->p[P_CHRD] = CH_MAJ7;
-    bad += check("+OCT of a seventh: C3 C E B (the fifth dropped, 4 notes)", chord_is(60, (const uint8_t[]){48, 60, 64, 71}));
-    t->p[P_VOIC] = VC_OPEN; bad += check("OPEN seventh: C G B E", chord_is(60, (const uint8_t[]){60, 67, 71, 76}));
-    t->p[P_VOIC] = VC_INV1; bad += check("INV1 seventh: E G B C", chord_is(60, (const uint8_t[]){64, 67, 71, 72}));
-    t->p[P_VOIC] = VC_INV2; bad += check("INV2 seventh: G B C E", chord_is(60, (const uint8_t[]){67, 71, 72, 76}));
+    bad += check("+OCT of a seventh: C3 C E B (the fifth dropped, 4 notes)", chord_is(60, (const uint8_t[]){48, 60, 64, 71, 0}));
+    t->p[P_VOIC] = VC_OPEN; bad += check("OPEN seventh: C G B E", chord_is(60, (const uint8_t[]){60, 67, 71, 76, 0}));
+    t->p[P_VOIC] = VC_INV1; bad += check("INV1 seventh: E G B C", chord_is(60, (const uint8_t[]){64, 67, 71, 72, 0}));
+    t->p[P_VOIC] = VC_INV2; bad += check("INV2 seventh: G B C E", chord_is(60, (const uint8_t[]){67, 71, 72, 76, 0}));
     t->p[P_CHRD] = CH_POW; t->p[P_VOIC] = VC_INV1;
     bad += check("INV1 of POW: G C (the doubled root once)", chord_is(60, (const uint8_t[]){67, 72, 0}));
     {   /* every mode, voicing and note: 1..4 notes, ascending, each once, inside 0..127; the name fits */
@@ -163,10 +163,38 @@ static int shapes_voicings(void)
                         for (k = 1; k < n; k++) ok &= out[k] > out[k - 1u];
                         for (k = 0; k < n; k++) ok &= out[k] <= 127u;
                         chord_name(b, (uint32_t)r, mask);
-                        ok &= str_len(b) >= 1u && str_len(b) <= 7u;
+                        if (str_len(b) < 1u || str_len(b) > 9u || n < 1u || n > CHORD_MAX)
+                            printf("  scale %u CHRD %u VOIC %u note %u: %u notes, %s\n", s, c, v, note, n, b);
+                        ok &= str_len(b) >= 1u && str_len(b) <= 9u;
                     }
-        bad += check("every scale x CHRD x VOIC x note: 1..4 notes, ascending, once each, 0..127, a name", ok);
+        bad += check("every scale x CHRD x VOIC x note: 1..6 notes, ascending, once each, 0..127, a name", ok);
     }
+    /* Phreak: the chords of 5 and 6 notes */
+    t->p[P_VOIC] = VC_CLOSE; t->p[P_SCALE] = 1; t->p[P_ROOT] = 0;
+    t->p[P_CHRD] = CH_MIN9; bad += check("MIN9: C Eb G Bb D (Cm9)", chord_is(60, (const uint8_t[]){60, 63, 67, 70, 74, 0}) && name_is(60, "Cm9"));
+    t->p[P_CHRD] = CH_MIN11; bad += check("MIN11: C Eb G Bb D F (Cm11)", chord_is(60, (const uint8_t[]){60, 63, 67, 70, 74, 77}) && name_is(60, "Cm11"));
+    t->p[P_CHRD] = CH_MAJ9; bad += check("MAJ9: C E G B D (Cmaj9)", chord_is(60, (const uint8_t[]){60, 64, 67, 71, 74, 0}) && name_is(60, "Cmaj9"));
+    t->p[P_CHRD] = CH_DOM9; bad += check("DOM9: C E G Bb D (C9)", chord_is(60, (const uint8_t[]){60, 64, 67, 70, 74, 0}) && name_is(60, "C9"));
+    t->p[P_CHRD] = CH_69; bad += check("6/9: C E G A D (C6/9)", chord_is(60, (const uint8_t[]){60, 64, 67, 69, 74, 0}) && name_is(60, "C6/9"));
+    t->p[P_CHRD] = CH_M7S11; bad += check("M7#11: C E G B D F# (Cmaj9#11: the ninth is in it)", chord_is(60, (const uint8_t[]){60, 64, 67, 71, 74, 78}) && name_is(60, "Cmaj9#11"));
+    t->p[P_CHRD] = CH_DIA9; bad += check("DIA9 in C major: on C C E G B D (Cmaj9), on D D F A C E (Dm9)",
+                                         chord_is(60, (const uint8_t[]){60, 64, 67, 71, 74, 0}) && name_is(60, "Cmaj9") &&
+                                         chord_is(62, (const uint8_t[]){62, 65, 69, 72, 76, 0}) && name_is(62, "Dm9"));
+    t->p[P_CHRD] = CH_DIA11; bad += check("DIA11 in C major: on D D F A C E G (Dm11), on G G B D F A C (G11)",
+                                          chord_is(62, (const uint8_t[]){62, 65, 69, 72, 76, 79}) && name_is(62, "Dm11") &&
+                                          chord_is(67, (const uint8_t[]){67, 71, 74, 77, 81, 84}) && name_is(67, "G11"));
+    t->p[P_SCALE] = 2;                                  /* (a minor scale: DIA11 on its root a minor eleventh) */
+    bad += check("DIA11 in C minor on C: C Eb G Bb D F (Cm11)", chord_is(60, (const uint8_t[]){60, 63, 67, 70, 74, 77}) && name_is(60, "Cm11"));
+    t->p[P_SCALE] = 1;
+    t->p[P_CHRD] = CH_MIN9; t->p[P_VOIC] = VC_BASS;
+    bad += check("+OCT of MIN9: C3 C Eb G Bb D (6 notes)", chord_is(60, (const uint8_t[]){48, 60, 63, 67, 70, 74}));
+    t->p[P_CHRD] = CH_MIN11;
+    bad += check("+OCT of MIN11: C3 C Eb Bb D F (the fifth dropped, 6 notes)", chord_is(60, (const uint8_t[]){48, 60, 63, 70, 74, 77}));
+    t->p[P_VOIC] = VC_OPEN;
+    bad += check("OPEN MIN11: C G Bb D Eb F (the third an octave up)", chord_is(60, (const uint8_t[]){60, 67, 70, 74, 75, 77}));
+    t->p[P_VOIC] = VC_INV1;
+    bad += check("INV1 MIN11: Eb G Bb D F C", chord_is(60, (const uint8_t[]){63, 67, 70, 72, 74, 77}));
+    t->p[P_VOIC] = VC_CLOSE;
     t->p[P_CHRD] = CH_OFF;
     bad += check("OFF: the note alone", chord_is(61, (const uint8_t[]){61, 0}));
     return bad;
@@ -247,8 +275,29 @@ static int arp_rec(void)
     t->p[P_CHRD] = CH_MAJ7; t->p[P_VOIC] = VC_BASS;
     t->seq_idx = 4;
     key_down(K_C4);
-    bad += check("  a 4-note voicing: 4 notes in the step (the most a step holds)", t->step[4].n == 4u && t->step[4].note[0] == 48);
+    bad += check("  a 4-note voicing: 4 notes in the step", t->step[4].n == 4u && t->step[4].note[0] == 48);
     key_up(K_C4);
+    t->p[P_CHRD] = CH_MIN11; t->p[P_VOIC] = VC_CLOSE;   /* Phreak: 6 notes a step */
+    t->seq_idx = 6;
+    key_down(K_C4);
+    bad += check("  MIN11: all 6 notes in the step, all 6 sound", t->step[6].n == 6u && t->step[6].note[0] == 60 &&
+                 t->step[6].note[5] == 77 && ngated(t) >= 6u);
+    key_up(K_C4);
+    {   /* the step through a project (PHR1) and a user preset's pattern: 6 notes back */
+        static uint8_t buf[PROJ_STORE_MAX];
+        static project_t q1, q2;
+        uint32_t len;
+        step_t keep = t->step[6];
+        up_rec_t r;
+        project_capture(&q1);
+        len = proj_pack(buf, sizeof buf, &q1);
+        bad += check("  a project keeps the 6 notes (PHR1 round trip)", len && proj_import(&q2, buf, (int)len) &&
+                     !memcmp(&q2.t[0].step[6], &keep, sizeof keep));
+        memset(&r, 0, sizeof r);
+        t->step[0] = keep;
+        up_pat_from(&r, t->step);
+        bad += check("  a user preset's pattern keeps them (UP_NOTES 6)", r.note[0][0] == 60 && r.note[0][5] == 77);
+    }
     song.rec = 0; song.playing = 0;
     t->p[P_VOICE] = V_MONO; t->p[P_CHRD] = CH_DIA3; t->p[P_VOIC] = VC_CLOSE;
     song.rec = 1; song.playing = 1; t->seq_idx = 8;

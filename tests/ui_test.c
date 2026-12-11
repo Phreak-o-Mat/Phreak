@@ -3997,19 +3997,20 @@ static int test_step_preview_chord_entry(void)
     ok = t->step[3].n == 1u && t->step[3].note[0] == kb_map(t, 7) && t->step[3].time == ST_NOTE && ui.cursor == 3u;
     tap_k(11); tap_k(14);
     ok &= t->step[3].n == 3u && t->step[3].note[1] == kb_map(t, 11) && t->step[3].note[2] == kb_map(t, 14) && ui.cursor == 3u;
-    tap_k(16); tap_k(18);
-    ok &= t->step[3].n == 4u && t->step[3].note[3] == kb_map(t, 16) && ui.cursor == 3u;   /* (a 5th: no room) */
-    bad += check("#155 ADD: keys one after another build the cursor step's chord (up to 4), the cursor stays", ok);
+    tap_k(16); tap_k(18); tap_k(19); tap_k(21);
+    ok &= t->step[3].n == SNOTES && t->step[3].note[3] == kb_map(t, 16) && t->step[3].note[5] == kb_map(t, 19) &&
+          ui.cursor == 3u;                              /* (a 7th: no room; Phreak: 6 notes a step) */
+    bad += check("#155 ADD: keys one after another build the cursor step's chord (up to 6), the cursor stays", ok);
     tap_k(11);
-    ok = t->step[3].n == 3u && t->step[3].note[0] == kb_map(t, 7) && t->step[3].note[1] == kb_map(t, 14) &&
+    ok = t->step[3].n == 5u && t->step[3].note[0] == kb_map(t, 7) && t->step[3].note[1] == kb_map(t, 14) &&
          t->step[3].note[2] == kb_map(t, 16) && ui.cursor == 3u;
-    tap_k(18);
-    ok &= t->step[3].n == 4u && t->step[3].note[3] == kb_map(t, 18);
+    tap_k(21);
+    ok &= t->step[3].n == 6u && t->step[3].note[5] == kb_map(t, 21);
     bad += check("#155 ADD: a key whose note is there takes it out (the others keep their order); then there is room", ok);
     turn(EN_K1, 2);
     tap_k(9);
     ok = ui.cursor == 5u && t->step[5].n == 2u && t->step[5].note[0] == 50u && t->step[5].note[1] == kb_map(t, 9) &&
-         t->step[3].n == 4u && !t->step[4].n;
+         t->step[3].n == 6u && !t->step[4].n;
     tap_k(9);
     ok &= t->step[5].n == 1u && t->step[5].note[0] == 50u && t->step[5].time == ST_NOTE;
     turn(EN_K1, -1);

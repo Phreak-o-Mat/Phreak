@@ -389,7 +389,7 @@ static uint32_t clk_pos = CLK_START, clk_step;  /* samples into the 1/16 step, t
 static volatile uint8_t cin_left, cin_total;    /* the count-in's beats still to come (0: none), of how many */
 static volatile uint32_t cin_pos;               /* samples into its beat playing */
 static uint8_t cin_flush;                       /* the count-in ended in this block: record what was kept */
-static uint8_t cin_note[NTRK][4], cin_vel[NTRK][4], cin_n[NTRK], cin_up[NTRK];   /* kept notes; cin_up bit k: let go */
+static uint8_t cin_note[NTRK][SNOTES], cin_vel[NTRK][SNOTES], cin_n[NTRK], cin_up[NTRK];   /* kept notes; cin_up bit k: let go */
 static int seq_counting(void) { return cin_left != 0u; }
 static uint32_t click_beat_len(void) { return 4u * div_samples(2); }   /* DIV 2: 1/16 */
 static int click_wanted(void)                  /* CLICK REC: while a track is armed (not in a song: no recording) */
@@ -562,7 +562,7 @@ static void rec_note(track_t *t, uint32_t note, uint32_t vel)
             for (k = 0; k < s->n && s->note[k] != note; k++)
                 ;
             if (k == s->n) {
-                if (s->n < 4u)
+                if (s->n < SNOTES)
                     s->n++;
                 s->note[s->n - 1u] = (uint8_t)note;
             }
@@ -590,7 +590,7 @@ static void rec_note(track_t *t, uint32_t note, uint32_t vel)
     for (k = 0; k < s->n && s->note[k] != note; k++)
         ;
     if (k == s->n) {
-        if (s->n < 4u)
+        if (s->n < SNOTES)
             s->n++;
         s->note[s->n - 1u] = (uint8_t)note;
     }
@@ -604,7 +604,7 @@ static void rec_note(track_t *t, uint32_t note, uint32_t vel)
         if (t->rskip_idx != idx)
             t->rskip_n = 0;
         t->rskip_idx = (uint8_t)idx;
-        if (t->rskip_n < 4u)
+        if (t->rskip_n < SNOTES)
             t->rskip[t->rskip_n++] = (uint8_t)note;
     }
     if (!t->rh_n || t->rh_start != idx) {           /* a new hold (one in another step ends) */
@@ -614,7 +614,7 @@ static void rec_note(track_t *t, uint32_t note, uint32_t vel)
     }
     for (k = 0; k < t->rh_n && t->rh_note[k] != note; k++)
         ;
-    if (k == t->rh_n && t->rh_n < 4u)
+    if (k == t->rh_n && t->rh_n < SNOTES)
         t->rh_note[t->rh_n++] = (uint8_t)note;      /* a chord: held until its last key is up */
 }
 
@@ -658,7 +658,7 @@ static void rec_release(track_t *t, uint32_t note)
         t->step[t->rh_last] = t->rh_bak;            /* released early in it: not held into this step */
 }
 
-/* a note into armed track t in the count-in's last eighth: kept for step 1 (cin_flush); once each, 4 per track */
+/* a note into armed track t in the count-in's last eighth: kept for step 1 (cin_flush); once each, SNOTES a track */
 static __attribute__((noinline)) void cin_keep(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t i = trk_index(t), k;
@@ -667,7 +667,7 @@ static __attribute__((noinline)) void cin_keep(track_t *t, uint32_t note, uint32
     for (k = 0; k < cin_n[i] && cin_note[i][k] != note; k++)
         ;
     if (k == cin_n[i]) {
-        if (k == 4u)
+        if (k == SNOTES)
             return;
         cin_n[i]++;
     }
@@ -1002,7 +1002,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     uint32_t len = t->p[P_SLEN] ? (uint32_t)t->p[P_SLEN] : 1u;
     uint32_t next_tie = seq_steps(t)[(idx + 1u) % len].time == ST_TIE;
     uint32_t hits = step_ratchet(s);
-    uint8_t nn[4 + NLANE], vv[4 + NLANE];           /* the notes it plays: its notes, then its hits */
+    uint8_t nn[SNOTES + NLANE], vv[SNOTES + NLANE];           /* the notes it plays: its notes, then its hits */
     uint32_t m = 0, sk = 0;
     /* QNT SEQ: the step's notes (not the lane hits) snap to the scale as they play; never on a drum kit, the slices
      * or another engine that maps the keys itself. SEQ+T (#218): moved by TRN first, as the keys are. seq_notes keeps
@@ -1033,7 +1033,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         if (!(skip & SEQ_REP))
             t->rat_left = (uint8_t)(hits - 1u);
     }
-    for (i = 0; i < s->n && i < 4u; i++) {
+    for (i = 0; i < s->n && i < SNOTES; i++) {
         uint32_t x = s->note[i];
         if (qseq) {                                 /* QNT SEQ: onto the scale now; two notes snapping */
             x = (uint32_t)clamp(scale_snap(t, (int32_t)x + qtrn), 0, 127);   /* together play once */

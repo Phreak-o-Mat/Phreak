@@ -216,10 +216,10 @@ int main(void)
     a.t[2].engine = 4;                               /* (a removed engine's number: ENG_GONE) */
     n = proj_pack(st, sizeof st, &a);
     pos = blk_at(st, PB_STEPS) + 4u + 2u;
-    st[pos + 6u] = 6; st[pos + 7u] = 9; st[pos + 9u] = 200; st[pos + 12u] = 120;
-    ok = proj_import(&b, st, (int)n) && b.t[0].p[P_LEVEL] == TP[P_LEVEL].max && b.t[0].step[0].n == 4u &&
+    st[pos + 6u] = 9; st[pos + 7u] = 9; st[pos + 9u] = 200; st[pos + 12u] = 120;
+    ok = proj_import(&b, st, (int)n) && b.t[0].p[P_LEVEL] == TP[P_LEVEL].max && b.t[0].step[0].n == SNOTES &&
          b.t[0].step[0].time == ST_REST && b.t[0].step[0].vel <= 127u && !b.t[0].step[0].acc && !b.t[0].step[0].probability;
-    bad += check("values past their ranges come back inside them (LEVEL, notes 6, time 9, velocity 200, chance 120)", ok);
+    bad += check("values past their ranges come back inside them (LEVEL, notes 9 (6 at most), time 9, velocity 200, chance 120)", ok);
     bad += check("a removed engine (SAMPLE .. PHYS): ANALOG, its defaults, its steps and mix kept",
                  b.t[2].engine == 0u && b.t[2].preset == 0u && b.t[2].p[P_E0] == param_desc_of(0, P_E0)->def &&
                  b.t[2].p[P_LEVEL] == a.t[2].p[P_LEVEL] && !memcmp(b.t[2].step, a.t[2].step, sizeof a.t[2].step));

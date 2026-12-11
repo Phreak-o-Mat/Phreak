@@ -17,7 +17,7 @@
  *   PB_MIDI       MIDI IN TRACK's channel of each track (NTRK bytes, song.mch)
  *   PB_TRACK + k  u8 engine, u8 preset, then (u8 stable id, i16 value) a parameter (param_ids.h: an id never moves,
  *                never returns for another parameter)
- *   PB_STEPS + k  u8 the record's size (PROJ_STEP_REC), u8 steps (NSTEP), then a record a step: notes[6] (today 4
+ *   PB_STEPS + k  u8 the record's size (PROJ_STEP_REC), u8 steps (NSTEP), then a record a step: notes[6] (Phreak: all 6
  *                used: n <= 4), n, time, flags (accent slide ratchet nudge), vel, hit, acc, probability. A larger
  *                record (more fields at its end) reads its first PROJ_STEP_REC bytes
  *   PB_MOTION     u8 on, u8 reserved, then (u8 place, u8 flags (bit 0: a lock), u8 stable id, i8 value) a record
@@ -140,7 +140,7 @@ static uint32_t proj_pack(uint8_t *out, uint32_t max, const project_t *q)
         for (i = 0; i < NSTEP; i++) {
             const step_t *s = &d->step[i];
             for (j = 0; j < 6u; j++)
-                pw_u8(&w, j < 4u ? s->note[j] : 0u);
+                pw_u8(&w, j < SNOTES ? s->note[j] : 0u);
             pw_u8(&w, s->n); pw_u8(&w, s->time); pw_u8(&w, s->flags); pw_u8(&w, s->vel);
             pw_u8(&w, s->hit); pw_u8(&w, s->acc); pw_u8(&w, s->probability);
         }
@@ -182,9 +182,9 @@ static void proj_steps(step_t *s)            /* a loaded sequence stays inside i
 {
     uint32_t i, j;
     for (i = 0; i < NSTEP; i++) {
-        if (s[i].n > 4u) s[i].n = 4;
+        if (s[i].n > SNOTES) s[i].n = SNOTES;
         if (s[i].time > ST_REST) s[i].time = ST_REST;
-        for (j = 0; j < 4u; j++) s[i].note[j] &= 127u;
+        for (j = 0; j < SNOTES; j++) s[i].note[j] &= 127u;
         s[i].acc &= s[i].hit;
     }
 }
@@ -273,9 +273,9 @@ static int proj_import(project_t *q, const void *buf, int n)
             for (i = 0; i < ns; i++) {
                 const uint8_t *r = d + 2u + rec * i;
                 step_t *s = &tr->step[i];
-                for (j = 0; j < 4u; j++)
+                for (j = 0; j < 6u; j++)
                     s->note[j] = r[j] & 127u;
-                s->n = r[6] <= 4u ? r[6] : 4u;           /* (6 notes: Phreak's chords, later) */
+                s->n = r[6] <= SNOTES ? r[6] : SNOTES;   /* (Phreak: 6-note chords) */
                 s->time = r[7] <= ST_REST ? r[7] : ST_REST;
                 s->flags = r[8]; s->vel = r[9] & 127u; s->hit = r[10]; s->acc = r[11] & r[10];
                 s->probability = r[12] < COND_FIRST + NCOND ? r[12] : 0u;

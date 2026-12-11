@@ -145,7 +145,7 @@ static void up_pat_from(up_rec_t *r, const step_t *st)   /* the first 16 steps -
     for (i = 0; i < 16u; i++) {
         memset(r->note[i], 0, UP_NOTES);
         if (st[i].time == ST_NOTE)
-            for (j = 0; j < st[i].n && j < 4u && j < UP_NOTES; j++)
+            for (j = 0; j < st[i].n && j < SNOTES && j < UP_NOTES; j++)
                 r->note[i][j] = st[i].note[j];
         r->flags[i] = st[i].time == ST_TIE ? 4u : (uint8_t)(st[i].flags & ~SF_NUDGE);   /* (no nudge: 4 is the tie here) */
         up_pat_norm(r->note[i], &r->flags[i]);
@@ -516,12 +516,12 @@ static void up_pat_load(track_t *t, uint32_t k)
             load_grid16(t, n0, r->flags);
         else {
             load_pat16(t, n0, r->flags);
-            for (i = 0; i < 16u; i++) {                 /* the chord's other notes (up to 4 a step today) */
+            for (i = 0; i < 16u; i++) {                 /* the chord's other notes (up to 6 a step) */
                 step_t *s = &t->step[i];
                 uint32_t j;
                 if (s->time != ST_NOTE || drum_track(t))
                     continue;
-                for (j = 1; j < 4u && r->note[i][j]; j++)
+                for (j = 1; j < SNOTES && j < UP_NOTES && r->note[i][j]; j++)
                     s->note[j] = r->note[i][j];
                 s->n = (uint8_t)j;
             }
