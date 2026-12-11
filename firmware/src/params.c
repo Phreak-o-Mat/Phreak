@@ -21,7 +21,9 @@ static const char *const N_LSTEP[] = {"OFF", "2", "3", "4", "6", "8", "12", "16"
 static const uint8_t LSTEP_N[10] = {0, 2, 3, 4, 6, 8, 12, 16, 24, 32};
 /* Phreak: CHORD GEN, each track's chord generator (cgen.c): its settings, not track parameters (the editor protocol's
  * 127 are taken): the sequencer's, kept by the project (project.c PB_CGEN) */
-enum { CG_ON, CG_RATE, CG_DENS, CG_DJVU, CG_SPRD, CG_BIAS, CG_LEN, CG_ROOT, CG_OCT, CG_LOCK, CG_VLEAD, CG_JIT, CG_N };
+enum { CG_ON, CG_RATE, CG_DENS, CG_DJVU, CG_SPRD, CG_BIAS, CG_LEN, CG_ROOT, CG_OCT, CG_LOCK, CG_VLEAD, CG_JIT,
+       CG_CDET,                                  /* (SCL > CHORD 2: each POLY tone detuned, voice.c voice_start) */
+       CG_N };
 static const char *const N_CGRATE[] = {"1/16", "1/8", "1/4", "1/2", "1/1", "2BAR", "4BAR"};
 static const uint8_t CGRATE_Q[7][2] = {{1, 4}, {1, 2}, {1, 1}, {2, 1}, {4, 1}, {8, 1}, {16, 1}};   /* quarters */
 static const char *const N_CGON[] = {"OFF", "ON"};
@@ -540,6 +542,8 @@ static const page_t PAGES[] = {
     {"CHORUS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_CRATE, G_CDEPTH, 0xFF, 0xFF}},     /* TYPE: ROOM / SPRING / HALL */
     {"SCL", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, P_SCALE, P_QUANT, P_TRANS}},
     {"CHORD", FAM_SCL, SC_TRACK, GR_CHORD, {P_CHRD, P_VOIC, 0xFF, 0xFF}},   /* SCL again: the chord keys (chord.c) */
+    {"CHORD 2", FAM_SCL, SC_CGEN, GR_CHORD, {CG_CDET, 0xFF, 0xFF, 0xFF}},   /* Phreak: the tones' detune (a CHORD GEN
+                                                                             * setting's array: the track's, the project's) */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
     {"EDIT 3", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E8, P_E9, P_E10, P_E11}},     /* Phreak: an engine with EDIT 9..12 */
@@ -595,6 +599,7 @@ static const param_desc_t CGP[CG_N] = {        /* (the defaults: the browser pro
     [CG_LOCK] = PE("SEQ", N_CGLOCK, 0),
     [CG_VLEAD] = PE("VLEAD", N_CGON, 0),
     [CG_JIT] = PD("JIT", F_PCT, 0, 127, 0),
+    [CG_CDET] = PD("DTUNE", F_PCT, 0, 127, 0),   /* (the track's chord tones: up to +-20 cents each, 0 none) */
 };
 static int16_t cg_set[NTRK][CG_N];   /* each track's (cgen.c cgen_defaults at power-on and for a project without them) */
 

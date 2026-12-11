@@ -265,7 +265,8 @@ static int proj_import(project_t *q, const void *buf, int n)
             if (len < 2u) return 0;
             nc = d[0]; nl = d[1]; rec = 2u * nc + nl;
             if (2u + rec * NTRK != len) return 0;
-            if (nc < CG_N || nl < CG_MEM) nc = nl = 0;   /* (the first test layout, 10 settings and 16 degrees: skipped) */
+            if (nc < 12u || nl < CG_MEM) nc = nl = 0;    /* (the first test layout, 10 settings and 16 degrees: skipped;
+                                                          * 12, before CHORD 2's DTUNE: read, DTUNE 0) */
             for (t = 0; t < NTRK; t++) {
                 const uint8_t *r = d + 2u + rec * t;
                 for (i = 0; i < nc && i < CG_N; i++)

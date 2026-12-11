@@ -238,6 +238,30 @@ int main(void)
            q2.t[0].cg[CG_DENS] == CGP[CG_DENS].def);
     }
 
+    {   /* SCL > CHORD 2 DTUNE (CG_CDET): a chord's tones each their own small detune; 0: none (as before) */
+        uint8_t out[CHORD_MAX];
+        uint32_t nn, j, distinct = 1, maxf = 0, z = 1;
+        fresh(); stop();
+        nn = chord_build(&trk[0], 60, out);
+        for (j = 0; j < nn; j++) trk_note_on(&trk[0], out[j], 100);
+        for (j = 0; j < NVOICE; j++) z &= !trk[0].v[j].active || trk[0].v[j].fine == 0;
+        for (j = 0; j < nn; j++) trk_note_off(&trk[0], out[j]);
+        for (j = 0; j < 400u; j++) events_block(CTL);
+        cg_set[0][CG_CDET] = 127;
+        for (j = 0; j < nn; j++) trk_note_on(&trk[0], out[j], 100);
+        for (j = 0; j < NVOICE; j++) {
+            uint32_t k2, f = (uint32_t)abs(trk[0].v[j].fine);
+            if (!trk[0].v[j].active || !trk[0].v[j].gate) continue;
+            maxf = f > maxf ? f : maxf;
+            for (k2 = j + 1u; k2 < NVOICE; k2++)
+                distinct &= !(trk[0].v[k2].active && trk[0].v[k2].gate && trk[0].v[k2].fine == trk[0].v[j].fine);
+        }
+        printf("    DIA7 with DTUNE 100 %%: %u tones, the widest %u / 4096 (~%u cents)\n", nn, maxf, maxf * 100u / 237u);
+        ck("CHORD 2 DTUNE: 0 none; 100 %: each tone its own detune, at most ~20 cents", z && nn == 4u && distinct &&
+           maxf > 20u && maxf <= 48u);
+        for (j = 0; j < nn; j++) trk_note_off(&trk[0], out[j]);
+    }
+
     printf(bad_cg ? "cgen tests FAILED\n" : "cgen tests passed\n");
     return bad_cg != 0;
 }

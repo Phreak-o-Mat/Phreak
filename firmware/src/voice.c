@@ -462,6 +462,10 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         v->env_out = 0;
         v->side = t->sp_alt;                            /* SPREAD: left, right, left .. (UNISON: mono_play); a */
         t->sp_alt ^= 1u;                                /* sounding voice keeps its side (no jump) */
+    }
+    if (trk_vmode(t) == V_POLY && cg_set[(t - trk) % NTRK][CG_CDET]) {   /* (Phreak) SCL > CHORD 2 DTUNE: each voice */
+        static const int8_t CDP[NVOICE] = {0, 7, -7, 4, -4, 10, -10, 2};   /* its own offset (tenths of the most: */
+        v->fine = CDP[(v - t->v) % NVOICE] * cg_set[(t - trk) % NTRK][CG_CDET] * 47 / 1270;   /* +-20 cents) */
     }                                                   /* sounding: the attack starts from the current level */
     e->note_on(t, v);
     if (sounding && !e->sampled) {                     /* retrigger / steal: keep phases and filter */

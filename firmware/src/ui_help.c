@@ -61,6 +61,7 @@ static const struct { const char *title, *hint; } HELP_PAGE[] = {
     {"DETAIL", "[PRESETS]STEP[K1]CHANCE, 1:4, FILL"},   /* (1.5.5: the conditions past 100 %) */
     {"DLY 2", "[K1]PING PONG[K3]SAT: RUNAWAY"},   /* (Phreak: the dub delay) */
     {"AUTOMATION", "[K1]ROW[OCT+]DO[EDIT]DELETE"},
+    {"CHORD 2", "[K1]DETUNE THE TONES[SCL]PAGES"},   /* (Phreak: the chord tones' detune) */
     {"CHORD GEN", "[OCT+]ROLL[OCT-]LOCK[K3]DENSITY"},   /* (Phreak: the track's chord generator) */
     {"CHORD GEN 2", "[OCT+]ROLL[OCT-]LOCK[K4]ROOT"},
     {"CHORD GEN 3", "[OCT+]ROLL[OCT-]LOCK[K3]VOICE LEAD"},
