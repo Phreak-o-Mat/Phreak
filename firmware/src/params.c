@@ -21,7 +21,7 @@ static const char *const N_LSTEP[] = {"OFF", "2", "3", "4", "6", "8", "12", "16"
 static const uint8_t LSTEP_N[10] = {0, 2, 3, 4, 6, 8, 12, 16, 24, 32};
 /* Phreak: CHORD GEN, each track's chord generator (cgen.c): its settings, not track parameters (the editor protocol's
  * 127 are taken): the sequencer's, kept by the project (project.c PB_CGEN) */
-enum { CG_ON, CG_RATE, CG_SPRD, CG_BIAS, CG_DJVU, CG_LEN, CG_DENS, CG_JIT, CG_OCT, CG_VLEAD, CG_N };
+enum { CG_ON, CG_RATE, CG_DENS, CG_DJVU, CG_SPRD, CG_BIAS, CG_LEN, CG_ROOT, CG_OCT, CG_LOCK, CG_VLEAD, CG_JIT, CG_N };
 static const char *const N_CGRATE[] = {"1/16", "1/8", "1/4", "1/2", "1/1", "2BAR", "4BAR"};
 static const uint8_t CGRATE_Q[7][2] = {{1, 4}, {1, 2}, {1, 1}, {2, 1}, {4, 1}, {8, 1}, {16, 1}};   /* quarters */
 static const char *const N_CGON[] = {"OFF", "ON"};
@@ -564,9 +564,9 @@ static const page_t PAGES[] = {
     {"AUTOMATION", FAM_SEQ, SC_TRACK, GR_EVENTS, {0xFF, 0xFF, 0xFF, 0xFF}},  /* the locks, events, CHANCE and RATCH as a
                                                                              * list, PLAY and CLEAR (ui_events.c) */
     /* Phreak: CHORD GEN, each track's chord generator (cgen.c), after its sequencer */
-    {"CHORD GEN", FAM_SEQ, SC_CGEN, GR_CGEN, {CG_ON, CG_RATE, CG_SPRD, CG_BIAS}},
-    {"CHORD GEN 2", FAM_SEQ, SC_CGEN, GR_CGEN, {CG_DJVU, CG_LEN, CG_DENS, CG_JIT}},
-    {"CHORD GEN 3", FAM_SEQ, SC_CGEN, GR_CGEN, {CG_OCT, CG_VLEAD, 0xFF, 0xFF}},
+    {"CHORD GEN", FAM_SEQ, SC_CGEN, GR_CGEN, {CG_ON, CG_RATE, CG_DENS, CG_DJVU}},
+    {"CHORD GEN 2", FAM_SEQ, SC_CGEN, GR_CGEN, {CG_SPRD, CG_BIAS, CG_LEN, CG_ROOT}},
+    {"CHORD GEN 3", FAM_SEQ, SC_CGEN, GR_CGEN, {CG_OCT, CG_LOCK, CG_VLEAD, CG_JIT}},
     /* HOME's pages (1.2): HOME tapped on HOME the MIXER (up to 1.1.5 GLO's; LEVEL PAN REV MUTE), again CLOCK (up to 1.1.5
      * GLO > GLOBAL; its TUNE is MENU > AUDIO's now), again HOME (ui.c home_tap) */
     {"MIXER", FAM_TRK, SC_TRK, GR_TRK, {0, 1, 2, 3}},
@@ -575,17 +575,20 @@ static const page_t PAGES[] = {
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
 static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..3) KNOB 2..4 edit */
 
-static const param_desc_t CGP[CG_N] = {
+static const char *const N_CGLOCK[] = {"FREE", "LOCK"};
+static const param_desc_t CGP[CG_N] = {        /* (the defaults: the browser prototype's) */
     [CG_ON] = PE("GEN", N_CGON, 0),
-    [CG_RATE] = PE("RATE", N_CGRATE, 4),
-    [CG_SPRD] = PD("SPRD", F_INT, 0, 127, 48),
-    [CG_BIAS] = PD("BIAS", F_BIPCT, -64, 63, 0),
-    [CG_DJVU] = PD("DJVU", F_INT, 0, 127, 0),
+    [CG_RATE] = PE("RATE", N_CGRATE, 0),
+    [CG_DENS] = PD("DENS", F_PCT, 0, 127, 57),
+    [CG_DJVU] = PD("DJVU", F_PCT, 0, 127, 89),
+    [CG_SPRD] = PD("SPRD", F_PCT, 0, 127, 57),
+    [CG_BIAS] = PD("BIAS", F_PCT, 0, 127, 51),
     [CG_LEN] = PD("LEN", F_INT, 1, 16, 8),
-    [CG_DENS] = PD("DENS", F_PCT, 0, 127, 127),
-    [CG_JIT] = PD("JIT", F_PCT, 0, 127, 0),
+    [CG_ROOT] = PD("ROOT", F_NOTE, 0, 11, 0),   /* (the track's ROOT itself: page_desc) */
     [CG_OCT] = PD("OCT", F_INT, -2, 2, 0),
-    [CG_VLEAD] = PE("VLEAD", N_CGON, 1),
+    [CG_LOCK] = PE("SEQ", N_CGLOCK, 0),
+    [CG_VLEAD] = PE("VLEAD", N_CGON, 0),
+    [CG_JIT] = PD("JIT", F_PCT, 0, 127, 0),
 };
 static int16_t cg_set[NTRK][CG_N];   /* each track's (cgen.c cgen_defaults at power-on and for a project without them) */
 
@@ -601,6 +604,10 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return 0;
     }
     if (pg->scope == SC_CGEN) {
+        if (id == CG_ROOT) {                         /* GRUNDTON: the track's ROOT (its scale stays its own) */
+            *valp = &trk[song.sel % NTRK].p[P_ROOT];
+            return &TP[P_ROOT];
+        }
         *valp = id < CG_N ? &cg_set[song.sel % NTRK][id] : 0;
         return id < CG_N ? &CGP[id] : 0;
     }

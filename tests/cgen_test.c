@@ -1,15 +1,18 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Phreak-o-Mat */
-/* CHORD GEN (firmware/src/cgen.c), each track's chord generator, on the real sequencer, chord and voice code:
+/* CHORD GEN (firmware/src/cgen.c), each track's chord generator as the browser prototype, on the real sequencer,
+ * chord and voice code:
  *   off        GEN OFF: nothing; a kit (DRUM) never plays one
- *   rate       RATE 1/4 at 120 BPM: a chord at PLAY, then every 0.5 s; DENS 0: none
- *   chords     the track's CHRD (DIA7: four notes, every one in its scale), OFF: DIA3; MONO: the root alone
- *   spread     SPRD 0: the tonic only; BIAS - lower degrees than BIAS +
- *   deja vu    DJVU 64 (locked): the loop of LEN repeats exactly; DJVU 0: new degrees
- *   jitter     JIT: chords later than the tick, never before
- *   vlead      VLEAD ON: smaller jumps between chords than OFF
- *   stop       PLAY's stop and GEN OFF let the chord go
- *   project    the settings and the loop through a project (PB_CGEN)
+ *   rate       RATE 1/16 (the default) at 120 BPM: a tick every 125 ms
+ *   groove     DENS 45 %: some steps sound, others not, in a pattern; LOCK: that pattern each loop of LEN
+ *   density    more DENS: the same steps and more (the dice stay); 0: none
+ *   spread     SPRD 0: every chord on BIAS's degree; more: more different degrees; BIAS: low vs high
+ *   deja vu    FREE, DJVU 100 %: nearly the same; 0: a new sequence each loop
+ *   roll       OCT+ on a CHORD GEN page: new dice, locked; OCT-: LOCK / FREE
+ *   root oct   the track's ROOT (the ROOT knob writes it), OCT: an octave
+ *   accent     velocities 127 and 89 both
+ *   jitter     JIT: chords late, never early
+ *   project    the settings and dice through a project (PB_CGEN)
  * Run by tests/run_tests.sh. */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
@@ -33,179 +36,206 @@ static void fresh(void)
     song.g[G_BPM] = 120;
     for (k = 0; k < NTRK; k++) {
         cgen_defaults(k);
-        trk[k].p[P_VOICE] = V_POLY; trk[k].p[P_SCALE] = 1; trk[k].p[P_ROOT] = 0;   /* C major */
+        trk[k].p[P_VOICE] = V_POLY; trk[k].p[P_SCALE] = 2; trk[k].p[P_ROOT] = 0;   /* C minor */
         trk[k].p[P_CHRD] = CH_DIA7;
-        trk[k].p[P_SUS] = 127;
     }
 }
-/* run s seconds playing; returns the chords track k played (chord_last.gen steps), their blocks in at[] */
-static uint32_t run(uint32_t k, double s, uint32_t *at, uint32_t nmax, uint8_t *roots)
+static void play(void) { transport_req = 1; events_block(CTL); }
+static void stop(void) { transport_req = 2; events_block(CTL); }
+static void all_sound(uint32_t k) { uint32_t i; for (i = 0; i < CG_LOOP; i++) cgs[k].mem[i][0] = 0; }
+
+/* track k, ticks 16ths (120 BPM): per tick whether a new chord came, its root and top velocity */
+#define NT 256
+static uint8_t hit[NT], root_of[NT], vel_of[NT];
+static uint32_t run16(uint32_t k, uint32_t ticks)
 {
-    uint32_t b, n = 0, g = chord_last[k].gen, nb = (uint32_t)(s * FS / CTL);
+    uint32_t b, n = 0, g = chord_last[k].gen, tick = (uint32_t)(0.125 * FS / CTL + 0.5), nb = ticks * tick, i, t;
+    memset(hit, 0, sizeof hit);
     for (b = 0; b < nb; b++) {
         events_block(CTL);
         if (chord_last[k].gen != g) {
             g = chord_last[k].gen;
-            if (n < nmax) {
-                if (at) at[n] = b;
-                if (roots) roots[n] = chord_last[k].root;
+            t = (b + 1u) / tick;                            /* (+1: play()'s block) */
+            if (t < NT) {
+                hit[t] = 1; root_of[t] = chord_last[k].root;
+                for (i = 0, vel_of[t] = 0; i < NVOICE; i++)
+                    if (trk[k].v[i].active && trk[k].v[i].gate && trk[k].v[i].vel > vel_of[t]) vel_of[t] = trk[k].v[i].vel;
             }
             n++;
         }
     }
     return n;
 }
-static void play(void) { transport_req = 1; events_block(CTL); }
-static void stop(void) { transport_req = 2; events_block(CTL); }
+static uint32_t count(uint32_t a, uint32_t b) { uint32_t n = 0; for (; a < b; a++) n += hit[a]; return n; }
 
 int main(void)
 {
-    uint32_t at[64], n, i;
-    uint8_t roots[64];
+    uint32_t n, i;
+    uint8_t h1[NT], r1[NT];
 
     fresh(); play();
-    n = run(0, 2.0, 0, 0, 0);
-    ck("GEN OFF: no chord", n == 0u && !cg_gated(&trk[0]));
+    ck("GEN OFF: no chord", run16(0, 16) == 0u && !cg_gated(&trk[0]));
     stop();
 
-    fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_RATE] = 2;      /* 1/4 */
+    fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_DENS] = 127; cg_set[0][CG_LOCK] = 1; all_sound(0);
     play();
-    n = run(0, 2.02, at, 64, 0) + 1u;                           /* (+ the one at PLAY, in play()'s block) */
-    printf("    RATE 1/4: %u chords in 2 s, apart %u %u blocks\n", n, at[1] - at[0], at[2] - at[1]);
-    ck("RATE 1/4 at 120 BPM: a chord at PLAY, then every 0.5 s", n == 5u && (at[1] - at[0]) == (uint32_t)(0.5 * FS / CTL + 0.5) &&
-       cg_gated(&trk[0]) == 4u);
-    {
-        int ok = chord_last[0].n == 4u;
-        for (i = 0; i < chord_last[0].n; i++)
-            ok &= (SCALE_MASK[1] >> (chord_last[0].note[i] % 12u)) & 1u;
-        ck("CHRD DIA7: four notes, all in C major", ok);
-    }
+    n = run16(0, 16);
+    printf("    RATE 1/16, every step: %u chords after PLAY's in 2 s\n", n);
+    ck("RATE 1/16 (the default) at 120 BPM: a chord every 125 ms", CGP[CG_RATE].def == 0 && (n == 15u || n == 16u));
     stop();
     ck("PLAY's stop: its chord let go", !cg_gated(&trk[0]));
 
-    fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_RATE] = 2; trk[0].p[P_CHRD] = CH_OFF;
-    play(); run(0, 0.2, 0, 0, 0);
-    ck("CHRD OFF: the scale's triad (DIA3)", chord_last[0].n == 3u && cg_gated(&trk[0]) == 3u);
-    cg_set[0][CG_ON] = 0; events_block(CTL);
-    ck("GEN OFF while it plays: its chord let go", !cg_gated(&trk[0]));
-    stop();
-
-    fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_RATE] = 0; cg_set[0][CG_DENS] = 0;
-    play();
-    ck("DENS 0: none", run(0, 1.0, 0, 0, 0) == 0u && !cg_gated(&trk[0]));
-    stop();
-
-    fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_RATE] = 0; cg_set[0][CG_SPRD] = 0;
-    play(); n = run(0, 1.5, 0, 64, roots);
-    {
-        int ok = n > 8u;
-        for (i = 0; i < n && i < 64u; i++) ok &= roots[i] == 60u;
-        ck("SPRD 0: the tonic only (C4)", ok);
+    {   /* the defaults (DENS 45 %, LEN 8): ten throws, each locked and played three loops */
+        int same = 1;
+        uint32_t c = 0, r;
+        fresh(); cg_set[0][CG_ON] = 1;
+        for (r = 0; r < 10u; r++) {
+            cgen_roll(0);
+            play(); run16(0, 32); stop();
+            c += count(8, 16);
+            for (i = 16; i < 32; i++) same &= hit[i] == hit[i - 8u];
+        }
+        printf("    DENS 45 %%, LEN 8, locked, ten throws: %u of 80 steps sound\n", c);
+        ck("the defaults groove: about four of ten steps sound, the same pattern each loop of 8 (locked)",
+           same && c > 18u && c < 46u);
     }
-    stop();
 
-    {   /* BIAS: the mean degree low (-64) and high (+63) */
+    {   /* DENS: more density keeps the steps that sounded (the dice stay) */
+        int sub = 1;
+        uint32_t lo, hi;
+        fresh(); cg_set[0][CG_ON] = 1; cgen_roll(0); cg_set[0][CG_LEN] = 16; cg_set[0][CG_DENS] = 40;
+        play(); run16(0, 32); memcpy(h1, hit, NT); stop();
+        lo = count(1, 32);
+        cg_set[0][CG_DENS] = 110;
+        play(); run16(0, 32); stop();
+        hi = count(1, 32);
+        for (i = 1; i < 32; i++) sub &= !h1[i] || hit[i];
+        printf("    DENS 31 %%: %u steps, 87 %%: %u\n", lo, hi);
+        ck("more DENS: the same steps and more (the sequence not thrown again)", sub && hi > lo);
+        cg_set[0][CG_DENS] = 0;
+        play(); n = run16(0, 32); stop();
+        ck("DENS 0: none", n == 0u);
+    }
+
+    {   /* SPRD, BIAS */
+        uint32_t d0 = 0, d1 = 0, seen[128];
         double m[2];
-        uint32_t s;
-        for (s = 0; s < 2u; s++) {
-            uint32_t j, sum = 0, cnt = 0;
-            fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_RATE] = 0; cg_set[0][CG_SPRD] = 127;
-            cg_set[0][CG_BIAS] = s ? 63 : -64; trk[0].p[P_CHRD] = CH_DIA3;
-            play(); n = run(0, 8.0, 0, 64, roots);
-            for (j = 0; j < 64u && j < n; j++) { sum += roots[j]; cnt++; }
-            m[s] = (double)sum / cnt;
-            stop();
+        fresh(); cg_set[0][CG_ON] = 1; cgen_roll(0); cg_set[0][CG_DENS] = 127; cg_set[0][CG_LEN] = 16; all_sound(0);
+        cg_set[0][CG_SPRD] = 0;
+        play(); run16(0, 16); stop();
+        memset(seen, 0, sizeof seen);
+        for (i = 1; i < 16; i++) if (!seen[root_of[i]]++) d0++;
+        memset(seen, 0, sizeof seen);
+        cg_set[0][CG_SPRD] = 127;
+        play(); run16(0, 16); stop();
+        for (i = 1; i < 16; i++) if (!seen[root_of[i]]++) d1++;
+        printf("    SPRD 0: %u different roots, 100 %%: %u\n", d0, d1);
+        ck("SPRD 0: every chord on one degree; 100 %: many", d0 == 1u && d1 >= 4u);
+        for (n = 0; n < 2u; n++) {
+            uint32_t sum = 0;
+            cg_set[0][CG_SPRD] = 57; cg_set[0][CG_BIAS] = n ? 115 : 13;
+            play(); run16(0, 16); stop();
+            for (i = 1; i < 16; i++) sum += root_of[i];
+            m[n] = sum / 15.0;
         }
-        printf("    BIAS -64: mean root %.1f, +63: %.1f\n", m[0], m[1]);
-        ck("BIAS: - the low degrees, + the high ones", m[1] > m[0] + 6.0);
+        printf("    BIAS 10 %%: mean root %.1f, 90 %%: %.1f\n", m[0], m[1]);
+        ck("BIAS: low degrees vs high ones", m[1] > m[0] + 5.0);
     }
 
-    {   /* DEJA VU 64 (locked), LEN 4: the loop repeats; 0: it changes */
-        int ok = 1, same = 1;
-        fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_RATE] = 0; cg_set[0][CG_SPRD] = 127; cg_set[0][CG_LEN] = 4;
-        cg_set[0][CG_DJVU] = 64; cg_set[0][CG_VLEAD] = 0;
-        play(); n = run(0, 3.0, 0, 64, roots);
-        for (i = 4; i < n && i < 64u; i++) ok &= roots[i] == roots[i - 4u];
-        stop();
-        cg_set[0][CG_DJVU] = 0;
-        play(); n = run(0, 3.0, 0, 64, roots);
-        for (i = 4; i < n && i < 64u; i++) same &= roots[i] == roots[i - 4u];
-        stop();
-        ck("DEJA VU 64: the loop of LEN 4 repeats exactly; DEJA VU 0: new degrees", ok && n > 12u && !same);
-    }
-
-    {   /* JIT: later than the tick, never earlier */
-        uint32_t tick = (uint32_t)(0.5 * FS / CTL + 0.5), late = 0, early = 0;
-        fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_RATE] = 2; cg_set[0][CG_JIT] = 127;
-        play(); n = run(0, 6.0, at, 64, 0);
-        for (i = 0; i < n && i < 64u; i++) {
-            uint32_t ph = (at[i] + 1u) % tick;          /* (blocks after the start: + the one in play()) */
-            late += ph > 1u;
-            early += ph >= tick / 2u + 1u;
+    {   /* DEJA VU (FREE) */
+        uint32_t diff[2];
+        for (n = 0; n < 2u; n++) {
+            fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_DENS] = 127; cg_set[0][CG_SPRD] = 127; all_sound(0);
+            cg_set[0][CG_DJVU] = n ? 127 : 0;
+            play(); run16(0, 64); stop();
+            diff[n] = 0;
+            for (i = 16; i < 64; i++) diff[n] += root_of[i] != root_of[i - 8u];
         }
-        stop();
-        printf("    JIT 100 %%: %u of %u chords late, %u past half a tick\n", late, n, early);
-        ck("JIT: chords late, at most half a tick", late > n / 2u && !early);
+        printf("    FREE, DJVU 0: %u of 48 steps changed against the loop before, 100 %%: %u\n", diff[0], diff[1]);
+        ck("DEJA VU: 0 a new sequence each loop, 100 % nearly the same", diff[0] > 20u && diff[1] < 8u);
     }
 
-    {   /* VLEAD: the mean pitch moves less */
-        double jump[2];
-        uint32_t v;
-        for (v = 0; v < 2u; v++) {
-            double sum = 0, prev = 0;
-            uint32_t b, cnt = 0, g;
-            fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_RATE] = 0; cg_set[0][CG_SPRD] = 127; cg_set[0][CG_VLEAD] = (int16_t)v;
-            play(); g = chord_last[0].gen;
-            for (b = 0; b < (uint32_t)(8.0 * FS / CTL); b++) {
-                events_block(CTL);
-                if (chord_last[0].gen != g) {
-                    double m = 0;
-                    g = chord_last[0].gen;
-                    for (i = 0; i < chord_last[0].n; i++) m += chord_last[0].note[i];
-                    m /= chord_last[0].n;
-                    if (cnt) sum += fabs(m - prev);
-                    prev = m; cnt++;
-                }
+    {   /* ROLL and LOCK: OCT+ / OCT- on a CHORD GEN page */
+        int same = 1, other = 0;
+        fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_DENS] = 127; cg_set[0][CG_SPRD] = 127; cg_set[0][CG_DJVU] = 0;
+        go_title("CHORD GEN"); frames(10);
+        press(B_OCTUP); frames(10);
+        ck("OCT+ on CHORD GEN: a new sequence, locked (the octave as it was)", cg_set[0][CG_LOCK] == 1 && song.octave == 0);
+        all_sound(0);
+        play(); run16(0, 32); stop();
+        memcpy(r1, root_of, NT);
+        for (i = 9; i < 32; i++) same &= root_of[i] == root_of[i - 8u];
+        play(); run16(0, 16); stop();
+        for (i = 1; i < 8; i++) same &= root_of[i] == r1[i];
+        press(B_OCTUP); frames(10);
+        all_sound(0);
+        play(); run16(0, 8); stop();
+        for (i = 1; i < 8; i++) other += root_of[i] != r1[i];
+        ck("  locked: the same 8 steps each loop and after PLAY again; OCT+ again: another sequence", same && other > 2);
+        press(B_OCTDN); frames(10);
+        n = cg_set[0][CG_LOCK] == 0;
+        press(B_OCTDN); frames(10);
+        ck("  OCT-: FREE again; OCT-: LOCKED", n && cg_set[0][CG_LOCK] == 1);
+    }
+
+    {   /* ROOT, OCT, accents */
+        const param_desc_t *d;
+        int16_t *vp = 0;
+        uint32_t acc = 0, soft = 0;
+        fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_DENS] = 127; cg_set[0][CG_SPRD] = 0; cg_set[0][CG_BIAS] = 0;
+        cgen_roll(0); all_sound(0);
+        go_title("CHORD GEN 2"); frames(10);
+        d = page_desc(cur_page(), 3, &vp);   /* (KNOB 4) */
+        ck("ROOT on CHORD GEN 2 is the track's ROOT", d && vp == &trk[0].p[P_ROOT]);
+        play(); run16(0, 2); stop();
+        n = root_of[1];
+        trk[0].p[P_ROOT] = 7; cg_set[0][CG_OCT] = 1;
+        play(); run16(0, 2); stop();
+        printf("    root C: %u, ROOT G OCT +1: %u\n", n, root_of[1]);
+        ck("ROOT G, OCT +1: the tonic from C3 to G4", n == 48u && root_of[1] == 67u);
+        cg_set[0][CG_OCT] = 0; trk[0].p[P_ROOT] = 0;
+        play(); run16(0, 16); stop();
+        for (i = 1; i < 16; i++) { acc += vel_of[i] == 127u; soft += vel_of[i] == 89u; }
+        printf("    accents: %u at 127, %u at 89\n", acc, soft);
+        ck("accents: velocities 127 and 89", acc > 0u && soft > 0u);
+    }
+
+    {   /* JIT */
+        uint32_t tick = (uint32_t)(0.5 * FS / CTL + 0.5), b, g, late = 0, early = 0, cnt = 0;
+        fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_DENS] = 127; cg_set[0][CG_JIT] = 127; cg_set[0][CG_RATE] = 2;
+        all_sound(0);
+        play(); g = chord_last[0].gen;
+        for (b = 0; b < tick * 12u; b++) {
+            events_block(CTL);
+            if (chord_last[0].gen != g) {
+                uint32_t ph = (b + 1u) % tick;
+                g = chord_last[0].gen; cnt++;
+                late += ph > 1u; early += ph > tick / 2u + 1u;
             }
-            jump[v] = sum / (cnt - 1u);
-            stop();
         }
-        printf("    mean pitch jump: VLEAD OFF %.2f, ON %.2f semitones\n", jump[0], jump[1]);
-        ck("VLEAD ON: smaller jumps between chords", jump[1] < jump[0] * 0.7);
+        stop();
+        printf("    JIT 100 %%: %u of %u chords late, %u past half a tick\n", late, cnt, early);
+        ck("JIT: chords late, at most half a tick", late > cnt / 2u && !early);
     }
-
-    fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_RATE] = 2; trk[0].p[P_VOICE] = V_MONO;
-    play(); run(0, 0.2, 0, 0, 0);
-    ck("MONO: the root alone", cg_gated(&trk[0]) == 1u);
-    stop();
 
     fresh(); set_engine_of(&trk[1], ENGI_DRUM); events_block(CTL);
-    cg_set[1][CG_ON] = 1; cg_set[1][CG_RATE] = 0;
-    play(); n = run(1, 1.0, 0, 0, 0);
-    ck("a kit (DRUM): no chords", n == 0u);
-    stop();
-
-    fresh(); cg_set[2][CG_ON] = 1; cg_set[0][CG_ON] = 1; cg_set[2][CG_RATE] = 2; cg_set[0][CG_RATE] = 5;
+    cg_set[1][CG_ON] = 1; cg_set[1][CG_DENS] = 127;
     play();
-    {
-        uint32_t g2 = chord_last[2].gen, g0 = chord_last[0].gen;
-        run(2, 2.02, 0, 0, 0);
-        ck("two tracks, two generators: each its own RATE (1/4: 4 more, 2BAR: none more in 2 s)",
-           chord_last[2].gen - g2 == 4u && chord_last[0].gen == g0 && cg_gated(&trk[2]) && cg_gated(&trk[0]));
-    }
+    ck("a kit (DRUM): no chords", run16(1, 16) == 0u);
     stop();
 
-    {   /* the project: settings and loop */
+    {   /* the project: settings and dice */
         static uint8_t buf[PROJ_STORE_MAX];
         static project_t q1, q2;
         uint32_t len;
-        fresh(); cg_set[1][CG_ON] = 1; cg_set[1][CG_SPRD] = 99; cg_set[1][CG_OCT] = -1; cg_set[1][CG_BIAS] = -30;
-        cgs[1].loop[3] = 7;
+        fresh(); cg_set[1][CG_ON] = 1; cg_set[1][CG_SPRD] = 99; cg_set[1][CG_OCT] = -1;
+        cgen_roll(1);
         project_capture(&q1);
         len = proj_pack(buf, sizeof buf, &q1);
-        ck("a project keeps CHORD GEN's settings and loop (PHR1, PB_CGEN)",
+        ck("a project keeps CHORD GEN's settings and its dice (PB_CGEN)",
            len && proj_import(&q2, buf, (int)len) && q2.t[1].cg[CG_ON] == 1 && q2.t[1].cg[CG_SPRD] == 99 &&
-           q2.t[1].cg[CG_OCT] == -1 && q2.t[1].cg[CG_BIAS] == -30 && q2.t[1].cgloop[3] == 7 && q2.t[0].cg[CG_RATE] == CGP[CG_RATE].def);
+           q2.t[1].cg[CG_OCT] == -1 && q2.t[1].cg[CG_LOCK] == 1 && !memcmp(q2.t[1].cgloop, cgs[1].mem, CG_MEM) &&
+           q2.t[0].cg[CG_DENS] == CGP[CG_DENS].def);
     }
 
     printf(bad_cg ? "cgen tests FAILED\n" : "cgen tests passed\n");

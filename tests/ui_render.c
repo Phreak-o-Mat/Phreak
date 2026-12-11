@@ -1054,15 +1054,16 @@ static void setup(int s)
         go_title("CHORD"); ui.hot_col = 0; ui.hot_t = 30;
         break;
     }
-    case S_CGEN: {                                   /* Phreak: CHORD GEN playing, a loop of 8, its 6th slot now */
-        static const uint8_t L[8] = {1, 4, 6, 5, 1, 3, 2, 5};
+    case S_CGEN: {                                   /* Phreak: CHORD GEN playing, LEN 16, locked, the 6th step now */
+        static const uint8_t D[16][3] = {{10,40,200},{200,0,0},{60,200,90},{220,0,0},{30,120,240},{90,80,60},{240,0,0},
+                                         {50,250,90},{20,40,220},{230,0,0},{70,160,80},{40,10,90},{250,0,0},{80,220,230},
+                                         {60,100,50},{210,0,0}};
         uint8_t out[CHORD_MAX];
-        uint32_t i;
         TSEL->p[P_VOICE] = V_POLY; TSEL->p[P_CHRD] = CH_DIA7; TSEL->p[P_SCALE] = 2;
-        cg_set[song.sel][CG_ON] = 1;
-        for (i = 0; i < 8u; i++) cgs[song.sel].loop[i] = L[i];
+        cg_set[song.sel][CG_ON] = 1; cg_set[song.sel][CG_LEN] = 16; cg_set[song.sel][CG_LOCK] = 1;
+        memcpy(cgs[song.sel].mem, D, sizeof D);
         cgs[song.sel].at = 5; song.playing = 1;
-        chord_build(TSEL, 64u, out);
+        chord_build(TSEL, 51u, out);
         go_title("CHORD GEN");
         break;
     }

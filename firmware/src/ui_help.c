@@ -60,9 +60,9 @@ static const struct { const char *title, *hint; } HELP_PAGE[] = {
     {"STEP", "[REC]WRITE[K1]STEP[SEQ]DETAIL"},   /* (1.5.1: SEQ to DETAIL; 1.8: the keys write once armed) */
     {"DETAIL", "[PRESETS]STEP[K1]CHANCE, 1:4, FILL"},   /* (1.5.5: the conditions past 100 %) */
     {"AUTOMATION", "[K1]ROW[OCT+]DO[EDIT]DELETE"},
-    {"CHORD GEN", "[K1]ON: CHORDS[SCL]CHORD TYPE"},   /* (Phreak: the track's chord generator) */
-    {"CHORD GEN 2", "[K1]64: LOCKED[K2]LOOP LENGTH"},
-    {"CHORD GEN 3", "[K2]VOICE LEADING[SEQ]STEP"},
+    {"CHORD GEN", "[OCT+]ROLL[OCT-]LOCK[K3]DENSITY"},   /* (Phreak: the track's chord generator) */
+    {"CHORD GEN 2", "[OCT+]ROLL[OCT-]LOCK[K4]ROOT"},
+    {"CHORD GEN 3", "[OCT+]ROLL[OCT-]LOCK[K3]VOICE LEAD"},
     {"MIXER", "[K4]MUTE[ALGO]TRACK[HOME]CLOCK"},
     {"CLOCK", "[SELECT]TEMPO[GLO]HOLD: TAP"},
 };

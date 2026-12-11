@@ -1082,6 +1082,10 @@ static void act_do(void)
 
 /* OCT- / OCT+ where they answer (the dialogs, the menu, action pages): on release, and only a press
  * that began there; both down together (UPDATE MODE, main.c) is no tap. Bit 0 OCT-, bit 1 OCT+ */
+static int cg_page(void)                        /* (Phreak) a CHORD GEN page: OCT+ ROLL, OCT- LOCK / FREE */
+{
+    return !ui.home && !ui.menu && cur_page()->graph == GR_CGEN;
+}
 static uint32_t oct_taps(uint32_t pressed, int here)
 {
     static uint8_t down, chord;
@@ -1437,7 +1441,7 @@ static void ui_input(void)
     if (((pressed >> panel.btn[B_REC]) & 1u) && ui.ly == LAYER_REC)
         ui.rec_t0 |= 2u;                                /* (REC is its layer's button now: its tap is layer_tap's) */
     layer_oct_open(pressed);                            /* (OCT± with a SET layer's button down: it opens now) */
-    oct = oct_taps(pressed, ui.menu || ui.confirm || act_cols() || name_on() || layer_set_open() || ui.ml.on);
+    oct = oct_taps(pressed, ui.menu || ui.confirm || act_cols() || name_on() || layer_set_open() || ui.ml.on || cg_page());
     oct = layer_oct(pressed, oct);                      /* (a SET layer's OCT-: put back) */
     layer_masks();                                      /* seq.c: keys pressed with a layer's button are its own */
     lay = layer_held();
@@ -1619,7 +1623,7 @@ static void ui_input(void)
         case B_OCTDN:
         case B_OCTUP: {
             uint32_t both = (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]);
-            if (act_cols() || layer_set_open() || ui.ml.on)   /* action pages: enter / back (below); SET layers: OCT-; */
+            if (act_cols() || layer_set_open() || ui.ml.on || cg_page())   /* action pages: enter / back (below); SET layers: OCT-; */
                 break;                                  /* MIDI LEARN: clear / done (below) */
             if ((fm1_in.buttons & both) == both)
                 song.octave = 0;
@@ -1638,7 +1642,17 @@ static void ui_input(void)
     for (id = 0; b; id++, b >>= 1)
         if (b & 1u)
             page_tap(panel_btn_of(id));
-    if (act_cols() && (oct & 2u)) {                     /* action pages: OCT+ does the picked action, */
+    if (cg_page() && !lay && oct) {                     /* (Phreak) CHORD GEN: OCT+ ROLL (and LOCK), OCT- LOCK / FREE */
+        if (oct & 2u) {
+            cgen_roll(song.sel);
+            ui_message("NEW SEQUENCE");
+            str_cpy(ui.msg2, "LOCKED", sizeof ui.msg2);
+        } else {
+            cg_set[song.sel % NTRK][CG_LOCK] ^= 1;
+            ui_message(cg_set[song.sel % NTRK][CG_LOCK] ? "SEQUENCE LOCKED" : "SEQUENCE FREE");
+        }
+        ui.force = 1;
+    } else if (act_cols() && (oct & 2u)) {                     /* action pages: OCT+ does the picked action, */
         act_do();
     } else if (act_cols() && (oct & 1u)) {              /* OCT- drops it, or (none picked) goes HOME */
         if (cur_page()->graph != GR_PATS && ui.act)

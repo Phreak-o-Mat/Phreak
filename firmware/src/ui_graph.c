@@ -422,8 +422,8 @@ static void graph_scale(const track_t *t, uint16_t c)
         cv_rrect(x + 3, BLACK[i] ? 6 : 38, 10, 52, 3, col, T_SURF);
     }
 }
-/* CHORD GEN (Phreak, cgen.c): the chord it played last on the track (its name; GEN OFF: what to do), and its loop:
- * LEN cells, each a bar as high as its degree (THEME: the place now, RAISE the others; a dot: none yet) */
+/* CHORD GEN (Phreak, cgen.c): the last chord's name, LOCK / FREE, and the sequence as the prototype shows it: LEN
+ * steps, a sounding one a bar as high as its degree (ACCENT: an accented one), a quiet one a dot; the step now THEME */
 static void panel_note(const char *a, const char *b, const char *c);
 static void graph_cgen(const track_t *t, uint16_t c)
 {
@@ -438,16 +438,18 @@ static void graph_cgen(const track_t *t, uint16_t c)
         chord_name(b, chord_last[k].root, chord_last[k].mask);
         cv_text_on(14, 8, &AF_M, b, T_TEXT, T_SURF);
     }
-    cv_text_r(226, 8 + AF_M.asc - AF_S.asc, &AF_S, t->p[P_CHRD] ? N_CHRD[clamp(t->p[P_CHRD], 0, CH_N - 1)] : "DIA3",
-              T_MID, T_SURF);
+    cv_text_r(226, 8 + AF_M.asc - AF_S.asc, &AF_S, cg_set[k][CG_LOCK] ? "LOCKED" : "FREE",
+              cg_set[k][CG_LOCK] ? T_TEXT : T_MID, T_SURF);
     for (i = 0; i < len; i++) {
-        uint32_t d = cgs[k].loop[i];
-        int32_t x = 14 + (int32_t)i * w, h = d ? 5 + (int32_t)(d - 1u) * 5 : 0;   /* (degree 15: 75 px) */
-        uint16_t col = i == cgs[k].at && song.playing ? T_THEME : T_RAISE;
-        if (d)
-            cv_rrect(x, 108 - h, w - 3 > 2 ? w - 3 : 2, h, 2, col, T_SURF);
-        else
-            cv_rect(x + (w - 3) / 2, 106, 2, 2, col);
+        const uint8_t *m = cgs[k].mem[i];
+        int32_t x = 14 + (int32_t)i * w, ww = w - 3 > 2 ? w - 3 : 2;
+        uint32_t now = i == cgs[k].at && song.playing;
+        if (cg_sounds(cg_set[k], m)) {
+            int32_t h = 8 + (int32_t)cg_degree(cg_set[k], m) * 10;   /* (degree 7: 78 px) */
+            uint16_t col = now ? T_THEME : m[2] * 10u > 255u * 7u ? T_ACCENT : T_RAISE;
+            cv_rrect(x, 108 - h, ww, h, 2, col, T_SURF);
+        } else
+            cv_rect(x + ww / 2 - 1, 105, 3, 3, now ? T_THEME : T_RAISE);
     }
     (void)c;
 }
@@ -993,12 +995,12 @@ static uint32_t graph_signature(void)
         h = (h ^ (uint32_t)t->p[i]) * 16777619u;
     h ^= (uint32_t)TSEL->preset * 7u + (uint32_t)song.g[G_SLOT] * 13u + TSEL->user * 257u + up_gen * 7919u + ui.uslot * 104729u +
          ui.ppick * 1299709u;
-    if (pg->graph == GR_CGEN) {                      /* (Phreak) CHORD GEN: its settings, loop, place, chord */
+    if (pg->graph == GR_CGEN) {                      /* (Phreak) CHORD GEN: its settings, dice, place, chord */
         const cgen_t *g = &cgs[song.sel % NTRK];
         for (i = 0; i < CG_N; i++)
             h = (h ^ (uint32_t)cg_set[song.sel % NTRK][i]) * 16777619u;
         for (i = 0; i < CG_LOOP; i++)
-            h = (h ^ g->loop[i]) * 16777619u;
+            h = (h ^ (g->mem[i][0] | (uint32_t)g->mem[i][1] << 8 | (uint32_t)g->mem[i][2] << 16)) * 16777619u;
         h = (h ^ (g->at + 31u * song.playing + 977u * chord_last[song.sel].gen)) * 16777619u;
     }
     if (pg->graph == GR_CHORD) {                     /* the last chord played */
