@@ -274,15 +274,29 @@ static uint32_t lowest_held(const track_t *t)           /* index of the lowest h
 }
 
 /* the voice to give up for a new one (see the top); soft: only released voices and
- * extra voices of other non-POLY parts (also ones left after a mode change).
+ * extra voices of other non-POLY parts (also ones left after a mode change); a drum part's newest hit after the other
+ * released voices (drum_newest).
  * Returns its index, *pp its part; NVOICE = none */
+/* (Phreak) a drum part's (DRUM, TDRUM, KICK) newest voice: its hit rings out after a step's short gate (released,
+ * the first a budget took): now after every other released voice (category 3), before a held note, so another
+ * track's chord takes its own and others' release tails first and leaves the kick's tail. NVOICE = none */
+static uint32_t drum_newest(const track_t *t)
+{
+    uint32_t i, k = NVOICE, e = t->engine;
+    if (e != ENGI_DRUM && !(FELUCCA_STAB && (e == ENGI_TDRUM || e == ENGI_KICK)))
+        return NVOICE;
+    for (i = 0; i < NVOICE; i++)
+        if (t->v[i].active && t->v[i].stage != 4u && (k == NVOICE || t->v[i].age > t->v[k].age))
+            k = i;
+    return k;
+}
 static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
 {
-    uint32_t p, i, best = NVOICE, cat = 4;
+    uint32_t p, i, best = NVOICE, cat = 5;
     for (p = 0; p < NPART; p++) {
         track_t *t = &trk[p];
         uint32_t mode = trk_vmode(t);
-        uint32_t low = mode == V_POLY ? lowest_held(t) : NVOICE;
+        uint32_t low = mode == V_POLY ? lowest_held(t) : NVOICE, dn = drum_newest(t);
         if (soft && t == self)
             continue;
         for (i = 0; i < NVOICE; i++) {
@@ -290,12 +304,16 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
             uint32_t c;
             if (!v->active || v->stage == 4u)
                 continue;
-            if (!v->gate)
+            if (i == dn) {
+                if (soft || t == self)
+                    continue;                           /* (its own part: the new hit restarts it anyway) */
+                c = 3;                                  /* a drum part's newest hit: after the released, before held notes */
+            } else if (!v->gate)
                 c = 1;                                  /* released */
             else if (mode != V_POLY && i > 0)
                 c = 2;                                  /* extra UNISON, or a voice left by a mode / cap change */
             else if (!soft && mode == V_POLY && i != low)
-                c = 3;                                  /* held, not the bass */
+                c = 4;                                  /* held, not the bass */
             else
                 continue;
             if (c < cat || (c == cat && v->age < (*pp)->v[best].age)) {

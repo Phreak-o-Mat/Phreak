@@ -283,6 +283,35 @@ int main(void)
         ck("STEP grid: white keys set lane 1 hits; PLAY strikes the kick on them", hits == 4u && on >= 3u);
     }
 
+    {   /* the budget (12 voices): while the kick rings out (released after its step), track 2's chord rings out too
+         * (released, as a CHORD GEN chord at its next tick) and track 3 strikes a new one: the release tails of the
+         * chord go, the kick's stays (a drum part's newest hit: after the other released voices) */
+        uint32_t i2, kv = 0, t3 = 0, b2;
+        int32_t o[2 * CTL];
+        kick_reset();
+        for (i2 = 1; i2 < 3u; i2++) {
+            trk[i2].p[P_MUTE] = 0; set_engine_of(&trk[i2], 0); trk[i2].p[P_VOICE] = V_POLY; trk[i2].p[P_REL] = 120;
+        }
+        for (b2 = 0; b2 < 8u; b2++) events_block(CTL);
+        trk[0].p[P_E3] = 100;
+        trk_note_on(&trk[0], 36, 127);
+        for (i2 = 0; i2 < 6u; i2++) trk_note_on(&trk[1], (uint8_t)(48 + 3 * i2), 100);
+        for (b2 = 0; b2 < 40u; b2++) mix_block(o, CTL);
+        trk_note_off(&trk[0], 36);                     /* (the step's gate: the kick released, ringing) */
+        for (i2 = 0; i2 < 6u; i2++) trk_note_off(&trk[1], (uint8_t)(48 + 3 * i2));
+        for (b2 = 0; b2 < 10u; b2++) mix_block(o, CTL);
+        for (i2 = 0; i2 < 8u; i2++) trk_note_on(&trk[2], (uint8_t)(60 + 2 * i2), 100);   /* 1 + 6 + 8 > 12 */
+        for (b2 = 0; b2 < 4u; b2++) mix_block(o, CTL);
+        for (i2 = 0; i2 < NVOICE; i2++) {
+            kv += trk[0].v[i2].active && trk[0].v[i2].stage != 4u;
+            t3 += trk[2].v[i2].active && trk[2].v[i2].stage != 4u;
+        }
+        printf("    track 2's chord ringing out, track 3 strikes 8 notes: the kick's voice sounding %u, track 3's %u\n", kv, t3);
+        ck("the budget takes the chord's release tails before the ringing kick", kv == 1u && t3 == 8u);
+        for (i2 = 0; i2 < 8u; i2++) trk_note_off(&trk[2], (uint8_t)(60 + 2 * i2));
+        quiet();
+    }
+
     printf(bad_k ? "kick tests FAILED\n" : "kick tests passed\n");
     return bad_k != 0;
 }
