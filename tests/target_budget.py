@@ -29,6 +29,7 @@ FUNCS = ["analog_render", "phase_render", "phase_render_f", "lofi_render",
          "perf_begin", "perf_mute", "perf_pre", "perf_block", "perf_master",   # the FX layer (perform.c), when busy
          "perf_flanger", "perf_phaser",                     # .. FLANGER, PHASER (1.2), while held or fading
          "perf_throw",                                      # .. REV / ECHO THROW (1.5.1): per part, while held or gliding
+         "dly_dub", "dly_side_mix",                         # Phreak: the dub delay (fx.c), when MODE / LOCUT / SAT / WOW or FDBK past 100
          "rev_room", "rev_spring", "rev_hall", "rev_side_mix",   # the reverb bus (fx.c): REVERB TYPE ROOM / SPRING / HALL (and its stereo)
          "track_insert", "ins_drive", "ins_swept"]          # the per-track INSERT (fx.c, 1.5), while a TYPE plays
 # absent from some builds: skipped then; present, checked against these

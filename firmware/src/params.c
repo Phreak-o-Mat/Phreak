@@ -42,6 +42,7 @@ static const char *const N_DTIME[] = {"1/4", "1/8", "1/16", "1/32", "8T", "16T",
 static const char *const N_SCALE[] = {"CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM",
                                     "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"};
 static const char *const N_ONOFF[] = {"OFF", "ON"};
+static const char *const N_DMODE[] = {"MONO", "PING"};   /* Phreak: the delay's MODE (fx.c dly_dub) */
 /* ANALOG's filter TYPE (1.5, #104; eng_analog.c): the SVF's low-pass (as always), band-pass, high-pass output */
 static const char *const N_FTYPE[] = {"LP", "BP", "HP"};
 /* ENV SYNC (1.5, #175; voice.c esync_coef): ATK DEC REL as note values of the tempo, shortest first. 0..127 split
@@ -262,6 +263,10 @@ static const param_desc_t GP[G_COUNT] = {
      * editor protocol depend on, do not move */
     [G_DRLVL] = PD("-", F_INT, 0, 0, 0),
     [G_DRREV] = PD("-", F_INT, 0, 0, 0),
+    [G_DMODE] = PE("MODE", N_DMODE, 0),           /* Phreak: the dub delay (fx.c dly_dub) */
+    [G_DLOCUT] = PD("LOCUT", F_PCT, 0, 127, 0),
+    [G_DSAT] = PD("SAT", F_PCT, 0, 127, 0),
+    [G_DWOW] = PD("WOW", F_PCT, 0, 127, 0),
 };
 
 /* EDIT k of engine e (Phreak: k < 16); one the engine does not have (no label: EDIT 3 / 4 of most) reads as "-", 0 */
@@ -530,6 +535,7 @@ static const page_t PAGES[] = {
     {"INSERT", FAM_FX, SC_TRACK, GR_INS, {P_ITYPE, P_IA, P_IB, P_IC}},   /* 1.5: the track's INSERT (fx.c) */
     {"INSERT 2", FAM_FX, SC_TRACK, GR_INS, {P_IMIX, 0xFF, 0xFF, 0xFF}},  /* .. its dry / wet */
     {"DLY", FAM_GLO, SC_GLOBAL, GR_NONE, {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX}},   /* Phreak: the global effects */
+    {"DLY 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_DMODE, G_DLOCUT, G_DSAT, G_DWOW}},   /* Phreak: the dub delay */
     {"REVERB", FAM_GLO, SC_GLOBAL, GR_NONE, {G_RTYPE, G_RSIZE, G_RDAMP, 0xFF}},   /* on GLO (Felucca's SONG went); */
     {"CHORUS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_CRATE, G_CDEPTH, 0xFF, 0xFF}},     /* TYPE: ROOM / SPRING / HALL */
     {"SCL", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, P_SCALE, P_QUANT, P_TRANS}},

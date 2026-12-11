@@ -190,7 +190,9 @@ static int select_page(void)
     }
     go_title("DLY"); frame();
     turn(EN_SELECT, 1);
-    ok &= title_is("REVERB");                           /* (Phreak: GLO's pages are the global effects) */
+    ok &= title_is("DLY 2");                            /* (Phreak: GLO's pages are the global effects; DLY 2 the dub delay) */
+    turn(EN_SELECT, 1);
+    ok &= title_is("REVERB");
     bad += check("  PAGE: EDIT's round is the engine's pages; GLO's round its effects", ok);
 
     go_title("ENV"); frame();

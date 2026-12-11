@@ -1269,18 +1269,19 @@ static int test_throw(void)
         dly_clear();
         dly_run(in, w0, 3u * p + CTL);
         r_on = (double)w0[2u * p + 500u] / (double)w0[p + 500u];
-        song.g[G_DFDBK] = 120;                          /* 0.84: above 0.7, as it is */
+        song.g[G_DFDBK] = 100;                          /* 0.70: at 0.7, as it is (Phreak: past 100 the dub delay's runaway, dubdelay_test) */
         {
             int32_t fb = song.g[G_DFDBK] * 230, f2 = fb;
             if (pf.ew1 && f2 < THR_FB)
                 f2 += mulq16(THR_FB - f2, (uint32_t)pf.ew1 << 1);
             ok = f2 == fb;
         }
-        snprintf(what, sizeof what, "ECHO THROW: FDBK 0 -> repeat ratio %.3f, held %.3f (0.7); FDBK 120 left as it is", r_off, r_on);
+        snprintf(what, sizeof what, "ECHO THROW: FDBK 0 -> repeat ratio %.3f, held %.3f (0.7); FDBK 100 left as it is", r_off, r_on);
         bad += check(what, fabs(r_off) < 0.01 && r_on > 0.66 && r_on < 0.71 && ok);
-        /* full-scale squares into the delay for 4 s at FDBK 120 and 90 with ECHO THROW held, then silence */
+        /* full-scale squares into the delay for 4 s at FDBK 100 and 90 with ECHO THROW held, then silence (Phreak: past 100
+         * the delay is meant to run away: dubdelay_test) */
         for (v = 0; v < 2u; v++) {
-            song.g[G_DFDBK] = v ? 90 : 120;
+            song.g[G_DFDBK] = v ? 90 : 100;
             for (t = 0; t < 8u * FS; t++)
                 in[t] = t < 4u * FS ? ((t / 50u) & 1u ? 1 << 22 : -(1 << 22)) : 0;
             dly_clear();
@@ -1293,7 +1294,7 @@ static int test_throw(void)
             drive = peak(w0, FS, 4u * FS);
             tail = peak(w0, 7u * FS + FS / 2u, 8u * FS);
             snprintf(what, sizeof what, "  FDBK %d + ECHO THROW on 4x full-scale squares: peak %d .. %d (no growth), 3.5 s after: %d",
-                     v ? 90 : 120, pk1, pk4, tail);
+                     v ? 90 : 100, pk1, pk4, tail);
             bad += check(what, drive <= 2 * 32767 && pk4 <= pk1 + pk1 / 50 && tail < drive / 100);
         }
         perf_reset();

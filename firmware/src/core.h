@@ -104,6 +104,8 @@ enum {                          /* global parameters */
     G_DRLVL, G_DRREV,           /* inert (label "-", on no page): the GM drum part they set is gone; kept
                                  * because the ids and G_COUNT are fixed by the formats and the protocol (only
                                  * the import of an old project reads them: proj_drums_to_part) */
+    G_DMODE, G_DLOCUT, G_DSAT, G_DWOW,   /* Phreak: the dub delay (fx.c dly_dub): MONO / PING, its feedback's low
+                                          * cut and saturation, the tape's wow; 0 each: the delay as before */
     G_COUNT
 };
 

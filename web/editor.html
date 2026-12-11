@@ -1725,6 +1725,7 @@ function makeMockDevice(opt = {}) {
     E("CLRSQ", NGO, 0), E("INIT", NGO, 0),
     E("TYPE", ["ROOM", "SPRING", "HALL"], 2),       /* G_RTYPE (id 24, was G_DRCH): the reverb's model (HALL: 1.2) */
     D("-", F.INT, 0, 0, 0), D("-", F.INT, 0, 0, 0),   /* G_DRLVL, G_DRREV: inert since 1.0 */
+    E("MODE", ["MONO", "PING"], 0), D("LOCUT", F.PCT, 0, 127, 0), D("SAT", F.PCT, 0, 127, 0), D("WOW", F.PCT, 0, 127, 0),   /* Phreak: the dub delay */
   ];
   const NONE = D("-", F.INT, 0, 0, 0);
   const RATIO = [".5", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "14", "16"];
@@ -1843,7 +1844,7 @@ function makeMockDevice(opt = {}) {
     E("AT", ["OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"], 0), E("ATDST", MDST, 0),   /* 1.8: AFTERTOUCH (103..105) */
     D("ATAMT", F.BIPCT, -64, 63, 0));
   TP.push(...LFOX().slice(6));                     /* Phreak: LFO 3's POL MODE DEST DEPTH STEP (106..110) */
-  const P_COUNT = 127, G_COUNT = 27, NSTEP = 64, P_E0 = 111, G_ENGSEL = 20, P_SLCR = 45;
+  const P_COUNT = 127, G_COUNT = 31, NSTEP = 64, P_E0 = 111, G_ENGSEL = 20, P_SLCR = 45;
   /* firmware/src/param_ids.h: a parameter's stable id by its place. Phreak: place 8 (P_ED_FX's) LFO 1's MODE (106),
      61..80 (DIGITAL's OP ENV) 107..126, 106..110 127..131; every other common one its place, P_E0 + k 192 + k */
   const PARAM_ID = (i) => i >= P_E0 ? 192 + i - P_E0 : i === 8 ? 106 : i >= 61 && i <= 80 ? 107 + i - 61 : i >= 106 ? 127 + i - 106 : i;

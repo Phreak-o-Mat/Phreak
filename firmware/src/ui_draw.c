@@ -755,7 +755,8 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
             cv_rrect(5, 38, gw, 3, 1, ux.style ? T_LINE : T_BG, T_SURF);   /* (LINE: no card to cut it from) */
             cv_rrect(5, 38, fx < 3 ? 3 : fx, 3, 1, hot ? T_ACCENT : vc == T_DIM ? T_DIM : T_THEME, T_BG);
         }
-    }
+    } else
+        ui.roll[c].from[0] = 0;                         /* (Phreak) an empty card: no roll left to end (#63 soak) */
     cv_oy = 0;
     cv_blit((uint32_t)CARD_X(c), Y_LABEL + (strip ? ROLL_Y : 0));
 }
@@ -1079,6 +1080,7 @@ static void draw_columns(void)
         static const uint8_t icons[] = {ICON_AUTO, ICON_AUTO};
         for (c = 0; c < 2u; c++)                       /* (1.5.5: KNOB 2 on past INIT, CLEAN) */
             draw_act_column(c, c == 1u && ui.tl_clean && act_col() == 2u ? "CLEAN" : labels[c], VAL(c), icons[c]);
+        ui.roll[2].from[0] = ui.roll[3].from[0] = 0;   /* (Phreak: cards 3, 4 not drawn: no roll left from a page before) */
         return;
     }
     if (cur_page()->scope == SC_TRK) {                 /* LEVEL PAN REV MUTE of the selected track */

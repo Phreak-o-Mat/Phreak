@@ -300,7 +300,7 @@ async function editorMock() {
     const rd = E.parse[E.CMD.DESC](await rq(E.req.desc(1, 14)));
     const r1 = E.parse[E.CMD.SET](await rq(E.req.set(1, 14, 5)));
     const r0 = E.parse[E.CMD.SET](await rq(E.req.set(1, 14, 0)));
-    ok(rd.label === "ROUT" && rd.def === 0 && eq(rd.names, ["CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-16", "TRACK"]) && r1.value === 5 && r0.value === 0 && info.gcount === 27,
+    ok(rd.label === "ROUT" && rd.def === 0 && eq(rd.names, ["CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-16", "TRACK"]) && r1.value === 5 && r0.value === 0 && info.gcount === 31,
       "editor: MIDI IN routing (ROUT CH1-4 / SEL / CH5-8 / CH9-12 / CH13-16 / 1.5.5 TRACK, global id 14)");
   }
   {
@@ -312,8 +312,15 @@ async function editorMock() {
     const inert = [25, 26].map(async (id) => E.parse[E.CMD.DESC](await rq(E.req.desc(1, id))));
     const [d25, d26] = await Promise.all(inert);
     ok(rd.label === "TYPE" && rd.def === 2 && eq(rd.names, ["ROOM", "SPRING", "HALL"]) && r1.value === 2 && r0.value === 0 &&
-       d25.label === "-" && d26.label === "-" && d25.max === 0 && info.gcount === 27,
+       d25.label === "-" && d26.label === "-" && d25.max === 0 && info.gcount === 31,
       "editor: REVERB TYPE (ROOM / SPRING / HALL, global id 24; 25, 26 still inert)");
+  }
+  {
+    /* Phreak: the dub delay, globals 27..30 appended (GLO > DLY 2): MODE MONO / PING, LOCUT, SAT, WOW; all 0 by default */
+    const d = await Promise.all([27, 28, 29, 30].map(async (id) => E.parse[E.CMD.DESC](await rq(E.req.desc(1, id)))));
+    ok(d[0].label === "MODE" && eq(d[0].names, ["MONO", "PING"]) && d[1].label === "LOCUT" && d[2].label === "SAT" &&
+       d[3].label === "WOW" && d.every((x) => x.def === 0),
+      "editor: Phreak's dub delay (MODE LOCUT SAT WOW, global ids 27..30, all 0 by default)");
   }
   const st = E.parse[E.CMD.STEP_SET](await rq(E.req.stepSet(5, { n: 2, notes: [60, 64], time: 0, flags: 1, vel: 100 })));
   ok(st.n === 2 && st.notes[1] === 64 && st.vel === 100, "editor: STEP_SET");

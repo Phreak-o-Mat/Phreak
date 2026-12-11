@@ -2560,9 +2560,10 @@ static int test_product_ux(void)
     ui_power_on();
     frames(320);                                       /* (taps further apart than a double tap: #83) */
     press(B_GLO); frames(320); ok = cur_page()->fam == FAM_GLO && str_eq(cur_page()->title, "DLY");
+    press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "DLY 2") && cur_page()->fam == FAM_GLO && !ui.home;   /* (the dub delay) */
     press(B_GLO); frames(320); ok &= str_eq(cur_page()->title, "REVERB") && cur_page()->fam == FAM_GLO && !ui.home;
     go_title("CLOCK"); press(B_GLO); frames(320); ok &= cur_page()->fam == FAM_GLO;
-    bad += check("Phreak: GLO opens the global effects (DLY, again REVERB)", ok);
+    bad += check("Phreak: GLO opens the global effects (DLY, again DLY 2, REVERB)", ok);
     go_home(); btn_down(B_SEQ); frames(500);
     ok = ui.layer == LAYER_SEQ && ui.home;
     btn_up(B_SEQ); frame();

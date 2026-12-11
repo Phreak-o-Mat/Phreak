@@ -135,7 +135,7 @@ static void test_room_identical(void)
             song.g[G_RSIZE] = (int16_t)((uint32_t)noise(1 << 30) % 128u);
             song.g[G_RDAMP] = (int16_t)((uint32_t)noise(1 << 30) % 128u);
             song.g[G_DTIME] = (int16_t)((uint32_t)noise(1 << 30) % 6u);
-            song.g[G_DFDBK] = (int16_t)((uint32_t)noise(1 << 30) % 121u);
+            song.g[G_DFDBK] = (int16_t)((uint32_t)noise(1 << 30) % 101u);   /* (Phreak: past 100 the dub delay, dubdelay_test) */
             song.g[G_CDEPTH] = (int16_t)((uint32_t)noise(1 << 30) % 128u);
         }
         for (i = 0; i < CTL; i++) {

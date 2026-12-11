@@ -24,7 +24,11 @@ static struct {
     int32_t sp_lp, sp_hp, sp_he, sp_size;   /* .. its loop low-pass, low cut (and its remainder), the loop
                                              * length (Q8, glides) */
     uint32_t sp_ph;                      /* .. the output tap's wobble */
+    int32_t dly_hp;                      /* Phreak: the dub delay's low cut state (dly_dub) */
+    uint32_t dly_ph;                     /* .. WOW's phase */
+    uint8_t dside;                       /* .. PING this block: dly_side to mix (dly_side_mix) */
 } fx;
+static int32_t dly_side[CTL];            /* (Phreak) PING: the delay's left minus right, as rev_side */
 
 /* SPRING (G_RTYPE 1): one spring of a spring tank, mono like the other buses, in the ROOM's own buffers (no
  * RAM of its own): the input and the loop's return -> a low cut (~110 Hz: a spring carries little bass) ->
@@ -555,6 +559,72 @@ static __attribute__((noinline)) void rev_switch(const int32_t *rev_in, int32_t 
     fx.rtype = (uint8_t)rt;
 }
 
+/* DUB DELAY (Phreak; GLO > DLY 2, after the browser prototype): the tempo delay with
+ *   MODE   MONO as before, or PING: the echoes left, right, left, .. (one line, two taps: TIME to the left, 2 x TIME to
+ *          the right, the loop fed from the second; the loop's gain FDBK^2, the right tap's FDBK: each echo FDBK of the
+ *          one before, as MONO). 2 x TIME past the line (1.49 s): MONO;
+ *   LOCUT  a one-pole low cut in the loop after COLR's low-pass (0: ~20 Hz, no DC .. ~1.2 kHz): the repeats thin out;
+ *   SAT    the loop through tanh driven x1 .. x4 (level kept for small signals): the repeats grit up and are held
+ *          at full scale, so FDBK past 100 (to x1.12) runs away and stays there (the dub wash), never clips hard;
+ *   WOW    the read point swept by a slow sine (0.6 Hz, up to +-3 ms): a tape's pitch wobble on the repeats.
+ * All 0 and FDBK up to 100: fx_buses' delay as before, bit for bit (this one does not run). ECHO THROW as there. */
+static __attribute__((noinline)) void dly_dub(const int32_t *in, int32_t *wet, uint32_t n, uint32_t dl, int32_t fb,
+                                              int32_t dmix)
+{
+    uint32_t i, ping = song.g[G_DMODE] && 2u * dl + 200u < DLY_LEN;
+    int32_t col = 2000 + song.g[G_DCOLOR] * 240, lc = song.g[G_DLOCUT], hpc = 93 + lc * lc * 22 / 64;   /* ~20 Hz (no DC in the loop) .. ~1.2 kHz */
+    int32_t d = 256 + song.g[G_DSAT] * 6, inv = (256 << 15) / d;   /* drive x1 .. x4 (Q8), its inverse (Q15) */
+    int32_t loop = ping ? mulq15(fb, fb) : fb, wow = song.g[G_DWOW] * 132 / 127;   /* WOW: up to 132 samples */
+    if (wow > (int32_t)(dl >> 1) - 2)
+        wow = (int32_t)(dl >> 1) - 2;                  /* (a short TIME: the sweep stays inside it) */
+    uint32_t winc = 58435u * CTL / n;                  /* (0.6 Hz at a 32-sample block: 2^32 * 0.6 / 44100) */
+    for (i = 0; i < n; i++) {
+        int32_t x1, x2 = 0, f, w;
+        uint32_t r1;
+        if (wow) {                                     /* Q8 delays, read between samples (as the chorus) */
+            fx.dly_ph += winc;
+            w = (osc_sine(fx.dly_ph) * wow) >> 7;      /* +-wow samples, Q8 */
+        } else
+            w = 0;
+        r1 = (uint32_t)((int32_t)(dl << 8) + w);
+        {
+            uint32_t ri = r1 >> 8;
+            int32_t fr = (int32_t)(r1 & 255u), a = dly_buf[(fx.dly_w - ri) & (DLY_LEN - 1u)];
+            int32_t b = dly_buf[(fx.dly_w - ri - 1u) & (DLY_LEN - 1u)];
+            x1 = a + (((b - a) * fr) >> 8);
+            if (ping) {
+                a = dly_buf[(fx.dly_w - ri - dl) & (DLY_LEN - 1u)];
+                b = dly_buf[(fx.dly_w - ri - dl - 1u) & (DLY_LEN - 1u)];
+                x2 = a + (((b - a) * fr) >> 8);
+            }
+        }
+        f = ping ? x2 : x1;                            /* the loop's return */
+        fx.dly_lp += mulq15(f - fx.dly_lp, col);       /* COLR */
+        f = fx.dly_lp;
+        fx.dly_hp += mulq15(f - fx.dly_hp, hpc);       /* LOCUT (0: a DC blocker, a runaway stays a sound) */
+        f -= fx.dly_hp;
+        f = (in[i] >> 1) + mulq15(f, loop);
+        f = mulq15(softclip(f * d >> 8), inv);         /* SAT (x1: a soft limit at full scale only) */
+        dly_buf[fx.dly_w & (DLY_LEN - 1u)] = (int16_t)clamp(f, -32768, 32767);
+        fx.dly_w++;
+        if (ping) {                                    /* left x1, right x2 x FDBK: the wet mid and side */
+            int32_t r = mulq15(x2, fb);
+            wet[i] += mulq15(x1 + r, dmix);
+            dly_side[i] = mulq15(x1 - r, dmix);
+        } else
+            wet[i] += mulq15(x1 << 1, dmix);
+    }
+    fx.dside = (uint8_t)ping;
+}
+static __attribute__((noinline)) void dly_side_mix(int32_t *l, int32_t *r, uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        l[i] += dly_side[i];
+        r[i] -= dly_side[i];
+    }
+}
+
 /* process the three buses for one block; sends in, wet stereo-equal out */
 static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
                      uint32_t n)
@@ -562,6 +632,9 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
     uint32_t i, dl = delay_samples();
     int32_t fb = song.g[G_DFDBK] * 230, col = 2000 + song.g[G_DCOLOR] * 240;
     int32_t dmix = song.g[G_DMIX] * 258;
+    int dub = song.g[G_DMODE] || song.g[G_DLOCUT] || song.g[G_DSAT] || song.g[G_DWOW] || song.g[G_DFDBK] > 100;
+    if (song.g[G_DFDBK] > 100)                          /* (Phreak) past 100: to x1.12, the dub delay's soft limit holds it */
+        fb = 23000 + (song.g[G_DFDBK] - 100) * 690;
     int32_t cdepth = song.g[G_CDEPTH] * 6, rt;
     uint32_t cinc = LFO_INC[song.g[G_CRATE] & 127] / CTL;
     if (pf.ew1 && fb < THR_FB)
@@ -580,15 +653,20 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
             y += (c0 + (((c1 - c0) * f) >> 8)) << 1;
         }
         fx.cho_w++;
+        wet[i] = y;
+        if (dub)                                        /* (Phreak: the dub delay, its own loop below) */
+            continue;
         /* delay with a low-passed feedback */
         x = dly_buf[(fx.dly_w - dl) & (DLY_LEN - 1u)];
         fx.dly_lp += mulq15(x - fx.dly_lp, col);
         dly_buf[fx.dly_w & (DLY_LEN - 1u)] =
             (int16_t)clamp((dly_in[i] >> 1) + mulq15(fx.dly_lp, fb), -32768, 32767);
         fx.dly_w++;
-        y += mulq15(x << 1, dmix);
-        wet[i] = y;
+        wet[i] = y + mulq15(x << 1, dmix);
     }
+    fx.dside = 0;
+    if (dub)
+        dly_dub(dly_in, wet, n, dl, fb, dmix);
     rt = song.g[G_RTYPE];
     rt = rt == 1 || rt == 2 ? rt : 0;
     hl.side = 0;
@@ -1070,6 +1148,8 @@ static void mix_block(int32_t *out, uint32_t n)
     fx_buses(send_c, send_d, send_r, wet, n);
     if (hl.side)
         rev_side_mix(mix_l, mix_r, n);                  /* HALL: stereo */
+    if (fx.dside)
+        dly_side_mix(mix_l, mix_r, n);                  /* (Phreak) the delay's PING */
     if (scope_mix)
         scope_take_mix(n);
     if (perf) {
