@@ -29,11 +29,13 @@
 #define PROJ_NAME_LEN 12u
 #define PROJ_STORE_MAX 12032u                  /* a storage object of three sectors (storage.c) */
 #define PROJ_STEP_REC 13u
-enum { PB_NAME = 1, PB_SONG = 2, PB_MIDI = 3, PB_TRACK = 16, PB_STEPS = 32, PB_MOTION = 48, PB_FM6 = 64 };
+enum { PB_NAME = 1, PB_SONG = 2, PB_MIDI = 3, PB_CGEN = 4, PB_TRACK = 16, PB_STEPS = 32, PB_MOTION = 48, PB_FM6 = 64 };
 typedef struct {                               /* one track */
     int16_t p[P_COUNT];
     uint8_t engine, preset;
     step_t step[NSTEP];
+    int16_t cg[CG_N];                          /* Phreak: its CHORD GEN's settings (params.c cg_set), */
+    uint8_t cgloop[CG_LOOP];                   /* its loop (cgen.c) */
 } proj_trk_t;
 typedef struct {                               /* a project decoded (the main loop's proj_scratch) */
     uint32_t magic, size;
@@ -150,6 +152,15 @@ static uint32_t proj_pack(uint8_t *out, uint32_t max, const project_t *q)
             pw_u8(&w, q->fm6[t][i]);
         pw_end(&w);
     }
+    pw_begin(&w, PB_CGEN);                     /* Phreak: CHORD GEN: u8 CG_N, u8 CG_LOOP, then a track: CG_N x u16, the loop */
+    pw_u8(&w, CG_N); pw_u8(&w, CG_LOOP);
+    for (t = 0; t < NTRK; t++) {
+        for (i = 0; i < CG_N; i++)
+            pw_u16(&w, (uint16_t)q->t[t].cg[i]);
+        for (i = 0; i < CG_LOOP; i++)
+            pw_u8(&w, q->t[t].cgloop[i]);
+    }
+    pw_end(&w);
     pw_begin(&w, PB_MOTION);
     pw_u8(&w, q->motion.on); pw_u8(&w, 0);
     for (i = 0; i < q->motion.count && i < MOTION_MAX; i++) {
@@ -176,6 +187,8 @@ static void proj_trk_default(proj_trk_t *d, uint32_t k)
         d->p[i] = param_desc_of(d->engine, i)->def;
     for (i = 0; i < NSTEP; i++)
         d->step[i].time = ST_REST;
+    for (i = 0; i < CG_N; i++)
+        d->cg[i] = CGP[i].def;
 }
 
 static void proj_steps(step_t *s)            /* a loaded sequence stays inside its fixed fields */
@@ -245,6 +258,18 @@ static int proj_import(project_t *q, const void *buf, int n)
             for (i = 2u; i < len; i += 3u)
                 if (d[i] < G_COUNT)
                     q->g[d[i]] = (int16_t)clamp((int16_t)pr_u16(d + i + 1u), GP[d[i]].min, GP[d[i]].max);
+        } else if (type == PB_CGEN) {           /* (a later firmware's longer records: their first CG_N, CG_LOOP) */
+            uint32_t nc, nl, rec;
+            if (len < 2u) return 0;
+            nc = d[0]; nl = d[1]; rec = 2u * nc + nl;
+            if (2u + rec * NTRK != len) return 0;
+            for (t = 0; t < NTRK; t++) {
+                const uint8_t *r = d + 2u + rec * t;
+                for (i = 0; i < nc && i < CG_N; i++)
+                    q->t[t].cg[i] = (int16_t)clamp((int16_t)pr_u16(r + 2u * i), CGP[i].min, CGP[i].max);
+                for (i = 0; i < nl && i < CG_LOOP; i++)
+                    q->t[t].cgloop[i] = r[2u * nc + i] <= 15u ? r[2u * nc + i] : 0u;
+            }
         } else if (type == PB_MIDI) {
             for (t = 0; t < NTRK && t < len; t++)
                 q->mch[t] = d[t] < MCH_N ? d[t] : 0u;
@@ -451,6 +476,8 @@ static void project_capture(project_t *p)
         p->t[i].engine = trk[i].eng_req;
         p->t[i].preset = trk[i].preset;
         memcpy(p->t[i].step, trk[i].step, sizeof trk[i].step);
+        memcpy(p->t[i].cg, cg_set[i], sizeof p->t[i].cg);
+        memcpy(p->t[i].cgloop, cgs[i].loop, CG_LOOP);
         fm6_pack(fm6_patch[i], p->fm6[i]);
     }
     p->motion = motion;
@@ -604,6 +631,8 @@ static int project_restore_runtime(const project_t *input)
         }
         t->preset = (uint8_t)(ENGINES[e]->npresets ? (s->preset == PROJ_DEF_SOUND ? 0u : s->preset) % ENGINES[e]->npresets : 0u);
         memcpy(t->step, s->step, sizeof t->step);
+        memcpy(cg_set[k], s->cg, sizeof cg_set[k]);    /* Phreak: CHORD GEN */
+        memcpy(cgs[k].loop, s->cgloop, CG_LOOP);
         proj_steps(t->step);
         {   /* the project's own FM6 patch, never reloaded from SLOT: F n if it is that factory patch, else OWN */
             uint8_t v[FP_SIZE + 1u];

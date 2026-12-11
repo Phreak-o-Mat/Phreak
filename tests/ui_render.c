@@ -733,7 +733,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_DETAIL, S_DETAIL_PLAYING, S_DETAIL_REST, S_DETAIL_DRUM, S_ROLL_MARKS, S_DRUM_MARKS, S_HELP_DETAIL,
        S_DETAIL_COND, S_DETAIL_FILL, S_AUTO_COND, S_GLO_FILL, S_SEQ_EUCLID, S_SEQ_EUCLID_DRUM, S_SEQ_EUCLID_64,
        S_MENU_SELECT, S_PROJECT_ERASE, S_CONFIRM_ERASE_PROJ, S_TOOLS_CLEAN, S_CONFIRM_CLEAN,
-       S_MENU_MIDI_TRACK, S_MENU_MIDI_TCH_UNUSED, S_MENU_MIDI_AUTO, S_HOME_TRACKS_MIDI, S_MIXER_MIDI, S_EDIT_PHASE_FOLD, S_STEP_REC, S_LIVE_REC, S_EDIT_STAB_FENV, S_EDIT_CMPLX_FENV, S_LFO2_STEP, S_LFO3_ONE, S_CHORD_SIX, S_EDIT_STAB_FENV0, S_COUNT };
+       S_MENU_MIDI_TRACK, S_MENU_MIDI_TCH_UNUSED, S_MENU_MIDI_AUTO, S_HOME_TRACKS_MIDI, S_MIXER_MIDI, S_EDIT_PHASE_FOLD, S_STEP_REC, S_LIVE_REC, S_EDIT_STAB_FENV, S_EDIT_CMPLX_FENV, S_LFO2_STEP, S_LFO3_ONE, S_CHORD_SIX, S_EDIT_STAB_FENV0, S_CGEN, S_CGEN_OFF, S_COUNT };
 /* screens of what Phreak removed (DIGITAL's, SAMPLE WHEEL GRAIN PHYS, SLICE's, the missing-sample message): skipped */
 static int song_gone(uint32_t s);
 #define S_GONE(s) ((s) == S_OP_ENV || ((s) >= S_ALG1 && (s) <= S_OP_LEVEL) || (s) == S_MESSAGE_NOFILE || \
@@ -768,7 +768,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "detail_cond", "detail_fill", "auto_cond", "layer_glo_fill", "layer_seq_euclid", "layer_seq_euclid_drum",
     "layer_seq_euclid_64",
     "menu_select", "project_erase", "confirm_erase_project", "tools_clean", "confirm_clean",
-    "menu_midi_track", "menu_midi_channels_unused", "menu_midi_auto_select", "home_tracks_midi", "mixer_midi", "edit_phase_fold", "step_rec", "live_rec", "edit_stab_fenv", "edit_cmplx_fenv", "lfo2_step", "lfo3_one", "chord_six", "edit_stab_fenv0"};
+    "menu_midi_track", "menu_midi_channels_unused", "menu_midi_auto_select", "home_tracks_midi", "mixer_midi", "edit_phase_fold", "step_rec", "live_rec", "edit_stab_fenv", "edit_cmplx_fenv", "lfo2_step", "lfo3_one", "chord_six", "edit_stab_fenv0", "chord_gen", "chord_gen_off"};
 
 /* the STEP page's piano roll (ui_graph.c graph_roll) on track 1, stopped unless said: an empty pattern; ACID in
  * A minor; POLY chords (Am7 F C G, tied); a line with ties, slides and accents in C major; LEN 32 on its second
@@ -1054,6 +1054,19 @@ static void setup(int s)
         go_title("CHORD"); ui.hot_col = 0; ui.hot_t = 30;
         break;
     }
+    case S_CGEN: {                                   /* Phreak: CHORD GEN playing, a loop of 8, its 6th slot now */
+        static const uint8_t L[8] = {1, 4, 6, 5, 1, 3, 2, 5};
+        uint8_t out[CHORD_MAX];
+        uint32_t i;
+        TSEL->p[P_VOICE] = V_POLY; TSEL->p[P_CHRD] = CH_DIA7; TSEL->p[P_SCALE] = 2;
+        cg_set[song.sel][CG_ON] = 1;
+        for (i = 0; i < 8u; i++) cgs[song.sel].loop[i] = L[i];
+        cgs[song.sel].at = 5; song.playing = 1;
+        chord_build(TSEL, 64u, out);
+        go_title("CHORD GEN");
+        break;
+    }
+    case S_CGEN_OFF: go_title("CHORD GEN 2"); break;
     case S_CHORD_OFF: go_title("CHORD"); break;
     case S_CHORD_KIT: eng(ENGI_DRUM); TSEL->p[P_CHRD] = CH_DIA3; go_title("CHORD"); break;
     case S_ARP: go_title("ARP"); break;

@@ -191,6 +191,8 @@ static void ui_power_on(void)
     for (i = 0; i < G_COUNT; i++)
         song.g[i] = GP[i].def;
     undo_depth++;
+    for (i = 0; i < NTRK; i++)
+        cgen_defaults(i);                     /* (Phreak: CHORD GEN) */
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         track_defaults(t);
@@ -2374,7 +2376,7 @@ static int test_page_cycles(void)
     ok = 1;
     for (i = 0; i < NPAGES; i++) {                       /* every page in a family its button reaches, and its LED */
         uint32_t f = PAGES[i].fam;
-        ok &= f != FAM_SEQ || PAGES[i].graph == GR_ROLL || PAGES[i].graph == GR_EVENTS;
+        ok &= f != FAM_SEQ || PAGES[i].graph == GR_ROLL || PAGES[i].graph == GR_EVENTS || PAGES[i].graph == GR_CGEN;
         ok &= f != FAM_GLO || PAGES[i].scope == SC_GLOBAL;   /* (Phreak: GLO's pages are the global effects) */
         ok &= f != FAM_TRK || PAGES[i].graph == GR_TRK || str_eq(PAGES[i].title, "CLOCK");   /* HOME's: MIXER CLOCK */
         ok &= PAGES[i].graph != GR_TRK || f == FAM_TRK;
@@ -6070,6 +6072,9 @@ static int test_seq_tools(void)
     press(B_SEQ); frames(320);
     ok &= cur_page()->graph == GR_EVENTS && str_eq(cur_page()->title, "AUTOMATION");
     press(B_SEQ); frames(320);
+    ok &= str_eq(cur_page()->title, "CHORD GEN");      /* (Phreak: CHORD GEN 1..3 after AUTOMATION) */
+    press(B_SEQ); frames(320); press(B_SEQ); frames(320);
+    press(B_SEQ); frames(320);
     ok &= str_eq(cur_page()->title, "STEP");
     press(B_SEQ); frames(320);
     press(B_SEQ); frames(320);
@@ -6420,7 +6425,7 @@ static int test_layer_lock(void)
     btn_down(B_SEQ); frames(500);
     ok &= ui.layer == LAYER_SEQ && !ui.lock;
     btn_up(B_SEQ); frame();
-    ok &= !ui.layer && !ui.lock && str_eq(cur_page()->title, "STEP");
+    ok &= !ui.layer && !ui.lock && str_eq(cur_page()->title, "CHORD GEN");   /* (Phreak: after AUTOMATION) */
     press(B_GLO); frames(400);
     ok &= cur_page()->fam == FAM_GLO && !ui.lock;
     press(B_GLO);

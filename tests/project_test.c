@@ -96,7 +96,7 @@ int main(void)
     bad += check("pack: PHR1, version 1, its size and block count in the header",
                  n > 16u && st[0] == 'P' && st[1] == 'H' && st[2] == 'R' && st[3] == '1' && st[4] == 1 && st[5] == 0 &&
                  (st[8] | (uint32_t)st[9] << 8 | (uint32_t)st[10] << 16) == n &&
-                 (st[6] | (uint32_t)st[7] << 8) == 3u + 3u * NTRK + 1u);
+                 (st[6] | (uint32_t)st[7] << 8) == 4u + 3u * NTRK + 1u);   /* (Phreak: + PB_CGEN) */
     printf("    the largest project (every step, 128 motion records): %u bytes of %u\n", n, (unsigned)PROJ_STORE_MAX);
     bad += check("  it fits a slot (a storage object of three sectors)", n <= PROJ_STORE_MAX);
     bad += check("  too small a buffer: nothing packed", !proj_pack(st, n - 1u, &a) && (n = proj_pack(st, sizeof st, &a)) != 0);

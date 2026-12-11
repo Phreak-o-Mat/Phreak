@@ -179,6 +179,7 @@ static uint32_t kb_map(const track_t *t, uint32_t k)
 }
 
 #include "chord.c"
+#include "cgen.c"             /* Phreak: CHORD GEN, each track's chord generator */
 
 /* ------------------------------------------------------------- arp --- */
 static void arp_add(track_t *t, uint32_t note)
@@ -921,6 +922,7 @@ static void seq_start(void)
     clk_pos = CLK_START;                           /* the metronome's first beat with step 0 */
     song.playing = 1;
     slicer_start();                                /* slicer.c: its step 0 with the sequencer's */
+    cgen_start();                                  /* (Phreak: CHORD GEN) */
     perf_start();                                  /* perform.c: its 1/16 grid too */
 }
 
@@ -952,6 +954,7 @@ static void seq_stop(void)
         trk[i].nd_late = trk[i].nd_early = ND_NONE;   /* (a nudged step not played yet: not after the stop) */
         trk[i].nd_fired = 0;
     }
+    cgen_stop();                                   /* (Phreak: CHORD GEN's chords off) */
     motion_end();
 }
 
@@ -1481,6 +1484,7 @@ static void events_block(uint32_t n)
         seq_audition();                               /* (STEP PREVIEW: a step sounds, stopped) */
     for (i = 0; i < NTRK; i++)
         seq_tick(&trk[i], seq_n);
+    cgen_block(seq_n);                              /* (Phreak: CHORD GEN, in the sequencer's time) */
     if (cin_flush)
         cin_record();
     if (song.playing)

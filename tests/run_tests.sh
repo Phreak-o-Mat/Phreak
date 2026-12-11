@@ -109,6 +109,8 @@
 #                   CUTOFF RESO ENV +/- DRIVE, its AD-R envelope; STAB's one a part (paraphonic: a chord, SPREAD's sides), CMPLX's a voice.
 # THREE LFOS (tests/lfo3_test.c, Phreak): voice.c lfo_*, mod.c lfo_slot: the waves (EXP+ EXP- SRND), STEP, MODE ONE, SYNC's
 #                   long / dotted / triplet values, TRIG BAR, each LFO's DEST / DEPTH, LFO2 / LFO3 in the matrix, user presets.
+# CHORD GEN (tests/cgen_test.c, Phreak): src/cgen.c, each track's chord generator (SEQ: CHORD GEN 1..3): RATE on the grid,
+#                   the track's CHRD, SPREAD / BIAS, DEJA VU / LENGTH, DENSITY, JITTER, VOICE LEADING, kits, stop, the project.
 # SOUND 1.5 (tests/sound15_test.c; #104 #175): ANALOG's filter TYPE (LP bit for bit, every other engine ignores it, BP / HP
 #                   responses around the cutoff, RES, bounded at the corners), ENV SYNC (OFF bit for bit, the note values
 #                   on the knob, attack / decay / release times at 60 / 120 / 173 BPM and on the external clock), the cost;
@@ -376,6 +378,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "voice filter (STAB, CMPLX: EDIT 3 FILTER, EDIT 4 F.ENV): slopes, HP / BP, envelope +/-, release, drive, stability" "$OUT/vfilt_test"
     $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/lfo3_test" tests/lfo3_test.c -lm
     run "three LFOs (Phreak): waves, STEP, MODE ONE, SYNC, TRIG BAR, DEST / DEPTH, the matrix's LFO2 / LFO3, user presets" "$OUT/lfo3_test"
+    $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/cgen_test" tests/cgen_test.c -lm -lpthread
+    run "CHORD GEN (Phreak): RATE, CHRD, SPREAD / BIAS, DEJA VU / LENGTH, DENSITY, JITTER, VOICE LEADING, kits, project" "$OUT/cgen_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/sound15_test" tests/sound15_test.c -lm
     mkdir -p build/sound15_demo
     run "1.5 sound items: ANALOG filter TYPE LP / BP / HP (responses, LP and other engines bit for bit), ENV SYNC (times at several tempi), cost, demos" \

@@ -75,6 +75,7 @@ static void reset(void)
     for (t = 0; t < NTRK; t++) {
         track_defaults(&trk[t]); set_engine_of(&trk[t], 0); apply_preset_to(&trk[t], 0);
         trk[t].engine = trk[t].eng_req; track_defaults_steps(&trk[t]);
+        cgen_defaults(t);                            /* (Phreak: CHORD GEN) */
     }
 }
 static uint32_t request(uint32_t cmd, const uint8_t *a, uint32_t n)
