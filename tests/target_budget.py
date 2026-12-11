@@ -20,6 +20,7 @@ FUNCS = ["analog_render", "phase_render", "phase_render_f", "lofi_render",
          "dv_rim_run", "dv_bell_run", "dv_cym_run", "dv_out", "dv_metal_mix",
          "slicer_track",
          "stab_render", "cmplx_render",                     # STAB, CMPLX (eng_stab.c, eng_cmplx.c); TDRUM is drum_render
+         "kick_render", "kick_post",                        # KICK (eng_kick.c): its voice, its part's dynamics
          "vf_run",                                          # the filter's samples (vfilt.c): CMPLX a voice, STAB a part (+ its side)
          "fm1_alnk0_irq", "fm1_timer5_irq",               # the audio ISR; TIMER5: the key / LED scan (bsp/boards/fm1/fm1_input.h)
          "mix_part",                                        # a part's block (fx.c), on either core since the second

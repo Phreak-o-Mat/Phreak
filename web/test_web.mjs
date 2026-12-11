@@ -53,7 +53,7 @@ async function editorMock() {
   inp.onmidimessage = (e) => link.receive(e.data);
   const rq = async (r, o) => link.request(r, o);
   const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
-  ok(info.nengines === 16 && info.engines[1] === "-" && info.engines[12] === "FM6" && info.engines[13] === "STAB"
+  ok(info.nengines === 17 && info.engines[16] === "KICK" && info.engines[1] === "-" && info.engines[12] === "FM6" && info.engines[13] === "STAB"
  && info.engines[14] === "CMPLX" && info.engines[15] === "TDRUM" && [4, 5, 6, 7, 8, 9].every((k) => info.engines[k] === "-")
  && info.engines[10] === "DRUM" && info.engines[11] === "NOISE" && info.pcount === 127 && info.pe0 === 111,
     "editor: INFO");
@@ -175,15 +175,15 @@ async function editorMock() {
   ok(!prefs.favorites[info.nengines][31] && !E.devicePresetRows(info, names, prefs).some((r) => r.user), "editor: erased slot disappears and loses star");
   {   /* the lists in the device's order (engines.c ENGINE_ORDER): FM6 second, DRUM last, "-" never; the numbers stay */
     const shown = E.engineOrder(info.engines).map((i) => info.engines[i]);
-    ok(shown.join() === "ANALOG,FM6,PHASE,LOFI,NOISE,DRUM,STAB,CMPLX,TDRUM" &&
+    ok(shown.join() === "ANALOG,FM6,PHASE,LOFI,NOISE,DRUM,STAB,CMPLX,TDRUM,KICK" &&
        E.engineOrder(info.engines)[1] === 12 && E.engineOrder(info.engines)[5] === 10,
-       "editor: engines listed FM6 second, DRUM then STAB CMPLX TDRUM (indices kept)");
+       "editor: engines listed FM6 second, DRUM then STAB CMPLX TDRUM KICK (indices kept)");
     ok(E.engineOrder(["ANALOG", "X", "-", "DRUM", "FM6"]).join() === "0,4,3,1", "editor: an unknown engine follows the known ones");
     m.state.favorites[10][0] = m.state.favorites[12][0] = true;
     await rq(E.req.uiSet(3, 0));
     prefs = await E.readDevicePreferences(rq, info, names, prefs);
     const rows = E.devicePresetRows(info, names, prefs).filter((r) => !r.user), eng = [...new Set(rows.map((r) => r.engine))];
-    ok(eng[0] === 0 && eng[1] === 12 && eng[eng.length - 1] === 15, "editor: device presets in the device's engine order");
+    ok(eng[0] === 0 && eng[1] === 12 && eng[eng.length - 1] === 16, "editor: device presets in the device's engine order");
   }
   const none = await E.readDevicePreferences(() => { throw new Error("unexpected request"); }, { uiCaps: 0 }, []);
   ok(none === null, "editor: old firmware receives no unsupported preference requests");
@@ -709,7 +709,7 @@ async function editorLibrarian() {
     file.paramLabels[83] === "KICK" && file.paramLabels[90] === "BELL" && file.paramLabels.slice(91, 96).join() === "SYNC,TRIG,POL,QNTZ,SPRD" &&
     file.paramLabels.slice(96, 106).join() === "INSRT,INS A,INS B,INS C,MIX,TYPE,ESYNC,AT,ATDST,ATAMT" &&
     file.paramLabels[17] === "MODE" && file.paramLabels[8] === "MODE#2" && file.paramLabels[68] === "SYNC#2" &&
-    file.engines.length === 16,
+    file.engines.length === 17,
     "library file: versioned, with P_COUNT, labels (by stable id: an old parameter keeps its key) and engines");
   const back = E.readLibraryFile(file, ctx);
   ok(back.patches.length === 2 && !back.skipped && eq(back.patches[0].p, cap.p) && eq(back.patches[1].p, bass.p)

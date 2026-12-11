@@ -29,8 +29,9 @@
 #define FELUCCA_STAB 1           /* the STAB, CMPLX and TDRUM engines (eng_stab.c, eng_cmplx.c, eng_drum.c), after FM6;
                                   * FELUCCA_STAB=0 builds without them */
 #endif
-#define NENGINES (13 + 3 * FELUCCA_STAB)       /* Phreak: SLICE and ADPCM removed; STAB, CMPLX, TDRUM follow FM6 */
+#define NENGINES (13 + 4 * FELUCCA_STAB)       /* Phreak: SLICE and ADPCM removed; STAB, CMPLX, TDRUM, KICK follow FM6 */
 #define ENGI_TDRUM (ENGI_STAB + 2u)
+#define ENGI_KICK (ENGI_STAB + 3u)              /* Phreak: the dual-core resonator kick (eng_kick.c) */
 /* a factory preset's track values beyond preset_t (felucca_engine.h, the engines' shared format): the chord keys and
  * the voices' stereo spread, each stored + 1 (0: the default); STAB and CMPLX have them (eng_stab.c, eng_cmplx.c) */
 typedef struct {

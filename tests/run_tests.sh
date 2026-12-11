@@ -111,6 +111,8 @@
 #                   long / dotted / triplet values, TRIG BAR, each LFO's DEST / DEPTH, LFO2 / LFO3 in the matrix, user presets.
 # CHORD GEN (tests/cgen_test.c, Phreak): src/cgen.c, each track's chord generator (SEQ: CHORD GEN 1..3): RATE on the grid,
 #                   the track's CHRD, SPREAD / BIAS, DEJA VU / LENGTH, DENSITY, JITTER, VOICE LEADING, kits, stop, the project.
+# KICK (tests/kick_test.c, Phreak): eng_kick.c, the dual-core resonator kick: FREQ / DEPTH / P.DEC, RESO (a short gate
+#                   does not cut it; 127 holds), PUNCH CHAR RIPPLE CLICK, DYN BASS GAIN, VEL, a retrigger, every preset.
 # DUB DELAY (tests/dubdelay_test.c, Phreak): fx.c dly_dub, GLO > DLY 2: PING (left, right, ..), LOCUT, SAT and FDBK past
 #                   100 (a runaway held, no DC), WOW, ECHO THROW; all 0: the delay as before (regress.c's goldens).
 # SOUND 1.5 (tests/sound15_test.c; #104 #175): ANALOG's filter TYPE (LP bit for bit, every other engine ignores it, BP / HP
@@ -382,6 +384,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "three LFOs (Phreak): waves, STEP, MODE ONE, SYNC, TRIG BAR, DEST / DEPTH, the matrix's LFO2 / LFO3, user presets" "$OUT/lfo3_test"
     $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/cgen_test" tests/cgen_test.c -lm -lpthread
     run "CHORD GEN (Phreak): RATE, CHRD, SPREAD / BIAS, DEJA VU / LENGTH, DENSITY, JITTER, VOICE LEADING, kits, project" "$OUT/cgen_test"
+    $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/kick_test" tests/kick_test.c -lm -lpthread
+    run "KICK (Phreak): pitch sweep, ring, shape, dynamics, velocity, retrigger, presets" "$OUT/kick_test"
     $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/dubdelay_test" tests/dubdelay_test.c -lm -lpthread
     run "DUB DELAY (Phreak): PING, LOCUT, SAT and FDBK past 100, WOW, ECHO THROW" "$OUT/dubdelay_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/sound15_test" tests/sound15_test.c -lm

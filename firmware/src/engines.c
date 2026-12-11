@@ -50,6 +50,7 @@ static const engine_t ENG_GONE = {
 #include "vfilt.c"               /* Phreak's voice filter (STAB, CMPLX: EDIT 3 FILTER, EDIT 4 F.ENV) */
 #include "eng_stab.c"            /* STAB: PM stabs and dub chords */
 #include "eng_cmplx.c"           /* CMPLX: a raw complex oscillator (MAIN, RATIO, OCT) */
+#include "eng_kick.c"            /* KICK: a dual-core resonator kick (and booms, toms, sub bass) */
 #endif
 
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
@@ -71,6 +72,7 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_STAB,                   /* ENGI_STAB (FELUCCA_STAB=0 builds without it and CMPLX) */
     &ENG_CMPLX,                  /* ENGI_STAB + 1 */
     &ENG_TDRUM,                  /* ENGI_TDRUM (ENGI_STAB + 2) */
+    &ENG_KICK,                   /* ENGI_KICK (ENGI_STAB + 3) */
 #endif
 };
 
@@ -122,7 +124,7 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
     11,                          /* NOISE */
     10,                          /* DRUM */
 #if FELUCCA_STAB
-    ENGI_STAB, ENGI_STAB + 1, ENGI_TDRUM,   /* STAB CMPLX TDRUM: after the keyed ones too (PRESETS and its ENG knob) */
+    ENGI_STAB, ENGI_STAB + 1, ENGI_TDRUM, ENGI_KICK,   /* STAB CMPLX TDRUM KICK: after the keyed ones too (PRESETS, its ENG knob) */
 #endif
 };
 
