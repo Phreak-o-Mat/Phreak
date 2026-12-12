@@ -44,7 +44,7 @@ perf_throw 50
 dly_dub 137
 dly_side_mix 8
 rev_room 218
-rev_spring 127
+rev_spring 186
 rev_hall 1994
 rev_side_mix 8
 track_insert 0

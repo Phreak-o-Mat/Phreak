@@ -24,7 +24,6 @@ static struct {
     int32_t sp_lp, sp_hp, sp_he, sp_size;   /* .. its loop low-pass, low cut (and its remainder), the loop
                                              * length (Q8, glides) */
     uint32_t sp_ph;                      /* .. the output tap's wobble */
-    uint16_t sp_d[2];                    /* (Phreak) .. its diffusers' indices (SP_D0..: rev_comb past SP_LEN) */
     int32_t dly_hp;                      /* Phreak: the dub delay's low cut state (dly_dub) */
     uint32_t dly_ph;                     /* .. WOW's phase */
     uint8_t dside;                       /* .. PING this block: dly_side to mix (dly_side_mix) */
@@ -46,18 +45,18 @@ static int32_t dly_side[CTL];            /* (Phreak) PING: the delay's left minu
 #define SP_N 10u                         /* allpass stages */
 /* (Phreak) diffusion: two Schroeder allpasses on the loop's return (each round denser, not the same echo again: one
  * loop of 30 .. 60 ms alone rattled, a flutter at its length), in rev_comb past SP_LEN */
-#define SP_D0 337u
-#define SP_D1 233u
-_Static_assert(SP_LEN + SP_D0 + SP_D1 <= sizeof rev_comb / 2u, "SPRING's diffusers in ROOM's buffers");
-static inline int32_t sp_diffuse(uint32_t k, uint32_t len, uint32_t base, int32_t x, int32_t g)   /* g Q15 */
+#define SP_D0 337u                       /* their delays, in lines of SP_B0 / SP_B1 (powers of two: a mask, no index */
+#define SP_D1 233u                       /* of their own; the loop's write index sp_w for both) */
+#define SP_B0 512u
+#define SP_B1 256u
+_Static_assert(SP_LEN + SP_B0 + SP_B1 <= sizeof rev_comb / 2u && SP_D0 < SP_B0 && SP_D1 < SP_B1,
+               "SPRING's diffusers in ROOM's buffers");
+static inline int32_t sp_diffuse(int16_t *b, uint32_t mask, uint32_t d, uint32_t w, int32_t x)   /* g 0.61 */
 {
-    int16_t *b = rev_comb + SP_LEN + base;
-    int32_t d = b[fx.sp_d[k]], v = x * g, y, w;          /* (products towards 0: no limit cycle in the loop) */
-    y = d - ((v + ((v >> 31) & 32767)) >> 15);
-    w = y * g;
-    b[fx.sp_d[k]] = (int16_t)clamp(x + ((w + ((w >> 31) & 32767)) >> 15), -32768, 32767);
-    if (++fx.sp_d[k] >= len)
-        fx.sp_d[k] = 0;
+    int32_t v = x * 20000, y, u;                         /* (products towards 0: no limit cycle in the loop) */
+    y = b[(w - d) & mask] - ((v + ((v >> 31) & 32767)) >> 15);
+    u = y * 20000;
+    b[w & mask] = (int16_t)clamp(x + ((u + ((u >> 31) & 32767)) >> 15), -32768, 32767);
     return y;
 }
 #define SP_A 2867                        /* their coefficient, Q12 (0.7: Q12 keeps (x - o) * a in 32 bits up to
@@ -319,8 +318,8 @@ static __attribute__((noinline)) void rev_spring(const int32_t *rev_in, int32_t 
         fx.sp_lp += mulq15(r - fx.sp_lp, kl);
         o = fx.sp_lp * g;
         o = (o + ((o >> 31) & 32767)) >> 15;            /* towards 0: a loop of floors would hold an offset */
-        o = sp_diffuse(0, SP_D0, 0, o, 20000);          /* (Phreak) the return diffused: each pass denser, the first */
-        x += sp_diffuse(1, SP_D1, SP_D0, o, 20000);     /* arrival (the chirp) as it was */
+        o = sp_diffuse(rev_comb + SP_LEN, SP_B0 - 1u, SP_D0, wp, o);   /* (Phreak) the return diffused: each pass */
+        x += sp_diffuse(rev_comb + SP_LEN + SP_B0, SP_B1 - 1u, SP_D1, wp, o);   /* denser, the first arrival as it was */
         o = x - fx.sp_hp + fx.sp_he;                    /* the low cut, its step's remainder kept (as */
         fx.sp_he = o & 63;                              /* dc_block): no dead band to hold an offset in the loop */
         fx.sp_hp += o >> 6;
@@ -528,7 +527,6 @@ static void rev_clear(void)
     for (i = 0; i < HL_NL; i++)
         hl.lp[i] = hl.le[i] = 0;
     fx.sp_lp = fx.sp_hp = fx.sp_he = 0;
-    fx.sp_d[0] = fx.sp_d[1] = 0;
     hl.x = hl.m = hl.s = hl.hp = hl.he = 0;
 }
 
