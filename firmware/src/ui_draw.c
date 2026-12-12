@@ -1307,43 +1307,167 @@ static void draw_columns(void)
 }
 
 
-/* The power-on splash (main.c fm1_main, web/emu felucca_web.c; 1.1.5): a RAISE square centred on the screen, square
- * corners (in every style; LINE too: RAISE from the palette's SURF), in it in AF_M, the ink SPL_PAD in from the left:
- * at the top the name and the version, the first line's capitals' top SPL_PAD down; at the bottom the maker and
- * "with community", the last line's capitals' bottom (its baseline) SPL_PAD up from the square's bottom. Both
- * margins are measured to the capitals (the descender of "community" hangs into the bottom one, as off a baseline).
- * The square (176 x 176) is more than the canvas (CV_MAX, 240 x 124): it is filled straight on the screen and its
- * two text bands drawn on it as canvases, the top one from the square's top edge, the bottom one to its bottom edge.
- * In the saved palette (settings_init before it) */
-#define SPL_SQ 176                                  /* the square (even: centred exactly) */
-#define SPL_X0 ((240u - SPL_SQ) / 2u)               /* its top-left on the screen (x and y) */
-#define SPL_PAD 16                                  /* the text's inset: left (its ink), top and bottom (the capitals) */
-#define SPL_PITCH 20                                /* line to line */
-static const char *const SPLASH_LINES[] = {"Phreak", FELUCCA_VERSION, "Phreak-o-Mat", "based on Felucca"};   /* (Phreak: Felucca's
+/* The power-on splash (Phreak; main.c fm1_main, web/emu felucca_web.c): an animation of SPL_MS, drawn at any time
+ * ms into it (draw_splash_at; draw_splash: its last frame, the one that stays). In the saved palette (settings_init
+ * before it). "Phreak" (splash_logo.h: thick, slanted, an outline) flies in from the top left, turning 1 1/4 times
+ * and growing out of the distance with a little overshoot, onto a soft THEME glow (fine scan lines in it); as it lands
+ * a ring of light runs out, sparks fly off, a shine sweeps over the letters, a bar opens under it and the lines below
+ * fade in. The whole screen is drawn in two canvas halves (240 x 120 each) a frame; only the logo's box is mapped
+ * (each screen pixel back into the logo: its turn and size, the nearest of its pixels) */
+#include "splash_logo.h"
+#define SPL_MS 1900u                                /* the animation's length (main.c: then the UI) */
+#define SPL_LAND 980                                /* the logo lands */
+#define SPL_LX 120                                  /* where it lands (its centre) */
+#define SPL_LY 88
+#define SPL_BAR_Y 126                               /* the bar under it, 3 px */
+#define SPL_T1 145                                  /* the lines' tops: the maker, the version, the base */
+#define SPL_T2 174
+#define SPL_T3 192
+static const char *const SPLASH_LINES[] = {"Phreak-o-Mat", FELUCCA_VERSION, "based on Felucca"};   /* (Phreak: Felucca's
                                                     * authors and licence: MENU > ABOUT) */
-/* a band of two lines, h tall, at y on the screen: the first line's top at ly; the two lines' capitals declared
- * against al0..al1 (mode: AL_V the band centred there, AL_B the last baseline on al1) */
-static void splash_band(uint32_t y, uint32_t h, int32_t ly, const char *const *l, uint32_t mode, int32_t al0,
-                        int32_t al1, const char *tag)
+/* a over b by al 0..32 (RGB565, the three fields at once) */
+static inline uint16_t spl_bl(uint32_t a, uint32_t b, uint32_t al)
 {
-    cv_begin(SPL_SQ, h, T_RAISE);
-    GFX_HOOK_ALIGN(0, al0, 0, al1, mode | AL_N(2), tag);
-    cv_text_on(SPL_PAD, ly, &AF_M, l[0], T_TEXT, T_RAISE);
-    cv_text_on(SPL_PAD, ly + SPL_PITCH, &AF_M, l[1], T_TEXT, T_RAISE);
-    cv_blit(SPL_X0, y);
+    uint32_t x = (a | a << 16) & 0x07E0F81Fu, y = (b | b << 16) & 0x07E0F81Fu;
+    x = ((x * (32u - al) + y * al) >> 5) & 0x07E0F81Fu;
+    return (uint16_t)(x | x >> 16);
 }
-static void draw_splash(void)
+/* p (0 .. 4096) eased: out of a fast start (cubic); the same overshooting a little first (back) */
+static int32_t spl_out(int32_t p)
 {
-    int32_t h = SPL_PAD - AF_M_CAP_Y + SPL_PITCH + AF_M.h;     /* a band: its two lines, the descenders in */
-    int32_t lb = h - SPL_PAD - AF_M_CAP_H - AF_M_CAP_Y;         /* the bottom band's last line: its top */
-    lcd_fill(0, 0, 240, 240, T_BG);
-    lcd_fill(SPL_X0, SPL_X0, SPL_SQ, SPL_SQ, T_RAISE);
-    splash_band(SPL_X0, (uint32_t)h, SPL_PAD - AF_M_CAP_Y, SPLASH_LINES, AL_V, SPL_PAD,
-                SPL_PAD + SPL_PITCH + AF_M_CAP_H, "splash name + version SPL_PAD from the top");
-    splash_band(SPL_X0 + SPL_SQ - (uint32_t)h, (uint32_t)h, lb - SPL_PITCH, SPLASH_LINES + 2, AL_B, 0, h - SPL_PAD,
-                "splash maker's baseline SPL_PAD from the bottom");
+    int32_t q = 4096 - p;
+    return 4096 - ((q * q >> 12) * q >> 12);
+}
+static int32_t spl_back(int32_t p)
+{
+    int32_t q = p - 4096, q2 = q * q >> 12, q3 = q2 * q / 4096;
+    return 4096 + q3 * 11066 / 4096 + (q2 * 6970 >> 12);   /* 2.70158, 1.70158 */
+}
+/* ms in a0 .. a1, 0 .. 4096 (clamped) */
+static int32_t spl_p(uint32_t ms, uint32_t a0, uint32_t a1)
+{
+    return ms <= a0 ? 0 : ms >= a1 ? 4096 : (int32_t)((ms - a0) * 4096u / (a1 - a0));
+}
+static const uint8_t SPL_AL[16] = {0, 2, 4, 6, 9, 11, 13, 15, 17, 19, 21, 23, 26, 28, 30, 32};
+static void draw_splash_at(uint32_t ms)
+{
+    uint16_t glow[2][32], fill[LOGO_H];
+    uint32_t bg = T_BG, th = T_THEME, tx = T_TEXT, ac = T_ACCENT, shc = spl_bl(T_BG, 0, 22), i, half;
+    int32_t pf = spl_p(ms, 80, SPL_LAND), e = spl_out(pf), sc = 120 + (4096 - 120) * spl_back(pf) / 4096;
+    int32_t lx = 40 + (SPL_LX - 40) * e / 4096, ly = 30 + (SPL_LY - 30) * e / 4096;
+    uint32_t ang = 0u - ((uint32_t)(4096 - e) * 5u << 18);   /* -1 1/4 turns -> 0 (a phase: wraps) */
+    int32_t co = osc_sine(ang + 0x40000000u), si = osc_sine(ang);   /* (Q15) */
+    int32_t dudx = co * 8192 / sc, dudy = si * 8192 / sc;   /* (Q16) */
+    int32_t dvdx = -dudy, dvdy = dudx, gl = spl_p(ms, 0, 400);
+    int32_t sx = 3 * sc / 4096 + 1, sy = 4 * sc / 4096 + 1;   /* the shadow's offset grows as the logo comes near */
+    int32_t pr = spl_p(ms, SPL_LAND, SPL_LAND + 650), rr = 8 + 190 * spl_out(pr) / 4096, ral = pr < 4096 ? 20 - 20 * pr / 4096 : 0;
+    int32_t psh = spl_p(ms, SPL_LAND + 120, SPL_LAND + 560), shine = psh > 0 && psh < 4096 ? -30 + 300 * psh / 4096 : -999;
+    int32_t bw = 80 * spl_out(spl_p(ms, SPL_LAND + 60, SPL_LAND + 400)) / 4096;
+    int32_t x0, x1, y0, y1;
+    for (i = 0; i < 32u; i++) {                     /* the glow: THEME 30 % at the middle, gone at the edge; the odd rows
+                                                     * a little less (scan lines) */
+        int32_t k = (int32_t)(31u - i) * (int32_t)(31u - i) * 30 / 961 * gl / 4096;
+        glow[0][i] = spl_bl(bg, th, (uint32_t)(k * 32 / 100));
+        glow[1][i] = spl_bl(bg, th, (uint32_t)(k * 22 / 100));
+    }
+    for (i = 0; i < LOGO_H; i++) {                  /* the letters: TEXT at the top to THEME 45 % at the bottom, a bright
+                                                     * line across the middle */
+        uint32_t k = i * 15u / LOGO_H, top = ux.light ? tx : spl_bl(tx, 0xFFFFu, 14);   /* (a dark palette: lighter) */
+        fill[i] = i == LOGO_H / 2u || i == LOGO_H / 2u + 1u ? (uint16_t)top : spl_bl(top, th, k);
+    }
+    {   /* the logo's box on the screen: its four corners turned and scaled, and the shadow and outline */
+        int32_t hw = (int32_t)LOGO_W * sc / 8192 + 1, hh = (int32_t)LOGO_H * sc / 8192 + 1;
+        int32_t ex = (abs(hw * co) + abs(hh * si)) >> 15, ey = (abs(hw * si) + abs(hh * co)) >> 15;
+        x0 = lx - ex - 2, x1 = lx + ex + sx + 3, y0 = ly - ey - 2, y1 = ly + ey + sy + 3;
+    }
+    for (half = 0; half < 2u; half++) {
+        int32_t yb = (int32_t)half * 120, y;
+        cv_begin(240, 120, T_BG);
+        for (y = yb; y < yb + 120; y++) {
+            uint16_t *row = cv_px + (uint32_t)(y - yb) * 240u;
+            const uint16_t *gr = glow[y & 1];
+            int32_t dy = y - ly, x, ky = dy * dy * 496, u, v;
+            int32_t ring = ral && rr > 0;
+            for (x = 0; x < 240; x++) {
+                int32_t dx = x - lx, k = (dx * dx * 124 + ky) >> 16;
+                uint32_t c = gr[k > 31 ? 31 : k];
+                if (ring) {                         /* the ring of light: 3 px about rr */
+                    int32_t r2 = dx * dx + dy * dy, d = r2 - rr * rr;
+                    if (d < 0)
+                        d = -d;
+                    if (d < 3 * rr)
+                        c = spl_bl(c, ac, (uint32_t)(ral * (3 * rr - d) / (3 * rr)));
+                }
+                row[x] = (uint16_t)c;
+            }
+            if (y < y0 || y > y1 || pf == 0)
+                continue;
+            for (x = x0 < 0 ? 0 : x0; x <= x1 && x < 240; x++) {
+                uint32_t c = row[x], a;
+                int32_t px = x - lx, py = y - ly;
+                u = (int32_t)(LOGO_W / 2u) * 65536 + px * dudx + py * dudy + 32768;
+                v = (int32_t)(LOGO_H / 2u) * 65536 + px * dvdx + py * dvdy + 32768;
+                {                                   /* the shadow: the outline sx, sy back, dark */
+                    int32_t su = (u - sx * dudx - sy * dudy) >> 16, sv = (v - sx * dvdx - sy * dvdy) >> 16;
+                    if ((uint32_t)su < LOGO_W && (uint32_t)sv < LOGO_H && (a = LOGO_PX[(uint32_t)sv * LOGO_W + (uint32_t)su] & 15u))
+                        c = spl_bl(c, shc, SPL_AL[a] * 3u / 4u);
+                }
+                u >>= 16, v >>= 16;
+                if ((uint32_t)u < LOGO_W && (uint32_t)v < LOGO_H) {
+                    uint32_t p = LOGO_PX[(uint32_t)v * LOGO_W + (uint32_t)u];
+                    if (p & 15u)
+                        c = spl_bl(c, th, SPL_AL[p & 15u]);
+                    if (p >> 4) {
+                        uint32_t f = fill[v];
+                        int32_t d = u + v / 2 - shine;   /* the shine: a slanted band, 14 px */
+                        if (d > -7 && d < 7)
+                            f = spl_bl(f, 0xFFFFu, (uint32_t)(24 - (d < 0 ? -d : d) * 3));
+                        c = spl_bl(c, f, SPL_AL[p >> 4]);
+                    }
+                }
+                row[x] = (uint16_t)c;
+            }
+        }
+        if (bw > 0 && SPL_BAR_Y >= yb && SPL_BAR_Y + 3 <= yb + 120) {   /* the bar: THEME, its middle ACCENT */
+            int32_t y, x;
+            for (y = 0; y < 3; y++)
+                for (x = SPL_LX - bw; x < SPL_LX + bw; x++) {
+                    int32_t d = x < SPL_LX ? SPL_LX - x : x - SPL_LX;
+                    cv_px[(uint32_t)(SPL_BAR_Y - yb + y) * 240u + (uint32_t)x] =
+                        y == 1 ? spl_bl(ac, th, (uint32_t)(d * 32 / 80)) : spl_bl(th, bg, (uint32_t)(d * 24 / 80));
+                }
+        }
+        {   /* the sparks: 20, out from the landing, fading */
+            int32_t pk = spl_p(ms, SPL_LAND, SPL_LAND + 520);
+            if (pk > 0 && pk < 4096)
+                for (i = 0; i < 20u; i++) {
+                    uint32_t a = i * 0x0CCCCCCDu + 0x1234567u * (i & 3u);
+                    int32_t r = (40 + (int32_t)(i * 37u % 70u)) * spl_out(pk) / 4096 + 30, y, x, j;
+                    int32_t qx = SPL_LX + (osc_sine(a + 0x40000000u) * r >> 15), qy = SPL_LY + (osc_sine(a) * r * 3 / 5 >> 15);
+                    uint32_t al = (uint32_t)(32 - 32 * pk / 4096);
+                    for (j = 0; j < 4; j++) {
+                        x = qx + (j & 1), y = qy + (j >> 1) - yb;
+                        if ((uint32_t)x < 240u && (uint32_t)y < 120u)
+                            cv_px[(uint32_t)y * 240u + (uint32_t)x] = spl_bl(cv_px[(uint32_t)y * 240u + (uint32_t)x], tx, al);
+                    }
+                }
+        }
+        for (i = 0; i < 240u * 120u; i++)          /* (the canvas holds the LCD's byte order) */
+            cv_px[i] = swap16(cv_px[i]);
+        if (half) {                                 /* the lines, faded in */
+            int32_t pt = spl_p(ms, SPL_LAND + 200, SPL_LAND + 560);
+            if (pt) {
+                uint32_t al = (uint32_t)(pt * 32 / 4096);
+                cv_text_in(0, SPL_T1 - 120, 240, &AF_M, SPLASH_LINES[0], spl_bl(bg, tx, al), T_BG);
+                cv_text_in(0, SPL_T2 - 120, 240, &AF_S, SPLASH_LINES[1], spl_bl(bg, th, al), T_BG);
+                cv_text_in(0, SPL_T3 - 120, 240, &AF_S, SPLASH_LINES[2], spl_bl(bg, T_MID, al), T_BG);
+            }
+        }
+        cv_blit(0, (uint32_t)yb);
+    }
     lcd_sync();
 }
+static void draw_splash(void) { draw_splash_at(SPL_MS); }
 
 /* UPDATE MODE countdown (main.c: OCT- + OCT+ held): over everything, the menu and the dialogs too */
 static void draw_uboot(void)
@@ -1551,6 +1675,7 @@ static void ui_draw(void)
 {
     static uint8_t counting;
     style_apply();
+    midi_cc_mutes();                                    /* (Phreak) a MUTE changed: its CC out (midi_control.c) */
     ui.frame++;
     if (counting != (uint8_t)seq_counting()) {          /* a count-in began or ended: the page drawn again after it */
         counting = (uint8_t)seq_counting();

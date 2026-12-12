@@ -77,6 +77,19 @@ int main(void)
     turn(EN_K1, 4); frame();
     ck("track 2's EDIT 1: on track 2's channel", (out_last() & 0xFFFF00u) == ((uint32_t)(0xB0u | trk_midi_ch(1)) << 8 | 16u << 16));
 
+    /* MUTE (CC13, the track's channel): in, and out however it changed */
+    cc_in(trk_midi_ch(1), 13, 127); frame();
+    ck("CC13 127 on track 2's channel: track 2 muted", trk[1].p[P_MUTE] == 1 && !trk[0].p[P_MUTE]);
+    n0 = out_n(); frame();
+    ck("  the CC that muted it: not sent back", out_n() == n0);
+    trk[2].p[P_MUTE] = 1; frame();
+    ck("track 3 muted another way (the mixer, a scene): CC13 127 on track 3's channel",
+       out_n() == n0 + 1u && out_last() == pkt(trk_midi_ch(2), 13, 127));
+    trk[2].p[P_MUTE] = 0; frame();
+    ck("  unmuted: CC13 0", out_last() == pkt(trk_midi_ch(2), 13, 0));
+    cc_in(trk_midi_ch(1), 13, 0); frame();
+    ck("CC13 0: track 2 unmuted", !trk[1].p[P_MUTE]);
+
     printf(bad_m ? "midicc tests FAILED\n" : "midicc tests passed\n");
     return bad_m != 0;
 }

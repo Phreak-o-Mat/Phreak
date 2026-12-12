@@ -115,6 +115,8 @@
 #                   does not cut it; 127 holds), PUNCH CHAR RIPPLE CLICK, DYN BASS GAIN, VEL, a retrigger, every preset.
 # MIDI CC (tests/midicc_test.c, Phreak): midi_control.c's map both ways (MIDI_CC.md): EDIT 1..16, the delay, CHORD GEN
 #                   and ROLL in; a knob's CC out on its track's channel, not twice, nothing sent back.
+# SPLASH (tests/splash_test.c, Phreak): ui_draw.c draw_splash_at: the logo flies in, lands centred, the lines;
+#                   with a directory argument its frames as .ppm (a preview video).
 # REVERB 2 (tests/reverb2_test.c, Phreak): fx.c rev_pre, rev_hall: LEVEL (x2 at 127), PRE (~90 ms), HALL's MOD,
 #                   FREEZE (the tail holds, nothing new gets in).
 # DUB DELAY (tests/dubdelay_test.c, Phreak): fx.c dly_dub, GLO > DLY 2: PING (left, right, ..), LOCUT, SAT and FDBK past
@@ -396,6 +398,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "DUB DELAY (Phreak): PING, LOCUT, SAT and FDBK past 100, WOW, ECHO THROW" "$OUT/dubdelay_test"
     $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/reverb2_test" tests/reverb2_test.c -lm -lpthread
     run "REVERB 2 (Phreak): LEVEL, PRE, MOD, FREEZE" "$OUT/reverb2_test"
+    $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/splash_test" tests/splash_test.c -lm -lpthread
+    run "SPLASH (Phreak): the power-on animation, its last frame centred, every palette" "$OUT/splash_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/sound15_test" tests/sound15_test.c -lm
     mkdir -p build/sound15_demo
     run "1.5 sound items: ANALOG filter TYPE LP / BP / HP (responses, LP and other engines bit for bit), ENV SYNC (times at several tempi), cost, demos" \

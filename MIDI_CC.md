@@ -12,6 +12,18 @@ CC goes out over USB MIDI, so a controller's MIDI learn picks it up with one tur
 - A CC you assign yourself with MIDI LEARN takes priority over this map.
 - A CC that came in is not echoed back, and the same value is not sent twice.
 
+## Quick map: the essentials
+
+Each track listens and sends on its own channel (default: track 1–4 on channel 1–4).
+
+| What | CC (on the track's channel) |
+|---|---|
+| Cutoff of every track | 74 (resonance 71) |
+| Mute of every track | 13 |
+| KICK: FREQ, DEPTH, P.DEC, RESO, PUNCH, CHAR, RIPPLE, CLICK | 16–23 |
+| KICK: DYN, BASS, GAIN, VEL, TRACK, DUCK, D.REL | 24–30 |
+| Level / pan of every track | 7 / 10 |
+
 ## Track: standard map (from Felucca)
 
 | CC | Parameter |
@@ -33,6 +45,7 @@ CC goes out over USB MIDI, so a controller's MIDI learn picks it up with one tur
 | CC | Parameter |
 |---:|---|
 | 12 | DIST send |
+| 13 | **MUTE** (≥ 64 muted; sent whenever a mute changes: mixer, GLO, scenes) |
 | 16–31 | **EDIT 1–16** of the track's engine (see below) |
 | 70 | SUSTAIN |
 | 76 / 77 | LFO 1 RATE / DEPTH |

@@ -258,7 +258,7 @@ static void cdc_task(void) {}
 #undef usb_detach
 
 /* --------------------------------------------------------- the device --- */
-static uint32_t web_booted, web_boot_ms, web_last_frame;
+static uint32_t web_booted, web_boot_ms, web_last_frame, web_anim, web_anim_t0, web_anim_last;
 
 /* main.c fm1_main's boot, up to the main loop (no USB, no UART, no panel setup) */
 static void web_power_on(void)
@@ -267,7 +267,7 @@ static void web_power_on(void)
     settings_init();
     usb_serial_apply();
     lcd_init();
-    draw_splash();                        /* main.c: the splash (ui_draw.c) */
+    draw_splash_at(ui_prefs & PREF_ANIM_OFF ? SPL_MS : 0u);   /* main.c: the splash's first frame (ui_draw.c) */
     memset(&felucca_dbg, 0, sizeof felucca_dbg);
     felucca_dbg.magic = DBG_MAGIC;
     fm1_input_init();
@@ -279,7 +279,9 @@ static void web_power_on(void)
     audio_init();
     boot_leds();                          /* main.c: the power-on LED sweep, from the scan's start */
     autosave_boot(boot_clean);            /* main.c: the last session's music (1.2, project.c) */
-    web_boot_ms = fm1_ms + 430u;         /* main.c: 30 + 400 ms before the first frame */
+    web_anim = boot_clean && !(ui_prefs & PREF_ANIM_OFF) ? SPL_MS : 0u;   /* main.c (Phreak): the logo's animation */
+    web_anim_t0 = fm1_ms + 30u;
+    web_boot_ms = web_anim_t0 + web_anim + 400u;   /* main.c: 30 ms, the animation, 400 ms before the first frame */
     web_booted = 1;
 }
 
@@ -320,6 +322,13 @@ static void web_ms(void)
             ring[i + 1] = (float)o[2u * k + 1u] / 8388608.0f;
         }
         web_half ^= 1u;
+    }
+    if (web_booted && web_anim && (int32_t)(fm1_ms - web_anim_t0) >= 0 && fm1_ms - web_anim_last >= 30u) {
+        uint32_t el = fm1_ms - web_anim_t0;                /* main.c (Phreak): the splash's animation, then its end */
+        web_anim_last = fm1_ms;
+        draw_splash_at(el < web_anim ? el : SPL_MS);
+        if (el >= web_anim)
+            web_anim = 0;
     }
     if (!web_booted || (int32_t)(fm1_ms - web_boot_ms) < 0)
         return;

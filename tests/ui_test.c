@@ -2700,6 +2700,14 @@ static int test_panel(void)
 /* ------------------------------------------------- the FX hold layer --- */
 static void key_down(uint32_t k) { fm1_in.notes |= 1u << k; host_notes |= 1u << k; keyboard_block(); }
 static void key_up(uint32_t k) { fm1_in.notes &= ~(1u << k); keyboard_block(); }
+/* (Phreak) since mo: no MIDI but the mutes' CC13 (midi_control.c midi_cc_mutes): no notes, no clock */
+static int only_mute_cc(uint32_t mo)
+{
+    for (; mo != mo_w; mo++)
+        if (((midi_out_q[mo % MQ] >> 8) & 0xF0u) != 0xB0u || ((midi_out_q[mo % MQ] >> 16) & 0xFFu) != 13u)
+            return 0;
+    return 1;
+}
 static uint32_t gates(void)                        /* voices of every track with their key down */
 {
     uint32_t p, i, n = 0;
@@ -3323,7 +3331,7 @@ static int test_quick_layers(void)
     ui_power_on();
     usb.config = 1; mo = mo_w;
     lay_combo(B_GLO, black(1));
-    ok = trk[1].p[P_MUTE] == 1 && ui.layer == LAYER_GLO && !gates() && mo_w == mo;
+    ok = trk[1].p[P_MUTE] == 1 && ui.layer == LAYER_GLO && !gates() && only_mute_cc(mo);
     a = leds_at(0); b2 = leds_at(250);
     ok &= ((a & b2) >> black(0)) & 1u && !(((a | b2) >> black(1)) & 1u);           /* T1 sounding lit, T2 muted dark */
     ok &= ((a ^ b2) >> white(0)) & 1u && ((a ^ b2) >> white(7)) & 1u && ((a ^ b2) >> white(5)) & 1u &&   /* (D4: LEARN) */
@@ -6344,7 +6352,7 @@ static int test_layer_lock(void)
         uint32_t mo = mo_w;
         int16_t l0 = trk[0].p[P_LEVEL];
         key_down(black(1)); frame(); key_up(black(1)); frame();
-        ok = trk[1].p[P_MUTE] == 1 && !gates() && mo_w == mo;
+        ok = trk[1].p[P_MUTE] == 1 && !gates() && only_mute_cc(mo);
         turn(EN_K1, 3);
         ok &= trk[0].p[P_LEVEL] == l0 + 3 && str_eq(cur_page()->title, "ENV");
         press(B_OCTDN);                                 /* OCT-: the mix put back, still locked */

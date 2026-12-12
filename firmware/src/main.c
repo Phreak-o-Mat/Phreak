@@ -113,7 +113,7 @@ static void fm1_main(void)
     settings_init();
     usb_serial_apply();                                 /* (#67: the saved USB SERIAL before usb_start) */
     lcd_init();
-    draw_splash();                                      /* ui_draw.c (1.1.5) */
+    draw_splash_at(ui_prefs & PREF_ANIM_OFF ? SPL_MS : 0u);   /* ui_draw.c (Phreak: its first frame; ANIM OFF the last) */
     if (felucca_dbg.magic != DBG_MAGIC) {
         memset(&felucca_dbg, 0, sizeof felucca_dbg);
         felucca_dbg.magic = DBG_MAGIC;
@@ -157,6 +157,15 @@ static void fm1_main(void)
         settings_save();
     }
     autosave_boot(boot_clean);                /* (1.2) the last session's music, under the splash */
+    if (boot_clean && !(ui_prefs & PREF_ANIM_OFF)) {   /* (Phreak) the logo's animation (ui_draw.c); a button skips it */
+        uint32_t t0 = fm1_ms;
+        while (fm1_ms - t0 < SPL_MS && !fm1_in.buttons) {
+            draw_splash_at(fm1_ms - t0);
+            fm1_wdt_feed();
+            master_poll();
+        }
+    }
+    draw_splash();                            /* (its last frame, the one that stays) */
     for (ms = 0; ms < 400u; ms += 10u) {      /* the splash; the pot followed (MIDI IN plays under it) */
         fm1_delay_ms(10);
         master_poll();

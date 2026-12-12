@@ -232,7 +232,7 @@ static const uint8_t MIDI_CC_ENG[NENGINES] = {
  * track's): a controller learns it by turning the knob */
 enum { MCK_TRK, MCK_CG, MCK_GLB, MCK_ROLL };           /* a track parameter, a CHORD GEN setting, a global one, ROLL */
 static const uint8_t MIDI_CC_MORE[][3] = {             /* {cc, kind, id} */
-    {12, MCK_TRK, P_DIST}, {70, MCK_TRK, P_SUS}, {76, MCK_TRK, P_LRATE}, {77, MCK_TRK, P_L1DEPTH},
+    {12, MCK_TRK, P_DIST}, {13, MCK_TRK, P_MUTE}, {70, MCK_TRK, P_SUS}, {76, MCK_TRK, P_LRATE}, {77, MCK_TRK, P_L1DEPTH},
     {78, MCK_TRK, P_L2RATE}, {79, MCK_TRK, P_L2DEPTH}, {102, MCK_TRK, P_L3RATE}, {103, MCK_TRK, P_L3DEPTH},
     {104, MCK_TRK, P_DETUNE}, {105, MCK_TRK, P_SPRD}, {119, MCK_TRK, P_CHRD},
     {106, MCK_CG, CG_ON}, {107, MCK_CG, CG_RATE}, {108, MCK_CG, CG_DENS}, {109, MCK_CG, CG_DJVU},
@@ -253,6 +253,7 @@ static uint32_t mcc_scale_out(const param_desc_t *d, int32_t v)
     return d->max > d->min ? (uint32_t)clamp(((v - d->min) * 127 + (d->max - d->min) / 2) / (d->max - d->min), 0, 127) : 0u;
 }
 /* a CC sets parameter id of track t as a knob would: 0..127 over its range */
+static volatile uint8_t mcc_mute_seen;                 /* (Phreak) the tracks' MUTE as last sent or heard */
 static void midi_cc_set(track_t *t, uint32_t id, uint32_t value)
 {
     const param_desc_t *d = param_desc_of(eng_idx(t->eng_req), id);
@@ -261,6 +262,8 @@ static void midi_cc_set(track_t *t, uint32_t id, uint32_t value)
         return;
     t->p[id] = (int16_t)v;
     (void)motion_capture(t, id, (int16_t)v);
+    if (id == P_MUTE)                                   /* (Phreak: midi_cc_mutes sends it not back) */
+        mcc_mute_seen = (uint8_t)((mcc_mute_seen & ~(1u << trk_index(t))) | (uint32_t)(v != 0) << trk_index(t));
 }
 /* MIDI LEARN (1.5, Discussion #170): up to ML_N CCs (Phreak: 64), each set to one parameter of one track, whatever
  * channel it comes on (a channel ROUT ignores stays ignored) and whichever track that channel plays. Kept with the
@@ -473,6 +476,25 @@ static uint32_t midi_cc_of(uint32_t kind, uint32_t id, uint32_t k)
 /* a knob moved a parameter: its CC out (USB, TRS) on the track's channel (a global one: the selected track's), when
  * its 7-bit value changed since it was last sent. The main loop's (the UI's): a CC that came in is not sent back */
 static uint8_t midi_cc_last[NTRK + 1u][128];            /* the value last sent + 1, 0 = none yet */
+static void midi_cc_out(uint32_t kind, uint32_t id, uint32_t k, int32_t v);
+/* (Phreak) a track's MUTE changed anyhow (the mixer, GLO's mute keys, the editor, a scene): its CC13 out, on the
+ * track's channel (ui_draw, each frame); one that came in as a CC: not sent back. The first call only notes them */
+static void midi_cc_mutes(void)
+{
+    static uint8_t init;
+    uint32_t k, m = 0;
+    for (k = 0; k < NTRK; k++)
+        m |= (uint32_t)(trk[k].p[P_MUTE] != 0) << k;
+    if (!init) {
+        init = 1;
+        mcc_mute_seen = (uint8_t)m;
+        return;
+    }
+    for (k = 0; k < NTRK; k++)
+        if (((m ^ mcc_mute_seen) >> k) & 1u)
+            midi_cc_out(MCK_TRK, P_MUTE, k, trk[k].p[P_MUTE]);
+    mcc_mute_seen = (uint8_t)m;
+}
 static void midi_cc_out(uint32_t kind, uint32_t id, uint32_t k, int32_t v)
 {
     const param_desc_t *d;
