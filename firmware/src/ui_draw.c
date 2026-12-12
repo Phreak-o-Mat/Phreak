@@ -1377,7 +1377,8 @@ static void draw_splash_at(uint32_t ms)
     }
     {   /* the logo's box on the screen: its four corners turned and scaled, and the shadow and outline */
         int32_t hw = (int32_t)LOGO_W * sc / 8192 + 1, hh = (int32_t)LOGO_H * sc / 8192 + 1;
-        int32_t ex = (abs(hw * co) + abs(hh * si)) >> 15, ey = (abs(hw * si) + abs(hh * co)) >> 15;
+        int32_t ac = co < 0 ? -co : co, as = si < 0 ? -si : si;   /* (no libc abs() on the chip) */
+        int32_t ex = (hw * ac + hh * as) >> 15, ey = (hw * as + hh * ac) >> 15;
         x0 = lx - ex - 2, x1 = lx + ex + sx + 3, y0 = ly - ey - 2, y1 = ly + ey + sy + 3;
     }
     for (half = 0; half < 2u; half++) {
