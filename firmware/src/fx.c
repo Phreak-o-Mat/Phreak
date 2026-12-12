@@ -24,6 +24,7 @@ static struct {
     int32_t sp_lp, sp_hp, sp_he, sp_size;   /* .. its loop low-pass, low cut (and its remainder), the loop
                                              * length (Q8, glides) */
     uint32_t sp_ph;                      /* .. the output tap's wobble */
+    uint16_t sp_d[2];                    /* (Phreak) .. its diffusers' indices (SP_D0..: rev_comb past SP_LEN) */
     int32_t dly_hp;                      /* Phreak: the dub delay's low cut state (dly_dub) */
     uint32_t dly_ph;                     /* .. WOW's phase */
     uint8_t dside;                       /* .. PING this block: dly_side to mix (dly_side_mix) */
@@ -43,6 +44,22 @@ static int32_t dly_side[CTL];            /* (Phreak) PING: the delay's left minu
 #define SP_LEN 4096u                     /* the loop's line in rev_comb (4937 samples) */
 #define SP_MASK (SP_LEN - 1u)
 #define SP_N 10u                         /* allpass stages */
+/* (Phreak) diffusion: two Schroeder allpasses on the loop's return (each round denser, not the same echo again: one
+ * loop of 30 .. 60 ms alone rattled, a flutter at its length), in rev_comb past SP_LEN */
+#define SP_D0 337u
+#define SP_D1 233u
+_Static_assert(SP_LEN + SP_D0 + SP_D1 <= sizeof rev_comb / 2u, "SPRING's diffusers in ROOM's buffers");
+static inline int32_t sp_diffuse(uint32_t k, uint32_t len, uint32_t base, int32_t x, int32_t g)   /* g Q15 */
+{
+    int16_t *b = rev_comb + SP_LEN + base;
+    int32_t d = b[fx.sp_d[k]], v = x * g, y, w;          /* (products towards 0: no limit cycle in the loop) */
+    y = d - ((v + ((v >> 31) & 32767)) >> 15);
+    w = y * g;
+    b[fx.sp_d[k]] = (int16_t)clamp(x + ((w + ((w >> 31) & 32767)) >> 15), -32768, 32767);
+    if (++fx.sp_d[k] >= len)
+        fx.sp_d[k] = 0;
+    return y;
+}
 #define SP_A 2867                        /* their coefficient, Q12 (0.7: Q12 keeps (x - o) * a in 32 bits up to
                                           * |x - o| < 749000, far past any peak the chain reaches) */
 _Static_assert(sizeof rev_comb / 2u >= SP_LEN && sizeof rev_u.sp / 4u >= 4u * (SP_N + 1u), "SPRING in ROOM's buffers");
@@ -282,13 +299,14 @@ static __attribute__((noinline)) void rev_spring(const int32_t *rev_in, int32_t 
     uint32_t i, k, s = (uint32_t)song.g[G_RSIZE];
     int32_t g = 19661 + (int32_t)s * 85;                /* the loop's gain: 0.6 .. 0.93 */
     int32_t kl = 26000 - song.g[G_RDAMP] * 160;         /* its low-pass: ~9 kHz .. ~1.3 kHz */
-    int32_t len = (int32_t)(1323u + ((s * 1323u) >> 7)) << 8, L, L2, L3, f, w;
+    int32_t len = (int32_t)(1323u + ((s * 1323u) >> 7)) << 8, L, L2, L3, f, w;   /* (the diffusers add 13 ms a round) */
     int16_t *ln = rev_comb;
     int32_t *ap = rev_u.sp;
     if (!fx.sp_size)
         fx.sp_size = len;
     fx.sp_size += clamp(len - fx.sp_size, -256, 256);   /* SIZE glides (a sample a block at most) */
     L = fx.sp_size >> 8;
+    g -= (32768 - g) * (int32_t)(SP_D0 + SP_D1) / L;   /* (Phreak) the diffusers lengthen a round: the same decay time */
     fx.sp_ph += 2u * LFO_INC[24];                       /* the wobble: a slow sine, 1.5 samples deep */
     w = (fx.sp_size >> 1) + ((osc_sine(fx.sp_ph) * 3) >> 8);   /* the far end, Q8 */
     L2 = w >> 8;
@@ -300,7 +318,9 @@ static __attribute__((noinline)) void rev_spring(const int32_t *rev_in, int32_t 
         int32_t t0 = ln[(wp - (uint32_t)L2) & SP_MASK], t1 = ln[(wp - (uint32_t)L2 - 1u) & SP_MASK];
         fx.sp_lp += mulq15(r - fx.sp_lp, kl);
         o = fx.sp_lp * g;
-        x += (o + ((o >> 31) & 32767)) >> 15;           /* towards 0: a loop of floors would hold an offset */
+        o = (o + ((o >> 31) & 32767)) >> 15;            /* towards 0: a loop of floors would hold an offset */
+        o = sp_diffuse(0, SP_D0, 0, o, 20000);          /* (Phreak) the return diffused: each pass denser, the first */
+        x += sp_diffuse(1, SP_D1, SP_D0, o, 20000);     /* arrival (the chirp) as it was */
         o = x - fx.sp_hp + fx.sp_he;                    /* the low cut, its step's remainder kept (as */
         fx.sp_he = o & 63;                              /* dc_block): no dead band to hold an offset in the loop */
         fx.sp_hp += o >> 6;
@@ -508,6 +528,7 @@ static void rev_clear(void)
     for (i = 0; i < HL_NL; i++)
         hl.lp[i] = hl.le[i] = 0;
     fx.sp_lp = fx.sp_hp = fx.sp_he = 0;
+    fx.sp_d[0] = fx.sp_d[1] = 0;
     hl.x = hl.m = hl.s = hl.hp = hl.he = 0;
 }
 

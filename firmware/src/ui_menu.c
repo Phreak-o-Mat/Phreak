@@ -370,7 +370,7 @@ static void menu_row(uint32_t k, uint32_t row)
 #define INFO_Y 32
 #define INFO_N 4u                                      /* (Phreak: AUDIO, the render time: a check of CPU) */
 #define INFO_CPU_MS 500u
-static struct { uint8_t cpu; uint32_t t, us, max, halves; } info;
+static struct { uint8_t cpu, tmove; uint32_t t, us, max, halves, tk; } info;
 static uint32_t info_usb(void)                         /* 0 OFF, 1 WAIT, 2 BUS, 3 ENUM, 4 MIDI */
 {
     return !usb.up ? 0u : usb.config ? 4u : usb.setups ? 3u : usb.sof_seen ? 2u : 1u;
@@ -383,8 +383,10 @@ static uint32_t info_sig(void)
         info.us = audio_stat_us;
         info.max = audio_stat_max;
         info.halves = audio_stat_n;
+        info.tmove = fm1_ticks() != info.tk;            /* (Phreak: TIMER4, the render's clock, counting?) */
+        info.tk = fm1_ticks();
     }
-    return info.cpu * 7u + info_usb() * 131u + info.us * 977u + info.max * 31u + info.halves * 13u + 1u;
+    return info.cpu * 7u + info_usb() * 131u + info.us * 977u + info.max * 31u + info.halves * 13u + info.tmove * 3u + 1u;
 }
 static void info_rows(void)                            /* (in screen rows: cv_oy set by the caller) */
 {
@@ -413,8 +415,11 @@ static void info_rows(void)                            /* (in screen rows: cv_oy
             m = str_len(a);
             str_cpy(a + m, "/", 2);
             fmt_int(a + m + 1u, info.max);
-            cv_text_r(cv_text_r(MR_VR, vy + AF_M.asc - AF_S.asc, &AF_S, "us", T_MID, T_SURF) - 3, vy, &AF_M,
-                      info.halves ? a : "OFF", T_THEME, T_SURF);
+            if (!info.halves || !info.tmove)           /* (no audio interrupt yet / the timer stands still) */
+                cv_text_r(MR_VR, vy, &AF_M, !info.halves ? "NO IRQ" : "NO TIMER", T_THEME, T_SURF);
+            else
+                cv_text_r(cv_text_r(MR_VR, vy + AF_M.asc - AF_S.asc, &AF_S, "us", T_MID, T_SURF) - 3, vy, &AF_M, a,
+                          T_THEME, T_SURF);
         } else {
             cv_text_r(MR_VR, vy, &AF_M, k ? USB_N[info_usb()] : FELUCCA_VERSION, T_THEME, T_SURF);
         }
@@ -460,13 +465,12 @@ static void draw_menu(void)
     }
     ui.menu_sig = sig;
     menu_head();
-    if (ui.menu == 3) {                                /* INFO: its rows in the first band, the second clear */
+    if (ui.menu == 3) {                                /* INFO: its rows over both bands (each clips) */
         for (pass = 0; pass < 2u; pass++) {
             uint32_t top_y = pass ? 132u : (uint32_t)H_HEAD;
             cv_begin(240, pass ? 240u - 132u : 132u - H_HEAD, T_BG);
             cv_oy = -(int32_t)top_y;
-            if (!pass)
-                info_rows();
+            info_rows();                               /* (Phreak: 4 rows reach the second band; drawn in both) */
             cv_oy = 0;
             cv_blit(0, top_y);
         }

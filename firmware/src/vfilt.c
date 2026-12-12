@@ -124,10 +124,16 @@ static __attribute__((noinline)) void vf_run(const int16_t *p, int32_t cut, int3
     tsvf_t c, c2;
     if (type == VF_OFF || type >= VF_NTYPE)
         return;
-    if (drv) {                                            /* DRIVE: tanh into the filter, 1x .. 8x */
-        int32_t dg = 16 + drv * 112 / 127, lim = dmul == 256 ? 65535 : 150000;   /* Q4 */
+    if (drv && dmul == 256) {                             /* DRIVE: tanh into the filter, 1x .. 8x */
+        int32_t dg = 16 + drv * 112 / 127;                /* Q4 */
         for (i = 0; i < n; i++)
-            buf[i] = vf_tanh((((clamp(buf[i], -lim, lim) * dg) >> 4) * dmul) >> 8);
+            buf[i] = vf_tanh((clamp(buf[i], -65535, 65535) * dg) >> 4);
+    } else if (drv) {                                     /* (Phreak) STAB's part filter: its sum a quarter. The gain */
+        int32_t dg = 16 + drv * 112 / 127;                /* 1x .. 8x, the ceiling fixed at 4 voices' full level (47840 */
+        for (i = 0; i < n; i++) {                         /* here): DRIVE small, the sound as without it. (It was x5.5 */
+            int32_t z = (((clamp(buf[i], -150000, 150000) * dg) >> 4) * 701) >> 10;   /* at any DRIVE: a quiet */
+            buf[i] = (vf_tanh(z) * 47840) >> 15;          /* tail, released, came out loud: the delay overdriven) */
+        }
     }
     switch (type) {
     case VF_LP12:

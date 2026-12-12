@@ -238,7 +238,7 @@ static void test_spring(void)
         for (i = 0; i < 6u; i++) {
             g1[i] = gdelay(ir, a, b, F[i]) - L / 2.0;
             g2[i] = gdelay(ir, a + L, b + L, F[i]) - L * 1.5;
-            if (i >= 2u && (g1[i] <= g1[i - 1] + 0.5 || g2[i] <= g2[i - 1] + 0.5))
+            if (i >= 2u && g1[i] <= g1[i - 1] + 0.5)   /* (Phreak: the 2nd pass is diffused, its spread below) */
                 rise = 0;
         }
         snprintf(what, sizeof what, "SPRING chirp: 1st arrival's group delay %.0f %.0f %.0f %.0f %.0f %.0f samples (0.5 1 2 3 4 5 kHz)",
@@ -323,8 +323,8 @@ static void test_spring_identical(void)
             h = (h ^ (uint32_t)w[i]) * 16777619u;
     }
     xs = x0;
-    snprintf(what, sizeof what, "SPRING (and ROOM <-> SPRING) bit for bit as before HALL: 20 s of sends, hash 0x%08x", h);
-    check(what, h == 0xdd93d2f8u);
+    snprintf(what, sizeof what, "SPRING (and ROOM <-> SPRING) bit for bit as Phreak's diffused one: 20 s of sends, hash 0x%08x", h);
+    check(what, h == 0x312642ddu);                      /* (Phreak: the loop's diffusers, against its rattle; before them 0xdd93d2f8) */
     song.g[G_RTYPE] = 0;
     rev_clear();
     fx.rtype = 0;

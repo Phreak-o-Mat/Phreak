@@ -1151,7 +1151,7 @@ static void setup(int s)
         perf_held = perf_act = PF_BIT(PF_RTHR) | PF_BIT(PF_ETHR);
         break;
     case S_MENU_INFO:
-        ui.menu = 3; ui.menu_sel = MI_INFO; song.cpu_q8 = 87u;   /* (34 %; USB: the host has none, OFF) */
+        ui.menu = 3; ui.menu_sel = MI_INFO; song.cpu_q8 = 87u; audio_stat_us = 987u; audio_stat_max = 1406u; audio_stat_n = 5u;   /* (34 %; USB: the host has none, OFF) */
         info.t = fm1_ms - INFO_CPU_MS;
         break;
     case S_EDIT_ANALOG: go_title("EDIT 1"); break;

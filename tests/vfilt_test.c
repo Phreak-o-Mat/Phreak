@@ -222,6 +222,14 @@ int main(void)
         printf("    DRIVE 0: high end %u, DRIVE 127: %u\n", d0, d1);
         check("DRIVE brightens (harmonics before the filter)", d1 > d0);
     }
+    {   /* (Phreak) STAB: a little DRIVE keeps the level (it was x5.5 at any DRIVE: a released, quiet tail came out
+         * loud and overdrove the delay) */
+        int32_t p0, p1;
+        play(stab, VF_LP12, 127, 0, 0, 0); n = render(100); p0 = peak(320, n);
+        play(stab, VF_LP12, 127, 0, 0, 4); n = render(100); p1 = peak(320, n);
+        printf("    STAB peak, DRIVE 0: %d, DRIVE 4: %d\n", p0, p1);
+        check("(Phreak) STAB: DRIVE 4 about the level of DRIVE 0 (no jump in gain)", p1 < p0 * 13 / 10 && p1 > p0 * 8 / 10);
+    }
 
     /* --------------------------------------------------------------------------- stability --- */
     {
