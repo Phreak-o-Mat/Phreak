@@ -368,9 +368,9 @@ static void menu_row(uint32_t k, uint32_t row)
  * of the audio (its SYSTEM card; the shown value follows every INFO_CPU_MS, not every frame). The rows as the menu's (no
  * tabs: from INFO_Y), the selected look on none; OCT- back to the tabs, HOME closes */
 #define INFO_Y 32
-#define INFO_N 3u
+#define INFO_N 4u                                      /* (Phreak: AUDIO, the render time: a check of CPU) */
 #define INFO_CPU_MS 500u
-static struct { uint8_t cpu; uint32_t t; } info;
+static struct { uint8_t cpu; uint32_t t, us, max, halves; } info;
 static uint32_t info_usb(void)                         /* 0 OFF, 1 WAIT, 2 BUS, 3 ENUM, 4 MIDI */
 {
     return !usb.up ? 0u : usb.config ? 4u : usb.setups ? 3u : usb.sof_seen ? 2u : 1u;
@@ -380,12 +380,15 @@ static uint32_t info_sig(void)
     if (fm1_ms - info.t >= INFO_CPU_MS) {
         info.t = fm1_ms;
         info.cpu = (uint8_t)(song.cpu_q8 * 100u / 256u);
+        info.us = audio_stat_us;
+        info.max = audio_stat_max;
+        info.halves = audio_stat_n;
     }
-    return info.cpu * 7u + info_usb() * 131u + 1u;
+    return info.cpu * 7u + info_usb() * 131u + info.us * 977u + info.max * 31u + info.halves * 13u + 1u;
 }
 static void info_rows(void)                            /* (in screen rows: cv_oy set by the caller) */
 {
-    static const char *const LBL[INFO_N] = {"FIRMWARE", "USB", "CPU"};
+    static const char *const LBL[INFO_N] = {"FIRMWARE", "USB", "CPU", "AUDIO"};
     static const char *const USB_N[5] = {"OFF", "WAIT", "BUS", "ENUM", "MIDI"};
     int32_t h = menu_large() ? 28 : 24;
     uint32_t k;
@@ -403,6 +406,15 @@ static void info_rows(void)                            /* (in screen rows: cv_oy
         if (k == 2u) {                                 /* CPU: the value and its unit, as HOLD's */
             GFX_HOOK_ALIGN(0, 0, 0, vy + AF_M.asc, AL_B, "info row unit on its value's baseline");
             cv_text_r(cv_text_r(MR_VR, vy + AF_M.asc - AF_S.asc, &AF_S, "%", T_MID, T_SURF) - 3, vy, &AF_M, cpu, T_THEME, T_SURF);
+        } else if (k == 3u) {                          /* (Phreak) AUDIO: a half's render now / at most, in us (of 2902); */
+            char a[24];                                /* none rendered yet: OFF */
+            uint32_t m;
+            fmt_int(a, info.us);
+            m = str_len(a);
+            str_cpy(a + m, "/", 2);
+            fmt_int(a + m + 1u, info.max);
+            cv_text_r(cv_text_r(MR_VR, vy + AF_M.asc - AF_S.asc, &AF_S, "us", T_MID, T_SURF) - 3, vy, &AF_M,
+                      info.halves ? a : "OFF", T_THEME, T_SURF);
         } else {
             cv_text_r(MR_VR, vy, &AF_M, k ? USB_N[info_usb()] : FELUCCA_VERSION, T_THEME, T_SURF);
         }

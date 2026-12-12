@@ -859,6 +859,10 @@ HOME schließt.
 | MIDI | MIDI IN, T1–T4 CHANNEL, AUTO SELECT, SCREEN WAKE, LEARN CLEAR |
 | SYSTEM | USB SERIAL, RESTORE LAST, HELP, 2ND CORE (Beta), CLEAR ALL, CALIBRATION, INFO, ABOUT |
 
+**INFO** zeigt die Firmware-Version (v0.9.<Build-Nummer>: Die Nummer steigt mit jeder Änderung), die USB-Verbindung,
+die CPU-Last und AUDIO: wie lange der letzte Audio-Block zum Rechnen brauchte und der längste bisher (in µs, von 2902
+pro Block).
+
 **ABOUT** zeigt die Version, einen QR-Code zum Phreak-Repository und, mit PRESETS weitergeblättert, alle Credits.
 
 ---

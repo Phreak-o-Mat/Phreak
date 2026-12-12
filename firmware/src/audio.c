@@ -148,6 +148,9 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (bsp/chip/fm1_is
             felucca_dbg.late++;                         /* the DMA moved on while we rendered */
         felucca_dbg.halves++;
         felucca_dbg.last_us = us;
+        audio_stat_us = us;                             /* (Phreak: INFO's AUDIO row) */
+        audio_stat_max = audio_max_us;
+        audio_stat_n++;
         if (us > felucca_dbg.max_us)
             felucca_dbg.max_us = us;
         felucca_dbg.cpu_q8 = song.cpu_q8;

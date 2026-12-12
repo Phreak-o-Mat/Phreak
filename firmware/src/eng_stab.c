@@ -170,16 +170,16 @@ static void stab_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 static const preset_t STAB_PRESETS[] = {
     /* name, {RATIO, INDEX, IENV, IDEC, FOLD, RING, DRIVE, -, CUTOFF, RESO, ENV, F.DRIVE, F.ATK, F.DEC, F.REL, TYPE},
      * {A D S R}, fenv, mono. (CUTOFF: TONE's value up to the filter; RESO 56, LP12: TONE's own) */
-    {"PHREAK", {1, 10, 43, 39, 22, 6, 62, 0, 46, 56, 0, 0, 0, 60, 50, VF_LP12}, {0, 85, 34, 75}, 28, 0, FX(0, 0, 44, 15), PAT(6)},
+    {"PHREAK", {1, 10, 43, 39, 13, 6, 62, 0, 46, 56, 18, 0, 0, 75, 54, VF_LP12}, {9, 85, 34, 54}, 0, 0, FX(0, 0, 44, 0), PAT(6)},
     {"FACHWERK", {5, 25, 89, 33, 38, 0, 57, 0, 62, 56, 0, 0, 0, 60, 50, VF_LP12}, {0, 82, 20, 78}, 46, 0, FX(0, 0, 51, 15), PAT(6)},
     {"DUB CHRD", {1, 13, 44, 52, 13, 0, 19, 0, 56, 56, 0, 0, 0, 60, 50, VF_LP12}, {0, 88, 30, 79}, 25, 0, FX(0, 25, 75, 35), PAT(6)},
     {"METAL", {9, 55, 114, 21, 70, 57, 76, 0, 76, 56, 0, 0, 0, 60, 50, VF_LP12}, {0, 68, 0, 71}, 42, 0, FX(0, 0, 45, 25), PAT(6)},
     {"KAPUTT", {8, 95, 127, 12, 114, 89, 127, 0, 85, 56, 0, 0, 0, 60, 50, VF_LP12}, {0, 65, 0, 68}, 59, 0, FX(20, 0, 55, 15), PAT(6)},
 };
 
-/* the chord and the spread each preset plays with (core.h preset_x_t, + 1): MIN7 CLOSE (PHREAK), MIN7 OPEN, POW */
+/* the chord and the spread each preset plays with (core.h preset_x_t, + 1): MIN11 CLOSE (PHREAK), MIN7 OPEN, POW */
 static const preset_x_t STAB_PRESET_X[] = {
-    {7 + 1, 0 + 1, 50 + 1}, {7 + 1, 1 + 1, 40 + 1}, {7 + 1, 1 + 1, 70 + 1}, {9 + 1, 1 + 1, 30 + 1}, {9 + 1, 0 + 1, 20 + 1},
+    {13 + 1, 0 + 1, 20 + 1}, {7 + 1, 1 + 1, 40 + 1}, {7 + 1, 1 + 1, 70 + 1}, {9 + 1, 1 + 1, 30 + 1}, {9 + 1, 0 + 1, 20 + 1},
 };
 
 static const engine_t ENG_STAB = {

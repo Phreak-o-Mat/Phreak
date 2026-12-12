@@ -840,6 +840,9 @@ closes.
 | MIDI | MIDI IN, T1–T4 CHANNEL, AUTO SELECT, SCREEN WAKE, LEARN CLEAR |
 | SYSTEM | USB SERIAL, RESTORE LAST, HELP, 2ND CORE (beta), CLEAR ALL, CALIBRATION, INFO, ABOUT |
 
+**INFO** shows the firmware version (v0.9.<build number>: the number rises with every change), the USB link, the
+CPU load and AUDIO: how long the last audio block took to render and the longest so far (in µs, of 2902 per block).
+
 **ABOUT** shows the version, a QR code to the Phreak repository and, scrolled with PRESETS, all credits.
 
 ---

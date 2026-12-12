@@ -211,8 +211,9 @@ def build_app():
     if v in ("0", "1", "2", "3"):
         flags.append(f"-DFELUCCA_USB_LAYOUT={v}")
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
-    if VERSION:
-        flags.append(f'-DFELUCCA_VERSION="{VERSION}"')
+    ver = VERSION or phreak_version()   # (Phreak) felucca.c's base and the build number: the commits, rising with each change
+    if ver:
+        flags.append(f'-DFELUCCA_VERSION="{ver}"')
     # felucca.c goes to LLVM IR without the optimizer, the main-loop functions (UI, stores, editor) are
     # marked minsize (tools/size_fns.py), then the IR is compiled at -Os. FELUCCA_SIZE=0: -Os everywhere
     size = os.environ.get("FELUCCA_SIZE") != "0"
@@ -380,6 +381,19 @@ def mmio_check():
             if used:
                 errors.append(f"{where}: HAL register macro {sorted(used)[0]} outside hal/; use a hal/ helper")
     return errors
+
+
+def phreak_version():
+    """(Phreak) felucca.c's FELUCCA_VERSION (e.g. v0.9) + "." + the commit count (v0.9.153): every build after a
+    change shows a higher number. Without git: the base alone."""
+    m = re.search(r'#define FELUCCA_VERSION "([^"]*)"', (FW / "src" / "felucca.c").read_text())
+    base = m[1] if m else None
+    try:
+        n = subprocess.run(["git", "rev-list", "--count", "HEAD"], cwd=FW.parent, capture_output=True, text=True,
+                           check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return base
+    return f"{base}.{n}" if base and n.isdigit() else base
 
 
 def main():

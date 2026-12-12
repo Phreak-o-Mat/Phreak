@@ -379,6 +379,8 @@ typedef struct {
 
 static track_t trk[NTRK];        /* the instrument: four parts */
 static song_t song;
+/* (Phreak) the audio render, for MENU > SYSTEM > INFO's AUDIO row (audio.c): a half's us now, at most, halves done */
+static volatile uint32_t audio_stat_us, audio_stat_max, audio_stat_n;
 #define TSEL (&trk[song.sel])    /* the selected track */
 /* MIDI IN TRACK: track i's channel 0..15, MCH_OMNI or MCH_OFF (song.mch), and set */
 static inline uint32_t mch_get(uint32_t i)
