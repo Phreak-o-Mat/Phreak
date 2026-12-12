@@ -1004,7 +1004,9 @@ static void duck_tick(void)
         if ((hit >> k) & 1u)
             duck_env[k] = 32767;
         else
-            duck_env[k] -= duck_env[k] / kick_tau(20 + r * r * 780 / (127 * 127));
+            duck_env[k] -= duck_env[k] / kick_tau(20 + r * r * 780 / (127 * 127)) + 1;   /* (+1: to 0, not stuck short) */
+        if (duck_env[k] < 0)
+            duck_env[k] = 0;
         if (duck_env[k] * d / 127 > amt)
             amt = duck_env[k] * d / 127;
     }

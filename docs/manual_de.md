@@ -422,8 +422,10 @@ Sequencer das **Drum-Raster**.
 | | 3 | D.REL | Wie schnell sie zurückkommen (20–800 ms) |
 
 Die Kick klingt unabhängig von der Steplänge aus (ein kurzes Drum-Gate schneidet den Ausklang nicht ab). Die
-AMP-Hüllkurve gilt nicht; ihr REL ist der Ausklang nach einer gehaltenen Note bei RESO 127. Ein weicher Limiter am
-Ausgang ist immer an.
+ENV-Seite formt sie zusätzlich: **ATK** blendet den Anschlag ein (weichere Kicks), **DEC** fällt auf **SUS** (SUS 127 =
+voller Ausklang wie bei den Werks-Sounds; niedriges SUS mit kurzem DEC ergibt eine kürzere, straffere Kick), **REL** ist
+der Ausklang nach dem Loslassen (bei RESO 127 oder wenn kürzer als der Ausklang). Ein weicher Limiter am Ausgang ist
+immer an.
 
 **Tipp:** Für eine tiefe, satte Kick mit TECHNO oder DUB anfangen, FREQ auf die Tonart deines Tracks stellen (etwa
 F1–A1), DYN 80–100 und BASS 50–70. Hörst du die Kick auf kleinen Kopfhörern kaum, FREQ höher stellen.
@@ -437,7 +439,7 @@ F1–A1), DYN 80–100 und BASS 50–70. Hörst du die Kick auf kleinen Kopfhör
 | ENV | ATK, DEC, SUS, REL (die Lautstärke-Hüllkurve) |
 | ENV DEST | FLT ± (Hüllkurve auf Filter / Klangfarbe der Engine), PIT ± (auf Tonhöhe), SHP ± (auf Shape der Engine), ESYNC (OFF/ON) |
 
-KICK hat ihre eigene Hüllkurve (siehe KICK); die ADSR gilt dort nicht.
+Bei KICK formt die ADSR den eigenen Ausklang der Kick (siehe KICK).
 
 ---
 
@@ -661,10 +663,13 @@ VLEAD ON, CHORD 2 DTUNE ~30, Delay-Send hoch, DLY 2 PING.
 
 | Seite | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 |---|---|---|---|---|
-| FX | DST (Distortion-Send) | CHO (Chorus-Send) | DLY (Delay-Send) | REV (Hall-Send) |
+| FX | DST (Verzerrung der Spur, ein Regler: Drive, Klang und Pegel zusammen) | CHO (Chorus-Send) | DLY (Delay-Send) | REV (Hall-Send) |
 | SLICER | SLCR (OFF, GATE, STUT) | PAT (1–16) | RATE (1/8 … 32T) | DEPTH |
 | INSERT | INSRT (OFF, SOFT, HARD, FOLD, FUZZ, CRUSH, PHASR, FLANG, CHOR) | INS A | INS B | INS C |
 | INSERT 2 | MIX (Dry / Wet) | – | – | – |
+
+Für eine Verzerrung mit eigenen Einstellungen nimm INSERT: SOFT, HARD, FUZZ oder FOLD mit INS A DRIVE, INS B TONE,
+INS C LEVEL und INSERT 2 MIX.
 
 ### Global (GLO)
 

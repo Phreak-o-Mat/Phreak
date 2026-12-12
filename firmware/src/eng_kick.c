@@ -33,9 +33,11 @@
  * The limiter: a soft knee on the part's output, always on (clean below it).
  *
  * The engine's envelopes are the voice's amplitude (ownenv): the ring of the main core, independent of the note's
- * length (a drum step's short gate does not cut the tail), the velocity; the AMP page's ADSR does not apply, its
- * REL is the fall after a held note at RESO 127 (or a shorter one than the ring's).
- * Voice state: ph[0] the main core; s[0] the pitch envelope, s[1] the ring (Q24, 1 << 24 = 1); s[4], s[5] the
+ * length (a drum step's short gate does not cut the tail), the velocity; on top the ENV page's ADSR (kick_adsr): ATK
+ * fades the hit in, DEC falls to SUS (SUS 127: the full ring, as the factory sounds), REL the fall after the key (a
+ * held note at RESO 127, or a shorter one than the ring's).
+ * Voice state: ph[0] the main core; s[0] the pitch envelope, s[1] the ring (Q24, 1 << 24 = 1); s[2] the ADSR's
+ * ATK / DEC level (Q24), s[3] its stage (1 ATK, 2 DEC / SUS); s[4], s[5] the
  * character core (low, band; kept over a retrigger), s[6] the click's envelope (Q15), s[7] its noise.
  * The part's (its engine memory): kick_part_t, the dynamics section. */
 
@@ -81,6 +83,8 @@ static void kick_note_on(track_t *t, voice_t *v)
         kick_duck_hit |= (uint8_t)(1u << (t - trk));   /* DUCK: the other parts down from this hit (fx.c) */
     v->s[0] = KICK_E1;
     v->s[1] = KICK_E1;
+    v->s[2] = t->p[P_ATK] ? 0 : KICK_E1;                 /* the ADSR (kick_adsr): ATK 0 at once */
+    v->s[3] = t->p[P_ATK] ? 1 : 2;
     v->s[4] = v->s[5] = 0;                               /* (a sounding voice's come back: engine_t.keep) */
     v->s[6] = 32767;
     v->s[7] = (int32_t)(v->age * 0x9E3779B9u) | 1;
@@ -92,6 +96,22 @@ static int kick_done(track_t *t, voice_t *v)
     return v->s[1] < (KICK_E1 >> 13);                    /* -78 dB */
 }
 
+/* The ENV page's ATK, DEC, SUS on the kick: its level over this block (Q24, at the start: the return; at the end:
+ * v->s[2]); SUS 127 and ATK 0 (the factory sounds): 1 throughout */
+static int32_t kick_adsr(const track_t *t, voice_t *v)
+{
+    const int16_t *p = t->p;
+    int32_t g = v->s[2], g0 = g, sus = p[P_SUS] >= 127 ? KICK_E1 : p[P_SUS] << 17;
+    if (v->s[3] == 1) {                                  /* ATK: linear up, TIME_MS_X10 */
+        int32_t nb = (int32_t)(TIME_MS_X10[p[P_ATK] & 127] * 441u / 100u / CTL) + 1;   /* (44.1 kHz) */
+        g += KICK_E1 / nb;
+        if (g >= KICK_E1)
+            g = KICK_E1, v->s[3] = 2;
+    } else
+        g += (sus - g) / kick_tau((int32_t)(TIME_MS_X10[p[P_DEC] & 127] / 10u) + 1);
+    v->s[2] = g;
+    return g0;
+}
 static __attribute__((noinline)) void kick_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
@@ -120,6 +140,11 @@ static __attribute__((noinline)) void kick_render(track_t *t, voice_t *v, int32_
     }
     a1 = tau ? a0 - a0 / tau : a0;
     v->s[1] = a1;
+    {   /* the ADSR on the level (not on the ring: kick_done still ends the voice with it) */
+        int32_t g0 = kick_adsr(t, v), g1 = v->s[2];
+        if (g0 != KICK_E1 || g1 != KICK_E1)
+            a0 = (a0 >> 12) * (g0 >> 12), a1 = (a1 >> 12) * (g1 >> 12);
+    }
 
     /* the main core's increments at the block's start and end (the pitch envelope on top of FREQ) */
     inc0 = pitch_inc((uint32_t)clamp(base + ((depth * (e0 >> 12)) >> 12), 0, 2047));
@@ -230,15 +255,15 @@ static const char *const N_KICK_FREQ[48] = {
 };
 static const preset_t KICK_PRESETS[] = {
     /* name, {FREQ (0: C0, 19: G1), DEPTH, P.DEC, RESO, PUNCH, CHAR, RIPPLE, CLICK, DYN, BASS, GAIN, VEL, TRACK},
-     * {A D S R}: only R (after a held note), fenv, mono */
-    {"BOOM", {17, 38, 40, 92, 18, 34, 0, 6, 40, 60, 18, 40}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
-    {"PUNCH", {17, 50, 26, 86, 56, 58, 0, 30, 40, 60, 18, 56}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
-    {"SUB", {14, 30, 44, 98, 30, 40, 0, 4, 35, 70, 16, 40}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
-    {"CLUB", {21, 76, 28, 54, 44, 64, 4, 46, 60, 35, 26, 64}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
-    {"DRIVE", {21, 78, 24, 48, 96, 72, 6, 50, 100, 50, 72, 70}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 8)},
-    {"TECHNO", {19, 70, 28, 56, 62, 56, 0, 24, 85, 55, 44, 64}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 8)},
-    {"RUMBLE", {17, 60, 36, 98, 70, 36, 4, 10, 110, 95, 60, 64}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 35)},
-    {"DUB", {17, 44, 48, 74, 30, 32, 0, 6, 65, 75, 26, 48}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 10, 20)},
+     * DUCK, D.REL}, {A D S R} (on the ring: kick_adsr), fenv, mono */
+    {"BOOM", {17, 38, 40, 92, 18, 34, 0, 6, 40, 60, 18, 40, 0, 0, 50}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
+    {"PUNCH", {17, 50, 26, 86, 56, 58, 0, 30, 40, 60, 18, 56, 0, 0, 50}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
+    {"SUB", {14, 30, 44, 98, 30, 40, 0, 4, 35, 70, 16, 40, 0, 0, 50}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
+    {"CLUB", {21, 76, 28, 54, 44, 64, 4, 46, 60, 35, 26, 64, 0, 0, 50}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
+    {"DRIVE", {21, 78, 24, 48, 96, 72, 6, 50, 100, 50, 72, 70, 0, 0, 50}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 8)},
+    {"TECHNO", {19, 70, 28, 56, 62, 56, 0, 24, 85, 55, 44, 64, 0, 0, 50}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 8)},
+    {"RUMBLE", {17, 60, 36, 98, 70, 36, 4, 10, 110, 95, 60, 64, 0, 0, 50}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 35)},
+    {"DUB", {17, 44, 48, 74, 30, 32, 0, 6, 65, 75, 26, 48, 0, 0, 50}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 10, 20)},
 };
 
 static const engine_t ENG_KICK = {

@@ -310,6 +310,29 @@ int main(void)
               sizeof(up_rec_t) == 640u);
     }
 
+    {   /* (Phreak) S&H / SRND under notes faster than a cycle (TRIG NOTE): each restart a new value; none yet: 0 */
+        uint32_t n, w, ok = 1, diff;
+        for (n = 0; n < 3u; n++)
+            for (w = 4; w <= 5u; w++) {
+                int32_t seen[8], j;
+                fresh3(0);
+                t->p[n == 0 ? P_LWAVE : n == 1 ? P_L2WAVE : P_L3WAVE] = (int16_t)w;
+                t->p[n == 0 ? P_LRATE : n == 1 ? P_L2RATE : P_L3RATE] = 5;      /* a slow cycle: no wrap */
+                track_lfo_tick(t);
+                if (w == 4u && (n ? t->lx[n - 1u].val : t->lfo_val) != 0)
+                    ok = 0;                                 /* none drawn yet: 0, not -1 */
+                for (j = 0; j < 8; j++) {
+                    lfo_retrig(t, LT_NOTE);
+                    for (i = 0; i < 40u; i++)
+                        track_lfo_tick(t);
+                    seen[j] = n ? t->lx[n - 1u].val : t->lfo_val;
+                }
+                for (j = 1, diff = 0; j < 8; j++)
+                    diff += seen[j] != seen[j - 1];
+                ok &= diff >= 6u;
+            }
+        check3("(Phreak) S&H, SRND: notes faster than a cycle draw new values (LFO 1-3); none yet: 0", ok);
+    }
     printf(bad ? "lfo3 tests FAILED\n" : "lfo3 tests passed\n");
     return bad != 0;
 }

@@ -412,8 +412,10 @@ sequencer.
 | | 2 | DUCK | Sidechain: each hit pulls every other track and the delay and reverb returns down (0 off … 127 to silence) |
 | | 3 | D.REL | How fast they come back (20–800 ms) |
 
-The kick rings independently of the step's length (a short drum gate does not cut the tail). The AMP envelope does
-not apply; its REL is the fall after a held note at RESO 127. A soft limiter on the output is always on.
+The kick rings independently of the step's length (a short drum gate does not cut the tail). The ENV page shapes it
+on top: **ATK** fades the hit in (softer kicks), **DEC** falls to **SUS** (SUS 127 = the full ring, as in the factory
+sounds; lower SUS with a short DEC gives a shorter, tighter kick), **REL** is the fall after the key (with RESO 127,
+or when shorter than the ring). A soft limiter on the output is always on.
 
 **Tip:** for a deep, solid kick start with TECHNO or DUB, set FREQ to the key of your track (around F1–A1), DYN 80–100
 and BASS 50–70. If the kick is hard to hear on small headphones, raise FREQ.
@@ -427,7 +429,7 @@ and BASS 50–70. If the kick is hard to hear on small headphones, raise FREQ.
 | ENV | ATK, DEC, SUS, REL (the amplitude envelope) |
 | ENV DEST | FLT ± (envelope to filter / engine tone), PIT ± (to pitch), SHP ± (to the engine's shape), ESYNC (OFF/ON) |
 
-KICK has its own envelope (see KICK); its ADSR does not apply.
+On KICK the ADSR shapes the kick's own ring (see KICK).
 
 ---
 
@@ -645,10 +647,13 @@ VLEAD ON, CHORD 2 DTUNE ~30, delay send up, DLY 2 PING.
 
 | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 |---|---|---|---|---|
-| FX | DST (distortion send) | CHO (chorus send) | DLY (delay send) | REV (reverb send) |
+| FX | DST (the track's distortion, one knob: drive, tone and level together) | CHO (chorus send) | DLY (delay send) | REV (reverb send) |
 | SLICER | SLCR (OFF, GATE, STUT) | PAT (1–16) | RATE (1/8 … 32T) | DEPTH |
 | INSERT | INSRT (OFF, SOFT, HARD, FOLD, FUZZ, CRUSH, PHASR, FLANG, CHOR) | INS A | INS B | INS C |
 | INSERT 2 | MIX (dry / wet) | – | – | – |
+
+For a distortion with its own settings use INSERT: SOFT, HARD, FUZZ or FOLD with INS A DRIVE, INS B TONE, INS C
+LEVEL and INSERT 2 MIX.
 
 ### Global (GLO)
 

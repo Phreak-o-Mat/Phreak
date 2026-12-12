@@ -46,8 +46,8 @@ static int32_t lfo_shape(uint32_t w, uint32_t ph, uint32_t rnd, int32_t prev)
         return (int32_t)(ph >> 16) - 32768;
     case 3:
         return ph < 0x80000000u ? 32767 : -32767;
-    case 4:
-        return (int32_t)(rnd >> 16) - 32768;
+    case 4:                                             /* (Phreak: none drawn yet: 0, as SRND) */
+        return rnd ? (int32_t)(rnd >> 16) - 32768 : 0;
     case 5: {                                           /* SRND: as the matrix's SLEW */
         int32_t cur = rnd ? (int32_t)(rnd >> 16) - 32768 : 0;
         return prev + (((cur - prev) * (int32_t)(ph >> 17)) >> 15);
@@ -125,6 +125,16 @@ static inline int32_t lfo_fade_step(const track_t *t, uint32_t n, int32_t f)
     return f;
 }
 
+/* LFO 2 / 3's next S&H draw (their own xorshift), the one before kept for SRND */
+static void lfo_x_draw(lfo_t *l, uint32_t n)
+{
+    uint32_t x = l->rnd ? l->rnd : 0x9E3779B9u * n;
+    l->prev = (int16_t)(l->rnd ? (int32_t)(l->rnd >> 16) - 32768 : 0);
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    l->rnd = x;
+}
 /* LFO 2 and LFO 3, a block: the phase, a new S&H on a wrap (their own xorshift), MODE ONE's stop, the value, FADE */
 static void lfo_x_tick(track_t *t)
 {
@@ -140,14 +150,8 @@ static void lfo_x_tick(track_t *t)
                 if (LP(t, n, LK_MODE)) {                /* ONE: at the end, held */
                     l->ph = 0xFFFFFFFFu;
                     l->done = 1;
-                } else {
-                    uint32_t x = l->rnd ? l->rnd : 0x9E3779B9u * n;
-                    l->prev = (int16_t)(l->rnd ? (int32_t)(l->rnd >> 16) - 32768 : 0);
-                    x ^= x << 13;
-                    x ^= x >> 17;
-                    x ^= x << 5;
-                    l->rnd = x;
-                }
+                } else
+                    lfo_x_draw(l, n);
             }
         }
         l->val = lfo_value(t, n, l->ph, l->rnd, l->prev);
@@ -189,7 +193,7 @@ static void lfo_retrig(track_t *t, uint32_t ev)
 {
     uint32_t n;
     for (n = 0; n < 3u; n++) {
-        uint32_t tr = (uint32_t)LP(t, n, LK_TRIG), go;
+        uint32_t tr = (uint32_t)LP(t, n, LK_TRIG), go, sh;
         uint32_t ph = (uint32_t)LP(t, n, LK_PHASE) << 25;
         if (ev == LT_NOTE)
             go = tr == LT_NOTE || (tr == LT_FREE && LP(t, n, LK_MODE));
@@ -199,12 +203,23 @@ static void lfo_retrig(track_t *t, uint32_t ev)
             go = (tr == LT_FREE && LP(t, n, LK_SYNC)) || tr == LT_BAR;
         if (!go)
             continue;
-        if (n) {
+        sh = LP(t, n, LK_WAVE) == 4 || LP(t, n, LK_WAVE) == 5;   /* (Phreak) S&H, SRND: a restart is a new cycle, a */
+        if (n) {                                        /* new draw (a note faster than a cycle: else it never moves) */
             t->lx[n - 1u].ph = ph;
             t->lx[n - 1u].done = 0;
+            if (sh)
+                lfo_x_draw(&t->lx[n - 1u], n);
         } else {
             t->lfo_ph = ph;
             t->lfo_done = 0;
+            if (sh) {                                   /* (its own xorshift: the shared generator's order stays) */
+                uint32_t x = t->lfo_rnd ? t->lfo_rnd : 0x9E3779B9u;
+                t->lfo_prev = (int16_t)mod_sh(t);
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                t->lfo_rnd = x;
+            }
         }
     }
     if (ev == LT_NOTE) {

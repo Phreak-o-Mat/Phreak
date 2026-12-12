@@ -312,6 +312,22 @@ int main(void)
         quiet();
     }
 
+    {   /* (Phreak) the ENV page on the kick: ATK fades the hit in, DEC / SUS shorten it; ATK 0 SUS 127: the ring */
+        double r0, ra, rs, t0, ts;
+        kick_reset(); trk[0].p[P_E3] = 90;
+        trk[0].p[P_ATK] = 0; trk[0].p[P_DEC] = 0; trk[0].p[P_SUS] = 127;
+        hit(MS(400), 0, 127); r0 = rms(0, MS(4)); t0 = rms(MS(200), MS(300)); trk_note_off(&trk[0], kn); quiet();
+        trk[0].p[P_ATK] = 70;
+        hit(MS(400), 0, 127); ra = rms(0, MS(4)); trk_note_off(&trk[0], kn); quiet();
+        trk[0].p[P_ATK] = 0; trk[0].p[P_DEC] = 40; trk[0].p[P_SUS] = 0;
+        hit(MS(400), 0, 127); rs = rms(0, MS(4)); ts = rms(MS(200), MS(300)); trk_note_off(&trk[0], kn); quiet();
+        printf("    ENV: the hit's first 4 ms %.0f (ATK 70: %.0f, SUS 0: %.0f); 200-300 ms %.0f (SUS 0 DEC 40: %.0f)\n",
+               r0, ra, rs, t0, ts);
+        ck("ENV on the kick: ATK softens the hit, DEC + SUS 0 cut the tail, ATK 0 / SUS 127 the full ring",
+           ra < r0 * 0.5 && rs > r0 * 0.7 && ts < t0 * 0.2);
+        ck("  the factory sounds' TRACK / DUCK / D.REL: 0 / 0 / 50 (D.REL as its default)",
+           KICK_PRESETS[0].e[14] == 50 && KICK_PRESETS[NELEM(KICK_PRESETS) - 1u].e[14] == 50);
+    }
     {   /* DUCK: a held pad on track 2 (the kick at LEVEL 0: the mix is the pad alone) */
         double hitlvl = 0, after = 0, off_hit = 1;
         uint32_t b2;

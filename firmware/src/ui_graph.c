@@ -77,7 +77,10 @@ static void graph_lfo(const track_t *t, uint16_t c)
         int32_t y;
         if (one && (uint32_t)x >= cyc)               /* ONE: after its cycle, held at its end */
             ph = 0xFFFFFFFFu;
-        if (w == 5u) {                               /* SRND: a made-up line, from one value to the next */
+        if ((w == 4u || w == 5u) && (uint32_t)x < cyc)   /* (Phreak) S&H, SRND: the first cycle as it plays (the */
+            v = (uint32_t)lfo_value(t, n, ph, n ? t->lx[n - 1u].rnd : t->lfo_rnd,   /* dot on it), then made up */
+                                    n ? t->lx[n - 1u].prev : t->lfo_prev);
+        else if (w == 5u) {                          /* SRND: a made-up line, from one value to the next */
             int32_t r0 = (int32_t)(r >> 16) - 32768, r1 = (int32_t)(((uint32_t)(x / 20 + 1) * 2654435761u) >> 16) - 32768;
             v = (uint32_t)(r0 + (r1 - r0) * (x % 20) / 20);
             if (uni)
