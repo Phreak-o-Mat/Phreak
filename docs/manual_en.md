@@ -1,0 +1,876 @@
+# Phreak – Manual
+
+Firmware for the M-VAVE FM-1 · English · as of December 2026
+
+Phreak is custom firmware for the M-VAVE FM-1, built for dub techno and aggressive techno: stabs, dub chords and
+kicks. It is a fork of [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita (Hügelton Instruments) and
+keeps what Felucca does. This manual covers everything, Felucca's functions and Phreak's additions alike. Sections
+marked **Phreak** are new in Phreak.
+
+Short on time? Read the [Quick start](quickstart_en.md) and keep the [cheat sheet](cheatsheet_en.pdf) next to the FM-1.
+
+---
+
+## Contents
+
+1. [What Phreak adds](#1-what-phreak-adds)
+2. [Installing and updating](#2-installing-and-updating)
+3. [The panel](#3-the-panel)
+4. [Basic ideas: tracks, pages, layers](#4-basic-ideas-tracks-pages-layers)
+5. [HOME, MIXER and CLOCK](#5-home-mixer-and-clock)
+6. [Sounds: PRESETS, the EDIT layer, favourites](#6-sounds-presets-the-edit-layer-favourites)
+7. [The engines](#7-the-engines)
+8. [Envelope (ENV)](#8-envelope-env)
+9. [LFOs and the modulation matrix (LFO)](#9-lfos-and-the-modulation-matrix-lfo)
+10. [Voice, filter page, aftertouch (EDIT)](#10-voice-filter-page-aftertouch-edit)
+11. [Scale and chords (SCL)](#11-scale-and-chords-scl)
+12. [Arpeggiator (ARP)](#12-arpeggiator-arp)
+13. [Sequencer (SEQ)](#13-sequencer-seq)
+14. [CHORD GEN](#14-chord-gen)
+15. [Effects (FX and GLO)](#15-effects-fx-and-glo)
+16. [The quick layers](#16-the-quick-layers)
+17. [Saving: sounds, projects, undo (SAVE)](#17-saving-sounds-projects-undo-save)
+18. [MIDI](#18-midi)
+19. [The menu](#19-the-menu)
+20. [Tips for dub techno](#20-tips-for-dub-techno)
+21. [Troubleshooting](#21-troubleshooting)
+22. [Credits and licence](#22-credits-and-licence)
+
+---
+
+## 1. What Phreak adds
+
+| Feature | Where | In short |
+|---|---|---|
+| **STAB** engine | EDIT | Phase modulation, wavefolder, ring modulation, drive and a resonant filter with its own envelope: stabs and dub chords |
+| **CMPLX** engine | EDIT | A raw complex oscillator (three oscillators, fold, ring) with an optional filter |
+| **KICK** engine | EDIT | A resonator kick with pitch envelope, saturation, a dynamics stage and a sidechain (DUCK) |
+| **Voice filter** | EDIT 3 / EDIT 4 of STAB and CMPLX | LP24, LP12, LP6, BP, HP with its own AD-R envelope |
+| **Three LFOs** | LFO | LFO 2 and LFO 3 next to LFO 1, each with sync, trigger, one-shot, fade and steps |
+| **Six-note chords** | SCL > CHORD | Chord keys with up to six notes (9ths, 11ths, 6/9, maj7#11) |
+| **CHORD 2: DTUNE** | SCL > CHORD 2 | Detunes the chord tones against each other |
+| **CHORD GEN** | SEQ > CHORD GEN 1–3 | A chord sequencer on every track: density, déjà vu, lock, voice leading |
+| **Dub delay** | GLO > DLY 2 | Ping-pong, low cut and saturation in the feedback, tape wow, runaway feedback |
+| **Bigger reverb** | GLO > REVERB / REVERB 2 | LEVEL up to 2×, PRE-delay, MOD, FREEZE |
+| **DUCK** | KICK > EDIT 4 | The kick pulls all other tracks and the effect returns down |
+| **Voice priority** | – | A released drum voice is no longer the first to be stolen (the kick's tail is not cut) |
+| **MIDI CC in and out** | – | A fixed CC map for almost everything; knobs and mutes send their CC ([MIDI_CC.md](../MIDI_CC.md)) |
+| **Power-on animation** | – | Skipped by any button; MENU > DISPLAY > ANIM OFF shows a still picture |
+
+---
+
+## 2. Installing and updating
+
+**Back up first.** Installing firmware is at your own risk. Before the first install, try the FM-1 with its
+official firmware and back up your projects and sounds (Felucca's web app has a full backup).
+
+### What you need
+
+- The FM-1, a USB-C **data** cable, a computer
+- The Phreak package `felucca.fwsc` (the build keeps Felucca's file name), built from source as described in
+  [BUILDING.md](../BUILDING.md):
+
+```
+cd ~/Phreak && git pull && ./build.sh
+```
+
+### Installing
+
+Either from the command line (needs `pip3 install mido python-rtmidi`):
+
+```
+python3 tools/fm1_install.py build/felucca.fwsc
+python3 tools/fm1_install.py --info          # which firmware the connected FM-1 runs
+```
+
+or with a local copy of the web installer, opened in Chrome or Edge:
+
+```
+python3 web/make_site.py build/felucca.fwsc dev /tmp/phreak-site
+cd /tmp/phreak-site && python3 -m http.server 8000
+# open http://localhost:8000/webapp/installer/
+```
+
+The installer also offers a way back to the official firmware (V15 or V16; you choose the official file yourself).
+
+### Newer FM-1 units
+
+Some newer FM-1 units have a different flash chip (UC25HQ80). Phreak inherits Felucca's support for it (1.8.2 and
+later).
+
+### If the FM-1 no longer starts
+
+Recovery needs the FM-1 Transporter (a Seeed XIAO RP2040 on the FM-1's USB lines), which reads and writes the flash
+directly.
+
+### Power-on
+
+**Phreak** shows a short animation at power-on (1.9 s): the logo flies in, a ring of light, a shine, then the version.
+Any button skips it. With MENU > DISPLAY > ANIM set to OFF, or after a crash, you get the still picture only. The
+last session (music, sounds, settings) comes back automatically unless MENU > SYSTEM > RESTORE LAST is OFF.
+
+---
+
+## 3. The panel
+
+![The FM-1's controls](controls.jpg)
+
+### Knobs
+
+| Knob | What it does |
+|---|---|
+| **MASTER** | Volume |
+| **SELECT** | Tempo (BPM). MENU > CONTROL > BPM LOCK ON: only with GLO held. MENU > CONTROL > SELECT can make it PAGE (steps through the pages), MODW (mod wheel) or VEL (key velocity) instead |
+| **ALGORITHM** | Selects the track T1–T4, on every page |
+| **PRESETS** | The track's sound (on HOME and SAVE > PRESETS); on other pages it moves cursors and lists |
+| **KNOB 1–4** | The four columns of the page shown |
+
+### Page buttons
+
+**FX, SCL, ENV, LFO, EDIT, GLO, HOME, SAVE, ARP, SEQ.** A tap opens the button's page; another tap opens the next
+page of the same button. Held, most of them open a quick layer (section 16).
+
+### Transport
+
+| Button | What it does |
+|---|---|
+| **PLAY** | Start / stop all four tracks (lit green while playing). GLO held + PLAY: restart from the top without stopping |
+| **REC** | Arms the selected track for recording, on every page; while stopped it starts playback too (not on SEQ > STEP: there it arms step recording) |
+
+### Octave
+
+| Button | What it does |
+|---|---|
+| **OCT−** / **OCT+** | Octave down / up. On action pages, in dialogs and in the menu: OCT− back / cancel, OCT+ do it |
+| **OCT− + OCT+** | Octave reset |
+
+### Keys
+
+The 27 keys play the selected track from F3 to G5. Only F3–C5 sense pressure (aftertouch). On SEQ > STEP they
+enter notes; on a drum track they are a step grid.
+
+---
+
+## 4. Basic ideas: tracks, pages, layers
+
+### Four tracks
+
+Phreak has four tracks, **T1–T4**. Each has its own engine, sound, sequence (up to 64 steps), effects sends, LFOs,
+arpeggiator and CHORD GEN. **ALGORITHM** selects the track you see and play. All tracks share **12 voices**; with
+heavy chords on several tracks, voices are taken from the oldest notes.
+
+### Pages and families
+
+Every page button has a family of pages. A tap on another button opens that button's page shown last; a tap on the
+same button opens its next page. The page title is at the top; the four columns are KNOB 1–4.
+
+| Button | Pages (tap again for the next) |
+|---|---|
+| **HOME** | HOME → MIXER → CLOCK |
+| **FX** | FX (sends) → SLICER → INSERT → INSERT 2 |
+| **SCL** | SCL → CHORD → CHORD 2 |
+| **ENV** | ENV → ENV DEST |
+| **LFO** | LFO 1 → LFO 1 B → LFO 1 C → LFO 1 FIX → LFO 2 → … → LFO 3 C → MOD |
+| **EDIT** | EDIT 1 → EDIT 2 (→ EDIT 3 → EDIT 4 for STAB, CMPLX, KICK) → engine pages (FILTER, LANES, OPERATOR …) → VOICE → VOICE 2 → VOICE 3 |
+| **GLO** | DLY → DLY 2 → REVERB → REVERB 2 → CHORUS |
+| **SAVE** | USER → PRESETS → PHRASES → PROJECT → TOOLS |
+| **ARP** | ARP → ARP 2 |
+| **SEQ** | STEP → DETAIL → AUTOMATION → CHORD GEN → CHORD GEN 2 → CHORD GEN 3 |
+
+Pages that do not apply to the engine are skipped (FILTER only for ANALOG, LANES only for kits, OPERATOR only for FM6,
+EDIT 3 / 4 only for engines with more than eight parameters, CHORD GEN not on kits).
+
+### Action pages
+
+On SAVE > USER, PHRASES, PROJECT, TOOLS and SEQ > AUTOMATION the knobs **pick** something (turn right to pick an
+action, left to drop it), **OCT+** does it and **OCT−** cancels or goes HOME.
+
+### Quick layers (hold a button)
+
+Holding **FX, GLO, SCL, EDIT, SEQ** or **REC** turns the keys and KNOB 1–4 into shortcuts; the screen shows a map
+(section 16).
+
+- **Tap** (let go quickly, nothing else touched): the button's page.
+- **Hold**: the map; let go, nothing happens.
+- **Hold + key / knob**: the shortcut.
+- **Double tap**: the layer stays open without holding; a tap of its button closes it.
+- In SET layers **OCT−** undoes what the layer changed since it opened.
+
+MENU > CONTROL > HOLD sets how long "hold" is.
+
+### Undo
+
+**SAVE held** undoes the last load (sound, pattern, project) or sequence tool; hold it again to redo.
+
+### LFO held: momentary changes
+
+Hold **LFO** and turn knobs on HOME, the sound pages, the FX pages or MIXER: the values change as usual and jump back
+when you let go of LFO. **OCT+** while LFO is still held keeps the changes. Ideal for filter sweeps and throws.
+
+### HELP
+
+MENU > SYSTEM > HELP ON shows a short key hint for every page and layer at the bottom of the screen.
+
+---
+
+## 5. HOME, MIXER and CLOCK
+
+### HOME
+
+The start page: the selected track, its sound, the transport and a view (MENU > DISPLAY > HOME: SCOPE, TRACKS or
+LEVELS). **PRESETS** changes the track's sound. **KNOB 1–4** are the engine's four main parameters (with HOME LEVELS
+the levels of T1–T4):
+
+| Engine | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+|---|---|---|---|---|
+| ANALOG | CUT | RES | ATK | REL |
+| FM6 | MLVL | MRAT | MEG | SLOT |
+| PHASE | DCW | ENV | DTN | REL |
+| LOFI | WAVE | DUTY | CRSH | REL |
+| NOISE | FREQ | RES | COLR | REL |
+| DRUM | TUNE | TONE | DECY | SNAP |
+| **STAB** | INDEX | IENV | FOLD | CUTOFF |
+| **CMPLX** | INDEX | WAVE | FOLD | RING |
+| TDRUM | BD DEC | BD ATK | CH DEC | OH DEC |
+| **KICK** | FREQ | DEPTH | RESO | PUNCH |
+
+**HOME held** opens the MENU.
+
+### MIXER (HOME tapped on HOME)
+
+KNOB 1 LEVEL, KNOB 2 PAN, KNOB 3 REVERB send, KNOB 4 MUTE of the selected track; ALGORITHM picks the track.
+
+### CLOCK (HOME tapped again)
+
+| Knob | Parameter | Range |
+|---|---|---|
+| 1 | BPM | 40–240 |
+| 2 | SWING | 0–100 % |
+| 3 | CLK | INT (internal), USB, TRS (external MIDI clock) |
+
+TUNE (master tuning ±50 cents) is in MENU > AUDIO.
+
+---
+
+## 6. Sounds: PRESETS, the EDIT layer, favourites
+
+### Changing the sound
+
+- On **HOME**: turn **PRESETS**.
+- **SAVE > PRESETS** (SAVE tapped twice): the browser. KNOB 1 the sound, KNOB 2 the engine, KNOB 3 marks a favourite,
+  KNOB 4 the list (ALL, FAV, BASS, LEAD, PAD, PLUCK, KEYS, DRUM, FX, OTHER).
+- **EDIT held** (the EDIT layer): the white keys from F3 pick an engine (ANALOG, FM6, PHASE, LOFI, NOISE, DRUM), the
+  next white key INIT, the one after CLEAN INIT. KNOB 1 ENG (all engines, including STAB, CMPLX, TDRUM, KICK), KNOB 2
+  the sound number, KNOB 3 FAV. On a DRUM / TDRUM track the black keys mute the kit's lanes.
+
+A sound change keeps the track's steps. **SAVE held** undoes it.
+
+### Factory sounds of Phreak's engines
+
+| Engine | Sounds |
+|---|---|
+| STAB | PHREAK, FACHWERK, DUB CHRD, METAL, KAPUTT |
+| CMPLX | RAW FM, SQR BASS, WEST FOLD, CHEBY, RING BELL, DETUNE |
+| KICK | BOOM, PUNCH, SUB, CLUB, DRIVE, TECHNO, RUMBLE, DUB |
+| TDRUM | TECHNO, HARD, DUB, TIGHT |
+
+### Your own sounds
+
+See section 17 (SAVE > USER: 48 slots).
+
+---
+
+## 7. The engines
+
+Each engine's parameters are on EDIT 1 and EDIT 2 (STAB, CMPLX and KICK also EDIT 3 and EDIT 4). Ranges are 0–127
+unless stated; ± means bipolar (−64 … +63).
+
+### ANALOG – virtual analog
+
+| Page | Parameters |
+|---|---|
+| EDIT 1 (OSC) | WAVE (SAW, SQR, TRI, SIN, PWM, SYNC, SUB), DTN (detune in cents), MIX, NOIS |
+| EDIT 2 (FLT) | CUT, RES, DRV (drive), KTR (key tracking) |
+| FILTER | TYPE (LP, BP, HP), CUT, RES, KTR |
+
+### FM6 – six-operator FM
+
+| Page | Parameters |
+|---|---|
+| EDIT 1 (OPS) | ALG (algorithm), FB (feedback ±7), MLVL (modulator level ±), MRAT (modulator ratio ±16) |
+| EDIT 2 (PATCH) | MEG (modulator envelope ±), VMOD (velocity ±7), DTUN, SLOT (the patch) |
+| OPERATOR / OP ENV / OPERATOR 2 | KNOB 1 the operator, KNOB 2–4 its values (coarse, fine, level / envelope stages / mode, detune, velocity) |
+
+### PHASE – phase distortion
+
+| Page | Parameters |
+|---|---|
+| EDIT 1 (PHS) | WAVE, WAVE2 (SAW, SQR, PLS, DSIN, SPLS, RSAW, RTRI, RTRP), DCW, ENV |
+| EDIT 2 (LINE) | DTN, LINE (MIX, RING), SUB, FOLD |
+
+### LOFI – chip sounds
+
+| Page | Parameters |
+|---|---|
+| EDIT 1 (CHIP) | CHIP (4BIT, 4B/2, 8BIT, 1BIT, STEP), WAVE (PLS, TRI, SAW, NOIS, WRAM), DUTY, CRSH |
+| EDIT 2 (MOTN) | SWP (sweep), VIB, ARP (OFF, OCT, MAJ, MIN), TONE |
+
+### NOISE – noise and texture
+
+| Page | Parameters |
+|---|---|
+| EDIT 1 (SRC) | MODE (ANLG, DUST, LFSR, META), COLR, FREQ, RES |
+| EDIT 2 (MOVE) | TRK, DENS, DRFT, CRSH |
+
+### DRUM – drum kit (8 lanes)
+
+| Page | Parameters |
+|---|---|
+| EDIT 1 (KIT) | KIT, TUNE, TONE, DECY |
+| EDIT 2 (HIT) | SNAP, ACC (accent), KICK (PUNCH, ROUND), DRV |
+| LANES / LANES 2 | Level of KICK, SNARE, CLAP, HATCL / HATOP, TOM, RIM, BELL |
+
+### TDRUM – techno kit
+
+| Page | Parameters |
+|---|---|
+| EDIT 1 (KICK) | BD TUN (±), BD DEC, BD ATK, BD DRV |
+| EDIT 2 (SD HAT) | SD SNP, CH DEC, OH DEC, HT TON |
+| LANES / LANES 2 | Lane levels |
+
+### STAB – stabs and dub chords **Phreak**
+
+A sine carrier phase-modulated by a second sine, with a fast index envelope for the bite at the start, then fold,
+ring modulation and drive, then the voice filter.
+
+| Page | Knob | Parameter | What it does |
+|---|---|---|---|
+| EDIT 1 (PM) | 1 | RATIO | Modulator ratio 0.5 … 9.5 (the high, unharmonic ones ring like metal) |
+| | 2 | INDEX | Base modulation depth |
+| | 3 | IENV | How much the index envelope adds at the hit (scaled by velocity) |
+| | 4 | IDEC | How fast the index envelope falls (5–600 ms) |
+| EDIT 2 (TONE) | 1 | FOLD | Wavefolder (0: soft saturation) |
+| | 2 | RING | Crossfade to carrier × modulator |
+| | 3 | DRIVE | tanh drive up to 8× |
+| EDIT 3 (FILTER) | 1–4 | CUTOFF, RESO, ENV, DRIVE | The voice filter (below) |
+| EDIT 4 (F.ENV) | 1–4 | ATK, DEC, REL, TYPE | Its envelope and type |
+
+STAB's filter works on the whole chord at once: the notes of a stab sweep together and the filter's DRIVE saturates
+the chord as one sound (the dirtier stab).
+
+### CMPLX – complex oscillator **Phreak**
+
+Three oscillators per voice, raw on purpose (no band-limiting): MAIN (the note), RATIO (note × 1/4 … 8, also
+fractions) and OCT (note × 1/2, 1, 2, 4).
+
+| Page | Knob | Parameter | What it does |
+|---|---|---|---|
+| EDIT 1 (OSC) | 1 | RATIO | The RATIO oscillator's ratio |
+| | 2 | OCT | The OCT oscillator's octave |
+| | 3 | INDEX ± | Left: RATIO modulates MAIN, right: OCT does, middle: none |
+| | 4 | WAVE | Modulators' shape: square (0) – sine (64) – saw (127) |
+| EDIT 2 (SHAPE) | 1 | FOLD ± | Left: triangle fold (hard), right: Chebyshev morph (all harmonics) |
+| | 2 | RING ± | Left: MAIN × RATIO, right: MAIN × OCT |
+| | 3 | DETUNE ± | Right: up to +3 % on the modulators; left: up to +6 Hz (the same beating at every pitch) |
+| | 4 | PULSE | Crossfades MAIN to a pulse |
+| EDIT 3 / 4 | | Voice filter | As STAB, but one filter per voice; OFF in the factory sounds |
+
+The envelope's ENV → FILTER, the LFOs and the matrix's CUT move INDEX on CMPLX, not the filter.
+
+### The voice filter (STAB, CMPLX) **Phreak**
+
+| Parameter | What it does |
+|---|---|
+| CUTOFF | Cutoff frequency |
+| RESO | Resonance |
+| ENV ± | How far the filter envelope sweeps the cutoff, up or down |
+| DRIVE | tanh drive before the filter (1×–8×) |
+| ATK, DEC, REL | Filter envelope: up in ATK, down to zero in DEC (no sustain), REL after the key is let go |
+| TYPE | OFF, LP24, LP12, LP6 (no resonance), BP, HP |
+
+### KICK – resonator kick **Phreak**
+
+Two resonating cores (a main core that rings and a damped character core), a saturator between them, a click, then a
+dynamics stage. Kicks first, but also booms, toms, sub bass and FM-like tones. KICK uses the **drum grid** in the
+sequencer.
+
+| Page | Knob | Parameter | What it does |
+|---|---|---|---|
+| EDIT 1 (KICK) | 1 | FREQ | The kick's pitch as a note, C0–B3 (G1 = 49 Hz) |
+| | 2 | DEPTH | Pitch envelope height: 0–5 octaves above FREQ |
+| | 3 | P.DEC | How fast the pitch falls (2–1200 ms) |
+| | 4 | RESO | How long the core rings (10 ms – 4 s); 127: it sustains while the note is held (bass, tones) |
+| EDIT 2 (SHAPE) | 1 | PUNCH | Soft clipper between the cores: warm saturation |
+| | 2 | CHAR | The character core: below ~40 darker, at ~40 a boost, above it shapes the attack |
+| | 3 | RIPPLE | The main core modulates the character core: varied attacks, FM, toms, metallic booms |
+| | 4 | CLICK | A short noise burst: the beater |
+| EDIT 3 (DYN) | 1 | DYN | Compressor, dry … fully compressed (0: off) |
+| | 2 | BASS | High-pass in the compressor's detector (20–530 Hz): the lows pass uncompressed and drive the limiter |
+| | 3 | GAIN | Make-up gain 1–8× (past the limiter's knee it distorts) |
+| | 4 | VEL | How much velocity changes DEPTH and PUNCH too (0: only the level) |
+| EDIT 4 (DUCK) | 1 | TRACK | How far the played note moves FREQ (0: every lane the same kick; 127: in tune, toms or a bass) |
+| | 2 | DUCK | Sidechain: each hit pulls every other track and the delay and reverb returns down (0 off … 127 to silence) |
+| | 3 | D.REL | How fast they come back (20–800 ms) |
+
+The kick rings independently of the step's length (a short drum gate does not cut the tail). The AMP envelope does
+not apply; its REL is the fall after a held note at RESO 127. A soft limiter on the output is always on.
+
+**Tip:** for a deep, solid kick start with TECHNO or DUB, set FREQ to the key of your track (around F1–A1), DYN 80–100
+and BASS 50–70. If the kick is hard to hear on small headphones, raise FREQ.
+
+---
+
+## 8. Envelope (ENV)
+
+| Page | Parameters |
+|---|---|
+| ENV | ATK, DEC, SUS, REL (the amplitude envelope) |
+| ENV DEST | FLT ± (envelope to filter / engine tone), PIT ± (to pitch), SHP ± (to the engine's shape), ESYNC (OFF/ON) |
+
+KICK has its own envelope (see KICK); its ADSR does not apply.
+
+---
+
+## 9. LFOs and the modulation matrix (LFO)
+
+### Three LFOs **Phreak (LFO 2 and LFO 3)**
+
+Each LFO has three pages, LFO 1 a fourth:
+
+| Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+|---|---|---|---|---|
+| LFO n | RATE | WAVE (SIN, TRI, SAW, SQR, S&H, SRND, EXP+, EXP−) | DEST | DEPTH ± |
+| LFO n B | SYNC (OFF or 4BAR … 1/32, dotted, triplets) | TRIG (NOTE, FREE, BAR) | MODE (LOOP, ONE) | PHS (start phase) |
+| LFO n C | FADE (fade-in) | POL (BI, UNI) | STEP (OFF, 2 … 32: stepped) | – |
+| LFO 1 FIX | PIT ± | FLT ± | SHP ± | AMP |
+
+**DEST:** OFF, PITCH, CUTOFF, RESO, F.ENV, F.DEC, DRIVE, A.DEC, PAN, LEVEL, SPREAD, DELAY, REVERB, KNOB1–KNOB4 (the
+HOME knobs' parameters), RATE1–RATE3 (another LFO's rate). LFO 1 FIX: fixed depths to pitch, filter, shape and
+amplitude at the same time.
+
+### MOD (the matrix)
+
+Four slots. KNOB 1 the slot, KNOB 2 SRC, KNOB 3 DST, KNOB 4 AMT ±.
+
+- **Sources:** OFF, LFO, ENV, VEL, KEY, RAND, MODW (mod wheel), AT (aftertouch), EXPR, S&H, SLEW, LFO2, LFO3
+- **Destinations:** PITCH, CUT, SHP, AMP, PAN, DIST, CHO, DLY, REV, RATE, VIB, E1–E8 (engine parameters), DEPTH, VEL,
+  TIME, SPRD, F.CUT, RESO, F.ENV, F.DEC, F.DRV, A.DEC, KNOB1–KNOB4, RATE2, RATE3
+
+---
+
+## 10. Voice, filter page, aftertouch (EDIT)
+
+| Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+|---|---|---|---|---|
+| VOICE | VCE (POLY, MONO, LEG, UNI) | GLD (glide) | GLMOD (RATE, TIME) | PRIO (LAST, LOW, HIGH) |
+| VOICE 2 | ALLOC (ROT, REUSE) | DTUNE (unison detune) | PAN ± | MUTE |
+| VOICE 3 | SPRD (stereo spread) | AT (aftertouch sensitivity OFF, 1–10) | ATDST (destination, as MOD) | ATAMT ± |
+
+**Aftertouch:** only keys F3–C5 sense pressure. Switching AT on with no destination picks the engine's cutoff (DRUM:
+DIST) with +32.
+
+**FILTER page** (ANALOG only): TYPE LP / BP / HP, CUT, RES, KTR.
+
+---
+
+## 11. Scale and chords (SCL)
+
+| Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+|---|---|---|---|---|
+| SCL | ROOT (C … B) | SCL (scale) | QNT | TRN (transpose ±24) |
+| CHORD | CHRD (chord) | VOIC (voicing) | – | – |
+| CHORD 2 **Phreak** | DTUNE | – | – | – |
+
+- **Scales:** CHR, MAJ, MIN, DOR, MIX, PEN, MPEN, HARM, PHRY, LYD, LOC, MEL, BLUES, WHOLE, DIMHW, DIMWH
+- **QNT:** OFF, SNAP (keys snap to the scale), WHITE (the white keys play the scale), SEQ (the sequence is
+  quantized), SEQ+T
+- **Chord keys (CHRD):** OFF, DIA3, DIA7 (diatonic triads / sevenths of the scale), MAJ, MIN, DOM7, MAJ7, MIN7, SUS4,
+  POW, and **Phreak's** six-note chords DIA9, DIA11, MIN9, MIN11, MAJ9, DOM9, 6/9, M7#11. One key plays the whole
+  chord.
+- **VOIC:** CLOSE, OPEN, INV1, INV2, +OCT
+- **DTUNE (Phreak):** detunes the chord tones against each other (in POLY mode): wide, beating dub chords. Works with
+  chord keys, CHORD GEN and played chords alike.
+
+**SCL held** (the SCL layer): any key sets the ROOT; KNOB 1–4 ROOT, SCL, CHRD, VOIC. MENU > CONTROL > SCALE LEDS ON
+lights the scale on the keys.
+
+---
+
+## 12. Arpeggiator (ARP)
+
+| Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+|---|---|---|---|---|
+| ARP | MODE | RATE (1/4 … 4BAR, triplets) | OCT (1–4) | GATE |
+| ARP 2 | SWG (swing) | PROB (probability) | HOLD (OFF/ON) | ORD (NOTE, PLAY order) |
+
+**Modes:** OFF, UP, DN, UPDN, RND, ORD, REPEAT, DNUP, UP+8, CONV, DIVG, PINKY, THUMB, WALK, CHORD. The ARP button
+flashes on the beat while the arpeggiator runs.
+
+---
+
+## 13. Sequencer (SEQ)
+
+Every track has its own sequence of up to **64 steps**. A step holds up to six notes (a chord), or a drum track's
+hits, plus velocity, accent, slide, chance, ratchet and nudge.
+
+### Pattern settings (SEQ held)
+
+Holding SEQ, KNOB 1–4 are **LEN** (1–64 steps), **DIV** (1/4, 1/8, 1/16, 1/32, 8T, 16T, 1/2, 1/1, 2BAR, 4BAR),
+**SWING** and **GATE** of the selected track.
+
+### SEQ > STEP: melodic tracks (the piano roll)
+
+| Knob | What it does |
+|---|---|
+| KNOB 1 (or PRESETS) | STEP: the cursor |
+| KNOB 2 | NOTE of the cursor step |
+| KNOB 3 | LEN (how many steps the note lasts, ties) or TIME (NOTE, TIE, REST) |
+| KNOB 4 | FLAG: –, ACC (accent), SLD (slide), A+S |
+
+- **EDIT** tapped: clears the cursor step and moves on.
+- While stopped the keys light up where the cursor step's notes are.
+- MENU > CONTROL > STEP PREVIEW ON: the step the cursor lands on sounds once.
+
+### SEQ > STEP: drum tracks (DRUM, TDRUM, KICK): the grid
+
+| Control | What it does |
+|---|---|
+| White keys | The 16 steps of the page shown: a tap toggles the selected lane |
+| Black keys 1–8 | Select the lane (and play it) |
+| Black key 9 held | ACC: the white keys toggle accents |
+| Black keys 10 / 11 | Page down / up (steps 1–16, 17–32 …) |
+| KNOB 1–4 | STEP, LANE, HIT, ACC of the cursor step |
+
+On **KICK** every lane strikes the kick; with TRACK up the lanes are tuned (toms).
+
+### Recording
+
+- **Step recording:** on SEQ > STEP (piano roll) with the transport stopped, tap **REC**. The keys pressed together
+  become the cursor step; letting go of all keys moves on one step. With chord keys on, a key writes its chord.
+  MENU > CONTROL > CHORD ENTRY ADD: each key adds its notes to the cursor step (or removes them) and the cursor moves
+  only by KNOB 1 / PRESETS. **SEQ held + REC** switches step recording on while playing.
+- **Live recording:** tap **REC** on any other page; playback starts (with the click and count-in set in the REC
+  layer). What you play is recorded into the selected track; knob moves are recorded as automation.
+
+### Parameter locks
+
+On SEQ > STEP, **hold a step** (grid: its white key, several at once; roll: the note keys of the step being entered)
+and **turn KNOB 1–4**: the step gets a lock of the parameter that knob edits on the sound page shown last (HOME's
+four, ENV, LFO, FX, EDIT …). Locked values show bright. **EDIT** tapped while holding clears the held steps' locks.
+
+**Nudge:** hold steps and turn **PRESETS**: they move by 1/16 of a step (−8 … +7). They play only with QUANTIZE OFF
+(SEQ > AUTOMATION).
+
+### SEQ > DETAIL
+
+The cursor step's KNOB 1 **CHANCE** (0–100 %, then the conditions 1:2 … 4:4, FILL, !FILL), KNOB 2 **RATCH** (×1–×4),
+KNOB 3 **NUDGE**, KNOB 4 **VEL** (1–127). On the grid, holding several white keys edits them all.
+
+**FILL / !FILL:** the step plays only while FILL is held (GLO held + E4), or only while it is not.
+
+### SEQ > AUTOMATION
+
+The selected track's automation as a list:
+
+| Row | What it is |
+|---|---|
+| PLAY | Automation ON / OFF (KNOB 4); OCT+ CLEAR deletes locks and events |
+| QUANTIZE | ON: every step on its start; OFF: nudges play |
+| LOCK / AUTO | A record: step, parameter, value. A lock sounds on its step only; an automation event holds its value until the next one |
+| STEP | A step's CHANCE, RATCH, NUDGE where not at default |
+| VEL | A step's velocity (shown after + ADD VEL > SHOW) |
+| + ADD | Adds a lock, a chance, a ratchet, a nudge |
+
+KNOB 1 the row, KNOB 2 the step, KNOB 3 the parameter, KNOB 4 the value. OCT+ on a record switches LOCK ↔ AUTO;
+EDIT deletes it. The four tracks share 128 records.
+
+### SEQ TOOLS (SEQ held, white keys)
+
+| Key | Tool | Key | Tool |
+|---|---|---|---|
+| F3 | CLEAR | G4 | CLEAR lane (drum) |
+| G3 | REVERSE | A4 | REVERSE lane |
+| A3 | SHIFT < | B4 | FILL lane |
+| B3 | SHIFT > | C5 | RANDOM lane |
+| C4 | RANDOM | D5 | DOUBLE (LEN × 2) |
+| D4 | COOK (a little changed) | E5 | HALF |
+| E4 | BEAT (drum) | | |
+| F4 | EUCLID: KNOB 1–3 HITS, STEPS, ROTATE; OCT+ applies, OCT− cancels | | |
+
+On drum tracks the black keys 1–8 pick the lane. Each tool is one undo (SAVE held); OCT− puts back the track as the
+layer opened.
+
+### SAVE > PHRASES
+
+Factory patterns: KNOB 1 picks one, OCT+ loads it into the selected track.
+
+---
+
+## 14. CHORD GEN **Phreak**
+
+Every melodic track has a chord sequencer that plays chords from the track's scale by itself: a loop of up to 16
+slots, each with three random "dice" (trigger, pitch, accent). On every RATE tick the next slot plays. Not on kits.
+
+| Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+|---|---|---|---|---|
+| CHORD GEN | GEN (OFF/ON) | RATE (1/16, 1/8, 1/4, 1/2, 1/1, 2BAR, 4BAR) | DENS | DJVU |
+| CHORD GEN 2 | SPRD | BIAS | LEN (1–16) | ROOT |
+| CHORD GEN 3 | OCT (−2 … +2) | SEQ (FREE, LOCK) | VLEAD (OFF/ON) | JIT |
+
+| Parameter | What it does |
+|---|---|
+| DENS | How many slots sound (more density: more of the same slots) |
+| DJVU | Déjà vu: how much the loop stays (100 %: it nearly repeats; low: new chords) |
+| SPRD | How far the chords wander from BIAS |
+| BIAS | The middle: 0 tonic … 127 the octave |
+| LEN | The loop's length in slots |
+| ROOT, OCT | The tonic and its octave |
+| SEQ | FREE: slots are thrown again by DJVU; LOCK: the loop stays |
+| VLEAD | Voice leading: the inversion closest to the chord before (smooth changes) |
+| JIT | Chords up to half a tick late, at random (loose timing) |
+
+**On any CHORD GEN page:** **OCT+** = ROLL (throw all slots again and lock), **OCT−** = LOCK / FREE.
+
+The chord type comes from SCL > CHORD (CHRD; OFF = the scale's triad) and VOIC. A slot's accent die gives velocity
+127. DENS, SPRD and BIAS reshape a locked loop without losing it: turn them back and the loop comes back.
+
+**Typical dub chord setup:** STAB sound DUB CHRD, SCL MIN, CHRD MIN9, CHORD GEN ON, RATE 1/4, DENS ~40 %, DJVU high,
+VLEAD ON, CHORD 2 DTUNE ~30, delay send up, DLY 2 PING.
+
+---
+
+## 15. Effects (FX and GLO)
+
+### Per track (FX)
+
+| Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+|---|---|---|---|---|
+| FX | DST (distortion send) | CHO (chorus send) | DLY (delay send) | REV (reverb send) |
+| SLICER | SLCR (OFF, GATE, STUT) | PAT (1–16) | RATE (1/8 … 32T) | DEPTH |
+| INSERT | INSRT (OFF, SOFT, HARD, FOLD, FUZZ, CRUSH, PHASR, FLANG, CHOR) | INS A | INS B | INS C |
+| INSERT 2 | MIX (dry / wet) | – | – | – |
+
+### Global (GLO)
+
+| Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+|---|---|---|---|---|
+| DLY | TIME (1/4 … 4BAR, dotted, triplets) | FDBK (0–120) | COLR | MIX |
+| DLY 2 **Phreak** | MODE (MONO, PING) | LOCUT | SAT | WOW |
+| REVERB | TYPE (ROOM, SPRING, HALL) | SIZE | DAMP | LEVEL **Phreak** |
+| REVERB 2 **Phreak** | PRE | MOD | FREEZE (OFF/ON) | – |
+| CHORUS | CRT (rate) | CDP (depth) | – | – |
+
+**Dub delay (Phreak):**
+- **PING** bounces left / right.
+- **LOCUT** thins each repeat.
+- **SAT** saturates the feedback.
+- **WOW** adds tape pitch drift.
+- **FDBK above 100** runs away (self-oscillation); with SAT up it stays musical.
+
+**Reverb additions (Phreak):**
+- **LEVEL** sets the reverb return (64 = as before, 127 ≈ double).
+- **PRE** delays the reverb by up to ~90 ms.
+- **MOD** sets how much the HALL tail drifts.
+- **FREEZE** holds the tail forever and lets nothing new in, so you can play over it.
+
+HALL reaches about 4 s at SIZE 90 and 9 s at 127.
+
+### DUCK (sidechain) **Phreak**
+
+On a KICK track, EDIT 4: DUCK and D.REL. Each kick pulls every other track and the delay and reverb returns down.
+Start with DUCK 40–70, D.REL 40–60 for the classic pumping pad.
+
+### FX held: performance effects
+
+While **FX** is held, the white keys hold effects on the master and the black keys 1–4 mute T1–T4 while held:
+
+| Key | Effect | Key | Effect |
+|---|---|---|---|
+| F3 | REPEAT 1/8 | G4 | OCT UP (harmonizer) |
+| G3 | REPEAT 1/16 | A4 | OCT DN |
+| A3 | REPEAT 1/32 | B4 | FLANGER |
+| B3 | REVERSE | C5 | PHASER |
+| C4 | LPF | D5 | REV THROW (all reverb sends full) |
+| D4 | HPF | E5 | ECHO THROW (all delay sends full, more feedback) |
+| E4 | TAPE STOP | F5, G5 | (free) |
+| F4 | FREEZE | | |
+
+**KNOB 1–4 with FX held:** FILTER, CRUSH, THROW (the dry mix into the delay and reverb), DEPTH (the effects' level;
+with OCT UP / DN the shimmer).
+
+**Assigning effects:** hold FX, hold a white key, turn PRESETS: the key steps through the effects; EDIT puts the
+default back. MENU > CONTROL > FX LATCH ON: a key press turns its effect on, the next off; FX + OCT− turns all off.
+
+---
+
+## 16. The quick layers
+
+### GLO held
+
+| Control | What it does |
+|---|---|
+| Black keys 1–4 (F#3, G#3, A#3, C#4) | Mute T1–T4 (latched; lit = playing) |
+| F3, G3, A3, B3 | Solo T1–T4 while held |
+| C4 | Unmute all |
+| D4 | MIDI LEARN on / off |
+| E4 | FILL while held |
+| F4 | TAP tempo |
+| KNOB 1–4 | Level of T1–T4 |
+| PLAY | Restart from the top |
+| SELECT | Tempo (also with BPM LOCK) |
+
+### SCL held
+
+Any key sets the root; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
+
+### EDIT held
+
+White keys from F3: ANALOG, FM6, PHASE, LOFI, NOISE, DRUM, then INIT and CLEAN INIT; KNOB 1 ENG, KNOB 2 sound
+number, KNOB 3 FAV. Black keys (DRUM / TDRUM): lane mutes.
+
+### SEQ held
+
+SEQ TOOLS (section 13); KNOB 1–4 LEN, DIV, SWING, GATE.
+
+### REC held
+
+| Key / knob | Setting |
+|---|---|
+| F3 | CLEAR the selected track's steps and automation (one undo) |
+| G3 / KNOB 1 | CLICK (OFF, REC, ON) |
+| A3 / KNOB 2 | COUNT-IN (OFF, 1 BAR, 2 BARS) |
+| B3 / KNOB 3 | CLICK LEVEL (LOW, MID, HIGH) |
+
+### FX held
+
+Performance effects (section 15).
+
+### LFO held
+
+Momentary knob changes (section 4).
+
+---
+
+## 17. Saving: sounds, projects, undo (SAVE)
+
+### SAVE > USER: your sounds (48 slots)
+
+KNOB 1 the slot, KNOB 2 LOAD, KNOB 3 ERASE, KNOB 4 SAVE (turn right to pick), **OCT+** does it. **EDIT** tapped
+renames. **Quick save** from any page: SAVE, OCT+, OCT+.
+
+### SAVE > PROJECT: eight projects (A–H)
+
+KNOB 1 the slot, KNOB 2 ERASE, KNOB 3 LOAD, KNOB 4 SAVE, **OCT+** does it, EDIT renames. A project holds all four
+tracks: sounds, sequences, automation, CHORD GEN, effects, tempo. Phreak uses its own project format (it is not
+ the same as Felucca's).
+
+### SAVE > TOOLS
+
+KNOB 1 CLEAR (the selected track's sequence), KNOB 2 INIT (right once) or CLEAN INIT (right twice) of the sound;
+OCT+ does it.
+
+### Autosave
+
+The session is saved automatically and comes back at power-on (MENU > SYSTEM > RESTORE LAST). MENU > SYSTEM >
+CLEAR ALL starts a new project; stored projects, sounds and settings stay.
+
+### Undo
+
+**SAVE held:** undo the last load or sequence tool (again: redo).
+
+---
+
+## 18. MIDI
+
+### Connections
+
+USB (class compliant, also USB audio: the FM-1 appears as a 44.1 kHz stereo input) and the 3.5 mm TRS MIDI input (a
+DIN-to-TRS adapter, check type A / B).
+
+### Channels and routing
+
+- MENU > MIDI > **MIDI IN:** CH1-4 (channels 1–4 → T1–T4; channels 5–16 ignored), SEL (any channel plays the selected
+  track), CH5-8, CH9-12, CH13-16, TRACK (each track on its own channel: T1–T4 CHANNEL).
+- AUTO SELECT: incoming notes select their track. SCREEN WAKE: MIDI wakes the screen.
+- The panel's keys go out over MIDI on the track's channel.
+- **Clock:** HOME > CLOCK > CLK USB or TRS follows external MIDI clock.
+- **Program Change** loads a sound on the track of that channel.
+- CC1 (mod wheel), CC64 (sustain), pitch bend, channel aftertouch, CC120 / 121 / 123 are understood.
+
+### MIDI CC map **Phreak**
+
+Phreak receives **and sends** a fixed CC map: turn a knob on the FM-1 and its CC goes out, so a controller's MIDI
+learn picks it up with one turn. The full list is in [MIDI_CC.md](../MIDI_CC.md). The most important:
+
+| What | CC (on the track's channel) |
+|---|---|
+| EDIT 1–16 of the engine | 16–31 |
+| Cutoff / resonance | 74 / 71 |
+| Mute | 13 (≥ 64 muted; sent on every mute change) |
+| Level / pan | 7 / 10 |
+| Attack / decay / sustain / release | 73 / 75 / 70 / 72 |
+| LFO 1–3 rate / depth | 76 / 77, 78 / 79, 102 / 103 |
+| Sends DIST / CHORUS / DELAY / REVERB | 12 / 93 / 94 / 91 |
+| CHORD GEN | 106–118 (115 ROLL) |
+| Delay, reverb, chorus (global) | 80–90, 3, 9, 14, 15, 92, 95 |
+
+### MIDI LEARN
+
+**GLO held + D4** switches learn on. Turn a knob (its parameter is picked), send a CC from the controller: assigned.
+Next knob … OCT− clears the picked parameter's CC; OCT+ (or GLO + D4) finishes. Learned CCs take priority over the
+map. MENU > MIDI > LEARN CLEAR deletes all.
+
+---
+
+## 19. The menu
+
+**HOME held** opens the menu; **ALGORITHM** changes the tab, **PRESETS** the row, **OCT− / OCT+** the value; HOME
+closes.
+
+| Tab | Rows |
+|---|---|
+| DISPLAY | COLOR (palette), STYLE (FLAT, LINE), LARGE, ANIM (ON, OFF, IDLE), LEDS, SCREEN OFF, SCOPE (OUT, MIX), HOME (SCOPE, TRACKS, LEVELS) |
+| CONTROL | HOLD (layer time), KNOB ACCEL, FX LATCH, BPM LOCK, SCALE LEDS, STEP PREVIEW, CHORD ENTRY (HOLD, ADD), SELECT (BPM, PAGE, MODW, VEL) |
+| AUDIO | SPEAKER EQ (FLAT, LOWCUT, BASS+), USB LEVEL (MASTER, FIXED), CLICK, CLICK LEVEL, COUNT-IN, TUNE |
+| MIDI | MIDI IN, T1–T4 CHANNEL, AUTO SELECT, SCREEN WAKE, LEARN CLEAR |
+| SYSTEM | USB SERIAL, RESTORE LAST, HELP, 2ND CORE (beta), CLEAR ALL, CALIBRATION, INFO, ABOUT |
+
+**ABOUT** shows the version, a QR code to the Phreak repository and, scrolled with PRESETS, all credits.
+
+---
+
+## 20. Tips for dub techno
+
+- **Classic chord stab:** STAB > DUB CHRD, CHRD MIN7 or MIN9, a short ENV (DEC low, SUS 0), DLY send high, DLY TIME
+  1/8D, FDBK 70–90, DLY 2 PING, LOCUT 40, SAT 30, REVERB HALL with PRE 30.
+- **Movement:** LFO 2 slow (SYNC 4BAR) on CUTOFF, LFO 3 S&H on F.ENV small.
+- **Throws:** FX held + E5 (ECHO THROW) at the end of a bar; or LFO held + turn the delay send up, let go.
+- **Pumping:** KICK with DUCK 50, D.REL 50, pads and chords on the other tracks.
+- **Endless washes:** REVERB 2 FREEZE ON on a chord, then play over it.
+- **Self-oscillating delay:** FDBK 110–120 with SAT 40–60 and WOW a little; take it back before it gets too loud.
+
+---
+
+## 21. Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| Kicks hardly audible | FREQ too low for your headphones / speaker: raise FREQ (start G1); MENU > AUDIO > SPEAKER EQ |
+| Kick tail cut | Too many voices in use (12 shared): fewer chord notes on other tracks |
+| Knobs do nothing on a page | Action page: the knobs pick, OCT+ does it |
+| Keys play nothing | A layer is open (locked by a double tap): tap its button |
+| No sound from MIDI | MENU > MIDI > MIDI IN: channel routing |
+| The controller does not learn a knob | Turn the knob on the FM-1 while the controller is in learn mode (Phreak sends the CC) |
+| Recording does not start | REC on SEQ > STEP arms step recording; on other pages it records live |
+| FM-1 does not start after an install | Recovery with the FM-1 Transporter |
+
+---
+
+## 22. Credits and licence
+
+Phreak © 2026 Phreak-o-Mat, based on Felucca © 2026 Leo Kuroshita, Hügelton Instruments. Free software under
+GPL-3.0-only; Phreak's engines (STAB, CMPLX, KICK, the voice filter) are MIT. Full credits in
+[CREDITS.md](../CREDITS.md) and [LICENSING.md](../LICENSING.md), on the device in MENU > SYSTEM > ABOUT.
+
+Phreak is an independent project, not made, endorsed or supported by Hügelton Instruments or M-VAVE. M-VAVE and FM-1
+are trademarks of their respective owners.

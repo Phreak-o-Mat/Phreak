@@ -1,5 +1,11 @@
 # Credits
 
+**Phreak** is Phreak-o-Mat's fork of Felucca for dub techno and techno: the STAB, CMPLX and KICK engines, CHORD GEN,
+the voice filter, the dub delay, the reverb's additions, DUCK and the MIDI CC map, developed with the assistance of
+AI coding agents. It stands on everything below; above all on Felucca by Leo Kuroshita, Hügelton Instruments.
+
+## Felucca
+
 Felucca is Leo Kuroshita's ([@kurogedelic](https://github.com/kurogedelic), [Hügelton Instruments](https://hugelton.com)). It uses and
 thanks the work below; each keeps its own licence (see [LICENSE](LICENSE), [LICENSING.md](LICENSING.md) and [LICENSES/](LICENSES/)).
 

@@ -24,7 +24,7 @@
  *          GAIN   the compressor's make-up gain, 1 .. 8x: past the limiter's knee it distorts
  *          VEL    how much the velocity changes DEPTH and PUNCH as well as the level (0: the level only)
  *   TRACK  TRACK  how far the played note moves FREQ (from C2, the grid's first lane): 0 every lane the same kick,
- *                 100 % in tune (lanes 2..8 a semitone, 2, 3, 6, 9, 10, 20 above: 808 toms; notes from MIDI: a
+ *                 100 % in tune (lanes 2..8 a semitone, 2, 3, 6, 9, 10, 20 above: classic drum-machine toms; notes from MIDI: a
  *                 bass); bend, glide's offset and the pitch LFOs always
  *   DUCK   DUCK   the sidechain: each hit pulls every other track and the delay's and the reverb's returns down
  *                 by this much (0 off .. 100 %: to silence), then they come back in D.REL
@@ -231,11 +231,11 @@ static const char *const N_KICK_FREQ[48] = {
 static const preset_t KICK_PRESETS[] = {
     /* name, {FREQ (0: C0, 19: G1), DEPTH, P.DEC, RESO, PUNCH, CHAR, RIPPLE, CLICK, DYN, BASS, GAIN, VEL, TRACK},
      * {A D S R}: only R (after a held note), fenv, mono */
-    {"808 BOOM", {17, 38, 40, 92, 18, 34, 0, 6, 40, 60, 18, 40}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
-    {"808 PUNCH", {17, 50, 26, 86, 56, 58, 0, 30, 40, 60, 18, 56}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
-    {"808 SUB", {14, 30, 44, 98, 30, 40, 0, 4, 35, 70, 16, 40}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
-    {"909", {21, 76, 28, 54, 44, 64, 4, 46, 60, 35, 26, 64}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
-    {"909 DRIVE", {21, 78, 24, 48, 96, 72, 6, 50, 100, 50, 72, 70}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 8)},
+    {"BOOM", {17, 38, 40, 92, 18, 34, 0, 6, 40, 60, 18, 40}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
+    {"PUNCH", {17, 50, 26, 86, 56, 58, 0, 30, 40, 60, 18, 56}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
+    {"SUB", {14, 30, 44, 98, 30, 40, 0, 4, 35, 70, 16, 40}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
+    {"CLUB", {21, 76, 28, 54, 44, 64, 4, 46, 60, 35, 26, 64}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 6)},
+    {"DRIVE", {21, 78, 24, 48, 96, 72, 6, 50, 100, 50, 72, 70}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 8)},
     {"TECHNO", {19, 70, 28, 56, 62, 56, 0, 24, 85, 55, 44, 64}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 8)},
     {"RUMBLE", {17, 60, 36, 98, 70, 36, 4, 10, 110, 95, 60, 64}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 0, 35)},
     {"DUB", {17, 44, 48, 74, 30, 32, 0, 6, 65, 75, 26, 48}, {0, 0, 127, 110}, 0, 1, FX(0, 0, 10, 20)},

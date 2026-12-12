@@ -5,8 +5,8 @@ CC goes out over USB MIDI, so a controller's MIDI learn picks it up with one tur
 
 - **Track parameters** (EDIT, LFOs, CHORD GEN …): on the **track's MIDI channel** (MENU > MIDI). When they are
   sent, they go out on the same channel.
-- **Global effects** (delay, reverb, chorus): received **on any channel**. They are sent on the selected track's
-  channel.
+- **Global effects** (delay, reverb, chorus): received on **every channel that MENU > MIDI > MIDI IN listens to**
+  (with the default CH1-4: channels 1–4). They are sent on the selected track's channel.
 - Values 0..127 are scaled onto the parameter's range. For on/off and switch parameters, 0..127 is split evenly
   across the positions.
 - A CC you assign yourself with MIDI LEARN takes priority over this map.
@@ -88,7 +88,7 @@ Each track listens and sends on its own channel (default: track 1–4 on channel
 | TDRUM | BD TUN | BD DEC | BD ATK | BD DRV | SD SNP | CH DEC | OH DEC | HT TON | | | | | | | | |
 | KICK | FREQ | DEPTH | P.DEC | RESO | PUNCH | CHAR | RIPPLE | CLICK | DYN | BASS | GAIN | VEL | TRACK | DUCK | D.REL | |
 
-## Global effects (any channel)
+## Global effects (every channel MIDI IN listens to)
 
 | CC | Parameter |
 |---:|---|

@@ -33,9 +33,9 @@ static const char *const PRESET_CAT[16] = {
 /* STAB, CMPLX, TDRUM, KICK: engines 13..16 (core.h ENGI_STAB) */
 static const char *const PRESET_CAT_STAB[4] = {
     "KKPKF",                     /* STAB: PHREAK, FACHWERK, DUB CHRD, METAL, KAPUTT */
-    "LBBKUP",                    /* CMPLX: RAW FM, SQR BASS, 259 FOLD, CHEBY, RING BELL, DETUNE */
+    "LBBKUP",                    /* CMPLX: RAW FM, SQR BASS, WEST FOLD, CHEBY, RING BELL, DETUNE */
     "DDDD",                      /* TDRUM: TECHNO, HARD, DUB, TIGHT */
-    "DDDDDDDD",                  /* KICK: 808 BOOM, 808 PUNCH, 808 SUB, 909, 909 DRIVE, TECHNO, RUMBLE, DUB */
+    "DDDDDDDD",                  /* KICK: BOOM, PUNCH, SUB, CLUB, DRIVE, TECHNO, RUMBLE, DUB */
 };
 #endif
 static uint32_t preset_cat(uint32_t e, uint32_t k)    /* factory preset k of engine e */

@@ -1,42 +1,45 @@
-# Felucca
+# Phreak
 
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 
-> Felucca is not actively maintained. I'm now developing [Fune](https://github.com/hugelton/Fune).
+Phreak is custom synthesizer firmware for the **M-VAVE FM-1**, built for dub techno and aggressive techno: stabs,
+dub chords and kicks. It is a fork of [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita
+(Hügelton Instruments) and keeps everything Felucca does, adding:
 
-Felucca is open-source custom synthesizer firmware for the **M-VAVE FM-1**.
+- **Engines:** STAB (stabs and dub chords), CMPLX (a raw complex oscillator), KICK (a resonator kick with its own
+  dynamics stage and sidechain DUCK)
+- **CHORD GEN:** a chord sequencer on every track (density, déjà vu, lock, voice leading, detune per chord tone)
+- **Voice filter with its own envelope, three LFOs, chords of up to six notes**
+- **Dub delay** (ping-pong, low cut, saturation, wow, runaway feedback, echo throw) and a **bigger reverb**
+  (level, pre-delay, modulation, freeze)
+- **MIDI CC in and out:** a fixed map for nearly every parameter; the knobs send their CC, so a controller learns
+  them in one turn ([MIDI_CC.md](MIDI_CC.md))
 
-The FM-1 is the only supported hardware target. This project does not provide, maintain, or accept requests for ports to other devices or software platforms.
+Phreak is an independent project. It is not made, endorsed or supported by Hügelton Instruments, the Felucca
+project or M-VAVE. Please report Phreak problems here, not to Felucca.
+
+## Documentation
+
+- [Quick start](docs/quickstart_en.md) (English)
+- [Manual](docs/manual_en.md) (English) · [Handbuch](docs/manual_de.md) (Deutsch)
+- [Cheat sheet](docs/cheatsheet_en.md) ([printable PDF](docs/cheatsheet_en.pdf))
+- [MIDI CC map](MIDI_CC.md)
+- [Building from source](BUILDING.md)
 
 ## Install
 
-**Stable release: 1.8.4.** Connect your FM-1 by USB and use the [web installer](https://hugelton.github.io/Felucca/) in Chrome or Edge. The installer offers a way back to the official V15 or V16 firmware. Back up your projects and presets before changing firmware.
-
-**Newer FM-1 flash.** Some newer FM-1 units use UC25HQ80 flash (JEDEC ID `0xB36014`). 1.8.2 and later recognise it. On such a unit, 1.8.1 and earlier cannot start an update; see the [1.8.2 release notes](https://github.com/hugelton/Felucca/releases/tag/v1.8.2) for the way back through the official V15.
-
-## Project resources
-
-- [Web installer](https://hugelton.github.io/Felucca/)
-- [Web editor](https://hugelton.github.io/Felucca/webapp/editor/) ([source](https://github.com/hugelton/Felucca-WebApp))
-- [Try it in your browser](https://hugelton.github.io/Felucca/webapp/try/): a demo of the firmware, no FM-1 needed
-- [Manual and release notes](https://github.com/hugelton/Felucca/wiki/Home)
-- [Building from source](BUILDING.md)
-- [Issue tracker](https://github.com/hugelton/Felucca/issues)
-
-The firmware uses [Felucca-Engines](https://github.com/hugelton/Felucca-Engines) (MIT) for its built-in sound engines and [felucca-bsp](https://github.com/hugelton/felucca-bsp) (MPL-2.0) for the FM-1 hardware layer. Neither repository implies support for Felucca on other hardware.
-
-## Development and support
-
-Felucca focuses on the FM-1. Third-party modifications and ports are independent projects and are not tested or supported here. Contributions are considered at the maintainer's discretion; no development schedule or ongoing support is promised.
-
-Earlier ports to other platforms (a desktop with SDL2, a libretro core, PortMaster, the M5Stack CoreS3) are kept for research on the [research/platforms](https://github.com/hugelton/Felucca/tree/research/platforms) branch. They come with no guarantee or support; fork the repository to use them.
-
-Felucca is developed with the assistance of AI coding agents (code, tests, documentation, translation, maintenance). Design, features, sounds and direction are the maintainer's or the community's; no generative AI is used for music, icons or artwork. See [On AI-Assisted Development and Responsibility](https://github.com/hugelton/Felucca/discussions/166).
+Build the firmware package (see [BUILDING.md](BUILDING.md)) and install it with the web installer in Chrome or
+Edge. Back up your projects and presets first. Felucca's installer offers a way back to the official V15 or V16
+firmware.
 
 ## Credits and licence
 
-Felucca is free software under [GPL-3.0-only](LICENSE). The engines and hardware layer retain their own licences. See [CREDITS.md](CREDITS.md) and [LICENSING.md](LICENSING.md).
+Phreak is free software under [GPL-3.0-only](LICENSE), like Felucca. Phreak's own engines and tests are under the
+MIT licence; Felucca's engines and hardware layer keep their own licences. See [CREDITS.md](CREDITS.md) and
+[LICENSING.md](LICENSING.md).
 
-M-VAVE and FM-1 are trademarks of their respective owners. Felucca is not affiliated with, endorsed by or supported by M-VAVE.
+- Phreak: Copyright (C) 2026 Phreak-o-Mat
+- Felucca: Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 
-Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+"Felucca" and "Hügelton Instruments" are names of Hügelton Instruments. M-VAVE and FM-1 are trademarks of their
+respective owners. They are named here only to say what Phreak is based on and what it runs on.
