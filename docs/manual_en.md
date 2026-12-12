@@ -468,8 +468,18 @@ Four slots. KNOB 1 the slot, KNOB 2 SRC, KNOB 3 DST, KNOB 4 AMT ±.
 | VOICE 2 | ALLOC (ROT, REUSE) | DTUNE (unison detune) | PAN ± | MUTE |
 | VOICE 3 | SPRD (stereo spread) | AT (aftertouch sensitivity OFF, 1–10) | ATDST (destination, as MOD) | ATAMT ± |
 
-**Aftertouch:** only keys F3–C5 sense pressure. Switching AT on with no destination picks the engine's cutoff (DRUM:
-DIST) with +32.
+**SPRD (stereo spread):** POLY and UNI only. The voices start left and right of PAN in turn, at PAN ± SPRD/2
+(127 = hard left/right); in UNI the detuned voices fan out this way. 0 = every voice on PAN as before. Widens chords
+and stabs without lowering the mono sum.
+
+**Aftertouch (AT, ATDST, ATAMT):** pressing a held key harder becomes a modulation source.
+- **AT** turns pressure sensing on for this track and sets its sensitivity: 1 needs a firm press for the full range,
+  10 answers a light lean. OFF = off (no sensing either).
+- **ATDST** is the destination, the same list as the MOD destinations (CUTOFF, PITCH, DRIVE …).
+- **ATAMT** is the amount ± (negative: pressure lowers the value).
+
+Only keys F3–C5 sense pressure. Switching AT on with no destination picks the engine's cutoff (DRUM: DIST) with +32.
+External channel aftertouch over MIDI acts as the source AT in the MOD matrix.
 
 **FILTER page** (ANALOG only): TYPE LP / BP / HP, CUT, RES, KTR.
 
@@ -661,7 +671,7 @@ LEVEL and INSERT 2 MIX.
 |---|---|---|---|---|
 | DLY | TIME (1/4 … 4BAR, dotted, triplets) | FDBK (0–120) | COLR | MIX |
 | DLY 2 **Phreak** | MODE (MONO, PING) | LOCUT | SAT | WOW |
-| REVERB | TYPE (ROOM, SPRING, HALL) | SIZE | DAMP | LEVEL **Phreak** |
+| REVERB | TYPE (ROOM, PLATE **Phreak**, HALL, SHIMR **Phreak**) | SIZE | DAMP | LEVEL **Phreak** |
 | REVERB 2 **Phreak** | PRE | MOD | FREEZE (OFF/ON) | – |
 | CHORUS | CRT (rate) | CDP (depth) | – | – |
 
@@ -675,10 +685,13 @@ LEVEL and INSERT 2 MIX.
 **Reverb additions (Phreak):**
 - **LEVEL** sets the reverb return (64 = as before, 127 ≈ double).
 - **PRE** delays the reverb by up to ~90 ms.
-- **MOD** sets how much the HALL tail drifts.
+- **MOD** sets how much the HALL and PLATE tails drift; on SHIMR (shimmer) it sets how much of the octave-up goes round.
+- **PLATE** (Phreak, in SPRING's place: older projects with SPRING load PLATE) is a dense, bright plate reverb in
+  stereo, ideal for stabs and snares. **SHIMR** (shimmer) is the same plate with an octave-up in its feedback: rising,
+  shimmering washes.
 - **FREEZE** holds the tail forever and lets nothing new in, so you can play over it.
 
-HALL reaches about 4 s at SIZE 90 and 9 s at 127.
+HALL reaches about 4 s at SIZE 90 and 9 s at 127; PLATE about 1.7 s at SIZE 90 and 4.5 s at 127.
 
 ### DUCK (sidechain) **Phreak**
 

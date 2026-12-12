@@ -100,12 +100,12 @@ Each track listens and sends on its own channel (default: track 1–4 on channel
 | 85 | DLY 2 LOCUT |
 | 86 | DLY 2 SAT |
 | 87 | DLY 2 WOW |
-| 88 | REVERB TYPE (ROOM / SPRING / HALL) |
+| 88 | REVERB TYPE (ROOM / PLATE / HALL / SHIMR) |
 | 89 | REVERB SIZE |
 | 90 | REVERB DAMP |
 | 3 | REVERB LEVEL |
 | 9 | REVERB 2 PRE (pre-delay 0–90 ms) |
-| 14 | REVERB 2 MOD (HALL) |
+| 14 | REVERB 2 MOD (HALL, PLATE: drift; SHIMR: the octave's share) |
 | 15 | REVERB 2 FREEZE (≥ 64 on) |
 | 92 | CHORUS RATE |
 | 95 | CHORUS DEPTH |

@@ -478,8 +478,18 @@ Vier Slots. KNOB 1 der Slot, KNOB 2 SRC, KNOB 3 DST, KNOB 4 AMT ±.
 | VOICE 2 | ALLOC (ROT, REUSE) | DTUNE (Unisono-Verstimmung) | PAN ± | MUTE |
 | VOICE 3 | SPRD (Stereobreite) | AT (Aftertouch-Empfindlichkeit OFF, 1–10) | ATDST (Ziel, wie MOD) | ATAMT ± |
 
-**Aftertouch:** Nur die Tasten F3–C5 messen Druck. Schaltest du AT ohne Ziel ein, wird der Cutoff der Engine gewählt
-(DRUM: DIST), Stärke +32.
+**SPRD (Stereobreite):** Nur bei VCE POLY und UNI. Die Stimmen starten abwechselnd links und rechts von PAN, im
+Abstand PAN ± SPRD/2 (127 = hart links/rechts); bei UNI werden die verstimmten Stimmen so aufgefächert. 0 = alle
+Stimmen auf PAN wie bisher. Ideal, um Akkorde und Stabs breit zu machen, ohne dass der Mono-Anteil leiser wird.
+
+**Aftertouch (AT, ATDST, ATAMT):** Drückst du eine gehaltene Taste fester nach, wird das zur Modulationsquelle.
+- **AT** schaltet die Druckmessung für diese Spur ein und stellt die Empfindlichkeit ein: 1 braucht viel Druck für den
+  vollen Hub, 10 reagiert schon auf leichtes Nachdrücken. OFF = aus (spart auch die Messung).
+- **ATDST** ist das Ziel, dieselbe Liste wie bei den MOD-Zielen (z. B. CUTOFF, PITCH, DRIVE …).
+- **ATAMT** ist die Stärke ± (negativ = Druck senkt den Wert).
+
+Nur die Tasten F3–C5 messen Druck. Schaltest du AT ohne Ziel ein, wird der Cutoff der Engine gewählt
+(DRUM: DIST), Stärke +32. Externer Channel-Aftertouch per MIDI wirkt als Quelle AT in der MOD-Matrix.
 
 **FILTER-Seite** (nur ANALOG): TYPE LP / BP / HP, CUT, RES, KTR.
 
@@ -677,7 +687,7 @@ INS C LEVEL und INSERT 2 MIX.
 |---|---|---|---|---|
 | DLY | TIME (1/4 … 4BAR, punktiert, Triolen) | FDBK (0–120) | COLR | MIX |
 | DLY 2 **Phreak** | MODE (MONO, PING) | LOCUT | SAT | WOW |
-| REVERB | TYPE (ROOM, SPRING, HALL) | SIZE | DAMP | LEVEL **Phreak** |
+| REVERB | TYPE (ROOM, PLATE **Phreak**, HALL, SHIMR **Phreak**) | SIZE | DAMP | LEVEL **Phreak** |
 | REVERB 2 **Phreak** | PRE | MOD | FREEZE (OFF/ON) | – |
 | CHORUS | CRT (Rate) | CDP (Tiefe) | – | – |
 
@@ -691,10 +701,14 @@ INS C LEVEL und INSERT 2 MIX.
 **Hall-Erweiterungen (Phreak):**
 - **LEVEL** stellt den Hall-Return ein (64 = wie bisher, 127 ≈ doppelt).
 - **PRE** verzögert den Hall um bis zu ~90 ms.
-- **MOD** bestimmt, wie stark die HALL-Fahne schwebt.
+- **MOD** bestimmt, wie stark die HALL- und PLATE-Fahne schwebt; bei SHIMR (Shimmer), wie viel Oktave in der Rückkopplung
+  mitläuft.
+- **PLATE** (Phreak, auf dem Platz von SPRING: ältere Projekte mit SPRING laden PLATE) ist ein dichter, heller
+  Plattenhall in Stereo, ideal für Stabs und Snares. **SHIMR** (Shimmer) ist derselbe Plattenhall mit einer Oktave nach oben
+  in der Rückkopplung: aufsteigende, schimmernde Flächen.
 - **FREEZE** hält die Fahne endlos und lässt nichts Neues hinein, sodass du darüber spielen kannst.
 
-HALL erreicht etwa 4 s bei SIZE 90 und 9 s bei 127.
+HALL erreicht etwa 4 s bei SIZE 90 und 9 s bei 127, PLATE etwa 1,7 s bei SIZE 90 und 4,5 s bei 127.
 
 ### DUCK (Sidechain) **Phreak**
 

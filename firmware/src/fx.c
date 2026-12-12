@@ -9,9 +9,8 @@ static int16_t cho_buf[CHO_LEN] __attribute__((section(".pool")));
 static const uint16_t REV_COMB[4] = {1116, 1188, 1277, 1356};
 static const uint16_t REV_AP[2] = {556, 441};
 static int16_t rev_comb[1116 + 1188 + 1277 + 1356] __attribute__((section(".pool")));
-static union {                          /* ROOM's allpasses; SPRING's allpass chain (int32: no clamps) */
+static union {                          /* ROOM's allpasses; PLATE's input diffusers and SHIMMER's line */
     int16_t ap[556 + 441];
-    int32_t sp[(556 + 441) / 2];
 } rev_u __attribute__((section(".pool")));
 #define rev_ap (rev_u.ap)
 static struct {
@@ -19,49 +18,38 @@ static struct {
     int32_t dly_lp;
     uint16_t comb_i[4], ap_i[2];
     int32_t comb_lp[4];
-    uint8_t rtype;                       /* the reverb model running (G_RTYPE: 0 ROOM, 1 SPRING, 2 HALL) */
-    uint16_t sp_w;                       /* SPRING: the loop's write index (SP_MASK) */
-    int32_t sp_lp, sp_hp, sp_he, sp_size;   /* .. its loop low-pass, low cut (and its remainder), the loop
-                                             * length (Q8, glides) */
-    uint32_t sp_ph;                      /* .. the output tap's wobble */
+    uint8_t rtype;                       /* the reverb model running (G_RTYPE: 0 ROOM, 1 PLATE, 2 HALL, 3 SHIMMER) */
     int32_t dly_hp;                      /* Phreak: the dub delay's low cut state (dly_dub) */
     uint32_t dly_ph;                     /* .. WOW's phase */
     uint8_t dside;                       /* .. PING this block: dly_side to mix (dly_side_mix) */
 } fx;
 static int32_t dly_side[CTL];            /* (Phreak) PING: the delay's left minus right, as rev_side */
 
-/* SPRING (G_RTYPE 1): one spring of a spring tank, mono like the other buses, in the ROOM's own buffers (no
- * RAM of its own): the input and the loop's return -> a low cut (~110 Hz: a spring carries little bass) ->
- * SP_N stretched first-order allpasses, (a + z^-4) / (1 + a z^-4) (after Valimaki, Parker and Abel: below
- * fs / 8 = 5.5 kHz the group delay rises with frequency, the chirp; each pass round the loop adds more of
- * it: the "boing", the drips) -> the loop's delay line (rev_comb, SP_LEN) -> back through a one-pole
- * low-pass (DAMP) and the decay gain (SIZE). The output: the spring's far end, half way along the loop
- * (the first sound 15 .. 30 ms after the send: the tank's own pre-delay; a slow wobble of a sample or two
- * on it), plus a second, quieter pickup at three quarters (a shorter spring beside it: denser). SIZE sets
- * the loop's length (30 .. 60 ms) and its decay; DAMP the loop's low-pass. The allpasses' states: 4
- * samples each (int32), in rev_ap's memory. Changing the model fades the old one's block out and clears both buffers. */
-#define SP_LEN 4096u                     /* the loop's line in rev_comb (4937 samples) */
-#define SP_MASK (SP_LEN - 1u)
-#define SP_N 10u                         /* allpass stages */
-/* (Phreak) diffusion: two Schroeder allpasses on the loop's return (each round denser, not the same echo again: one
- * loop of 30 .. 60 ms alone rattled, a flutter at its length), in rev_comb past SP_LEN */
-#define SP_D0 337u                       /* their delays, in lines of SP_B0 / SP_B1 (powers of two: a mask, no index */
-#define SP_D1 233u                       /* of their own; the loop's write index sp_w for both) */
-#define SP_B0 512u
-#define SP_B1 256u
-_Static_assert(SP_LEN + SP_B0 + SP_B1 <= sizeof rev_comb / 2u && SP_D0 < SP_B0 && SP_D1 < SP_B1,
-               "SPRING's diffusers in ROOM's buffers");
-static inline int32_t sp_diffuse(int16_t *b, uint32_t mask, uint32_t d, uint32_t w, int32_t x)   /* g 0.61 */
-{
-    int32_t v = x * 20000, y, u;                         /* (products towards 0: no limit cycle in the loop) */
-    y = b[(w - d) & mask] - ((v + ((v >> 31) & 32767)) >> 15);
-    u = y * 20000;
-    b[w & mask] = (int16_t)clamp(x + ((u + ((u >> 31) & 32767)) >> 15), -32768, 32767);
-    return y;
-}
-#define SP_A 2867                        /* their coefficient, Q12 (0.7: Q12 keeps (x - o) * a in 32 bits up to
-                                          * |x - o| < 749000, far past any peak the chain reaches) */
-_Static_assert(sizeof rev_comb / 2u >= SP_LEN && sizeof rev_u.sp / 4u >= 4u * (SP_N + 1u), "SPRING in ROOM's buffers");
+/* PLATE (G_RTYPE 1, Phreak; SPRING's place: a project's SPRING loads as PLATE) and SHIMMER (G_RTYPE 3): a plate
+ * after Jon Dattorro's ("Effect Design, Part 1", JAES 1997), our own fixed-point code: at half the rate (as HALL, its
+ * input, low cut and output), the send through 4 input diffusers (allpasses 0.75, 0.75, 0.625, 0.625), into a tank of
+ * two halves, each: a modulated allpass (-0.7, its delay swept by a slow sine: MOD), a delay, a one-pole low-pass
+ * (DAMP), the decay (SIZE), an allpass (0.5 .. 0.25 with the decay), a delay, the decay: into the other half. The
+ * outputs: 7 taps each (Dattorro's, scaled), left and right (stereo as HALL: rev_side). Lengths: Dattorro's at
+ * 29.8 kHz x 0.741 (22.05 kHz) x 0.62 (a smaller plate: it fits; denser), in ROOM's buffers and rev_x (pool).
+ * SHIMMER: the same, the right half's return to the left through an octave up (two heads on a 512 sample line,
+ * crossfaded triangles), MOD the share of it. FREEZE: no send, decay 1, no damping. Products towards zero (the tank
+ * ends in silence, no limit cycle). */
+enum { PL_I1, PL_I2, PL_I3, PL_I4, PL_A1L, PL_D1L, PL_A2L, PL_D2L, PL_A1R, PL_D1R, PL_A2R, PL_D2R, PL_SH, PL_NL };
+static const uint16_t PL_LEN[PL_NL] = {65, 49, 174, 127, 327, 2046, 827, 1709, 435, 1937, 1220, 1453, 512};
+#define PL_A1L_D 309                     /* the modulated allpasses' delays (their lines: + 18, the swing's room) */
+#define PL_A1R_D 417
+#define PL_SH_W 512u                     /* SHIMMER's grain */
+#define PL_OUT 3                         /* the outputs' gain (ROOM's tail level) */
+static int16_t rev_x[827 + 1709 + 1220 + 1453] __attribute__((section(".pool")));   /* PLATE's lines past ROOM's */
+_Static_assert(2046 + 1937 + 327 + 435 <= sizeof rev_comb / 2u && 65 + 49 + 174 + 127 + 512 <= sizeof rev_u.ap / 2u,
+               "PLATE in ROOM's buffers");
+static struct {
+    int16_t *b[PL_NL];                   /* the lines (pl_init) */
+    uint16_t i[PL_NL];                   /* their write indices: the oldest sample */
+    int32_t lpl, lpr, fl, fr;            /* the damping low-passes; the halves' returns (into the other half) */
+    uint32_t ph, sp;                     /* the swing's phase; SHIMMER's grain phase */
+} pl __attribute__((section(".pool")));
 
 /* HALL (G_RTYPE 2, 1.2): a smooth, dense, stereo reverb, again in ROOM's buffers (its few states and one block
  * of work in the pool, no .bss). ROOM's 4 combs each ring on their own (the metallic tone); here every echo
@@ -292,53 +280,6 @@ static __attribute__((noinline)) void rev_room(const int32_t *rev_in, int32_t *o
     }
 }
 
-/* SPRING (see the top), added to out */
-static __attribute__((noinline)) void rev_spring(const int32_t *rev_in, int32_t *out, uint32_t n)
-{
-    uint32_t i, k, s = (uint32_t)song.g[G_RSIZE];
-    int32_t g = 19661 + (int32_t)s * 85;                /* the loop's gain: 0.6 .. 0.93 */
-    int32_t kl = 26000 - song.g[G_RDAMP] * 160;         /* its low-pass: ~9 kHz .. ~1.3 kHz */
-    int32_t len = (int32_t)(1323u + ((s * 1323u) >> 7)) << 8, L, L2, L3, f, w;   /* (the diffusers add 13 ms a round) */
-    int16_t *ln = rev_comb;
-    int32_t *ap = rev_u.sp;
-    if (!fx.sp_size)
-        fx.sp_size = len;
-    fx.sp_size += clamp(len - fx.sp_size, -256, 256);   /* SIZE glides (a sample a block at most) */
-    L = fx.sp_size >> 8;
-    g -= (32768 - g) * (int32_t)(SP_D0 + SP_D1) / L;   /* (Phreak) the diffusers lengthen a round: the same decay time */
-    fx.sp_ph += 2u * LFO_INC[24];                       /* the wobble: a slow sine, 1.5 samples deep */
-    w = (fx.sp_size >> 1) + ((osc_sine(fx.sp_ph) * 3) >> 8);   /* the far end, Q8 */
-    L2 = w >> 8;
-    f = w & 255;
-    L3 = (L * 3) >> 2;
-    for (i = 0; i < n; i++) {
-        uint32_t wp = fx.sp_w, j = (wp & 3u) * (SP_N + 1u);
-        int32_t x = mulq15(rev_in[i], 2580), r = ln[(wp - (uint32_t)L) & SP_MASK], p, o;
-        int32_t t0 = ln[(wp - (uint32_t)L2) & SP_MASK], t1 = ln[(wp - (uint32_t)L2 - 1u) & SP_MASK];
-        fx.sp_lp += mulq15(r - fx.sp_lp, kl);
-        o = fx.sp_lp * g;
-        o = (o + ((o >> 31) & 32767)) >> 15;            /* towards 0: a loop of floors would hold an offset */
-        o = sp_diffuse(rev_comb + SP_LEN, SP_B0 - 1u, SP_D0, wp, o);   /* (Phreak) the return diffused: each pass */
-        x += sp_diffuse(rev_comb + SP_LEN + SP_B0, SP_B1 - 1u, SP_D1, wp, o);   /* denser, the first arrival as it was */
-        o = x - fx.sp_hp + fx.sp_he;                    /* the low cut, its step's remainder kept (as */
-        fx.sp_he = o & 63;                              /* dc_block): no dead band to hold an offset in the loop */
-        fx.sp_hp += o >> 6;
-        x -= fx.sp_hp;
-        p = ap[j];                                      /* the chain: ap[j + k], stage k's output 4 samples ago */
-        ap[j] = x;
-        for (k = 1; k <= SP_N; k++) {                   /* (lossless: bounded by the loop's input, no clamp) */
-            int32_t v = (x - ap[j + k]) * SP_A;         /* towards 0, as the loop's gain: floors would feed */
-            o = ap[j + k];                              /* the loop a little offset and noise for ever */
-            x = ((v + ((v >> 31) & 4095)) >> 12) + p;
-            p = o;
-            ap[j + k] = x;
-        }
-        ln[wp & SP_MASK] = (int16_t)clamp(x, -32768, 32767);
-        fx.sp_w = (uint16_t)(wp + 1u);
-        out[i] += (t0 + (((t1 - t0) * f) >> 8)) * 4 + ln[(wp - (uint32_t)L3) & SP_MASK] * 2;
-    }
-}
-
 /* HALL's helpers: m / 2^sh rounded towards zero (a product that feeds back must not floor: a loop of floors
  * holds an offset and a little noise for ever) */
 static inline int32_t sh_tz(int32_t m, uint32_t sh) { return (m + ((m >> 31) & ((1 << sh) - 1))) >> sh; }
@@ -514,6 +455,134 @@ static __attribute__((noinline)) void rev_hall(const int32_t *rev_in, int32_t *o
     hl.side = 1;
 }
 
+/* PLATE's lines in their buffers (once: pl.b[0] 0 until then) */
+static void pl_init(void)
+{
+    static const uint8_t WHERE[PL_NL] = {1, 1, 1, 1, 0, 0, 2, 2, 0, 0, 2, 2, 1};   /* rev_comb, rev_u.ap, rev_x */
+    int16_t *at[3] = {rev_comb, rev_u.ap, rev_x};
+    uint32_t k;
+    for (k = 0; k < PL_NL; k++) {
+        pl.b[k] = at[WHERE[k]];
+        at[WHERE[k]] += PL_LEN[k];
+        pl.i[k] = 0;
+    }
+}
+static inline int32_t pl_mul(int32_t x, int32_t g)      /* x * g (Q15) towards zero; |x| <= 65535 */
+{
+    int32_t v = clamp(x, -65535, 65535) * g;
+    return (v + ((v >> 31) & 32767)) >> 15;
+}
+static inline int32_t pl_old(uint32_t k)                 /* line k's oldest sample (its full delay) */
+{
+    return pl.b[k][pl.i[k]];
+}
+static inline void pl_put(uint32_t k, int32_t x)        /* line k: x in, a step on */
+{
+    pl.b[k][pl.i[k]] = (int16_t)clamp(x, -32768, 32767);
+    if (++pl.i[k] >= PL_LEN[k])
+        pl.i[k] = 0;
+}
+static inline int32_t pl_tap(uint32_t k, uint32_t age)  /* line k, age samples ago (1 .. its length) */
+{
+    int32_t j = (int32_t)pl.i[k] - (int32_t)age;
+    return pl.b[k][j < 0 ? j + PL_LEN[k] : j];
+}
+static inline int32_t pl_ap(uint32_t k, int32_t x, int32_t g)   /* an allpass of its line's full delay */
+{
+    int32_t d = pl_old(k), v = x - pl_mul(d, g);
+    pl_put(k, v);
+    return d + pl_mul(v, g);
+}
+static inline int32_t pl_apm(uint32_t k, int32_t x, int32_t g, int32_t a8)   /* .. read at a8 (Q8) samples ago */
+{
+    uint32_t a = (uint32_t)a8 >> 8;
+    int32_t f = a8 & 255, d0 = pl_tap(k, a), d1 = pl_tap(k, a + 1u), d = d0 + (((d1 - d0) * f) >> 8), v;
+    v = x - pl_mul(d, g);
+    pl_put(k, v);
+    return d + pl_mul(v, g);
+}
+/* SHIMMER: x in, an octave up out (two heads gliding towards the newest at a sample a sample, crossfaded) */
+static inline int32_t pl_shift(int32_t x)
+{
+    uint32_t p = pl.sp, q = (p + PL_SH_W / 2u) & (PL_SH_W - 1u), k = PL_SH;
+    int32_t g = (int32_t)(p < PL_SH_W / 2u ? p : PL_SH_W - p) * (65536 / (int32_t)PL_SH_W);   /* Q15: 0 .. 1 .. 0 */
+    int32_t y = pl_mul(pl_tap(k, PL_SH_W - p), g) + pl_mul(pl_tap(k, PL_SH_W - q), 32767 - g);
+    pl_put(k, x);
+    pl.sp = (p + 1u) & (PL_SH_W - 1u);
+    return y;
+}
+static __attribute__((noinline)) void rev_plate(const int32_t *rev_in, int32_t *out, uint32_t n, int shim)
+{
+    int frz = song.g[G_RFRZ] != 0;
+    int32_t dec = frz ? 32767 : 8192 + song.g[G_RSIZE] * 22300 / 127;   /* SIZE: 0.25 .. 0.93 (RT60 ~0.5 .. ~10 s) */
+    int32_t dd2;
+    if (shim && !frz)                                   /* (SHIMMER: the octave's grains lose a little each round) */
+        dec = dec + 2400 > 32000 ? 32000 : dec + 2400;
+    dd2 = clamp(dec + 4915, 8192, 16384);               /* 0.5 .. 0.25 */
+    int32_t kd = frz ? 32767 : 32767 - song.g[G_RDAMP] * (shim ? 110 : 200);   /* DAMP: none .. ~0.22 (SHIMMER: half: its
+                                                                                * octaves are to ring) */
+    int32_t exc = shim ? 6 * 256 : song.g[G_RMOD] * (6 * 256) / 64;       /* MOD: the swing (64: 6 samples) */
+    int32_t sha = song.g[G_RMOD] * 258;                                    /* SHIMMER: MOD the share */
+    int32_t xp = hl.x, hp = hl.hp, he = hl.he, mp = hl.m, sp = hl.s;
+    uint32_t i;
+    (void)n;
+    if (!pl.b[0])
+        pl_init();
+    for (i = 0; i < HL_NC; i++) {
+        int32_t x = (xp + 2 * rev_in[2u * i] + rev_in[2u * i + 1u]) >> 2, v, l, r, s1, s2;   /* (l, r: the halves) */
+        xp = rev_in[2u * i + 1u];
+        x = mulq15(clamp(x, -262143, 262143), 2580);    /* (ROOM's level) */
+        v = x - hp + he;                                /* the low cut, its step's remainder kept (as HALL) */
+        he = v & 31;
+        hp += v >> 5;
+        x = frz ? 0 : x - hp;
+        x = pl_ap(PL_I1, x, 24576);                     /* the input diffusers */
+        x = pl_ap(PL_I2, x, 24576);
+        x = pl_ap(PL_I3, x, 20480);
+        x = pl_ap(PL_I4, x, 20480);
+        pl.ph += 194783u;                               /* ~1 Hz */
+        s1 = (osc_sine(pl.ph) * exc) >> 15;
+        s2 = (osc_sine(pl.ph + 0x40000000u) * exc) >> 15;
+        r = pl.fr;                                      /* the right half's return: into the left (SHIMMER: up) */
+        if (shim)
+            r += pl_mul(pl_shift(r) - r, sha);
+        l = pl_apm(PL_A1L, x + r, -22938, PL_A1L_D * 256 + s1);   /* the left half */
+        r = pl_old(PL_D1L);
+        pl_put(PL_D1L, l);
+        pl.lpl += pl_mul(r - pl.lpl, kd);
+        l = pl_ap(PL_A2L, pl_mul(pl.lpl, dec), dd2);
+        r = pl_old(PL_D2L);
+        pl_put(PL_D2L, l);
+        pl.fl = pl_mul(r, dec);
+        r = pl_apm(PL_A1R, x + pl.fl, -22938, PL_A1R_D * 256 + s2);   /* the right half */
+        l = pl_old(PL_D1R);
+        pl_put(PL_D1R, r);
+        pl.lpr += pl_mul(l - pl.lpr, kd);
+        r = pl_ap(PL_A2R, pl_mul(pl.lpr, dec), dd2);
+        l = pl_old(PL_D2R);
+        pl_put(PL_D2R, r);
+        pl.fr = pl_mul(l, dec);
+        hl.l[i] = pl_tap(PL_D1R, 122) + pl_tap(PL_D1R, 1366) - pl_tap(PL_A2R, 879) + pl_tap(PL_D2R, 917)
+                - pl_tap(PL_D1L, 914) - pl_tap(PL_A2L, 86) - pl_tap(PL_D2L, 490);
+        hl.r[i] = pl_tap(PL_D1L, 162) + pl_tap(PL_D1L, 1666) - pl_tap(PL_A2L, 564) + pl_tap(PL_D2L, 1228)
+                - pl_tap(PL_D1R, 970) - pl_tap(PL_A2R, 154) - pl_tap(PL_D2R, 56);
+        hl.l[i] = clamp(hl.l[i], -32767, 32767);        /* (full-scale noise in: out at most HALL's 6 x 32768) */
+        hl.r[i] = clamp(hl.r[i], -32767, 32767);
+    }
+    hl.x = xp, hl.hp = hp, hl.he = he;
+    for (i = 0; i < HL_NC; i++) {                       /* back to 44.1 kHz, between samples (as HALL) */
+        int32_t mm = (hl.l[i] + hl.r[i]) * PL_OUT, ss = (hl.l[i] - hl.r[i]) * PL_OUT;
+        out[2u * i] += (mp + mm) >> 1;
+        out[2u * i + 1u] += mm;
+        rev_side[2u * i] = (sp + ss) >> 1;
+        rev_side[2u * i + 1u] = ss;
+        mp = mm;
+        sp = ss;
+    }
+    hl.m = mp, hl.s = sp;
+    hl.side = 1;
+}
+
 /* the reverb's buffers and states to silence (the model changed) */
 static void rev_clear(void)
 {
@@ -526,8 +595,11 @@ static void rev_clear(void)
         fx.comb_lp[i] = 0;
     for (i = 0; i < HL_NL; i++)
         hl.lp[i] = hl.le[i] = 0;
-    fx.sp_lp = fx.sp_hp = fx.sp_he = 0;
     hl.x = hl.m = hl.s = hl.hp = hl.he = 0;
+    for (i = 0; i < sizeof rev_x / 2u; i++)
+        rev_x[i] = 0;
+    pl.lpl = pl.lpr = pl.fl = pl.fr = 0;
+    pl.sp = 0;
 }
 
 #if FELUCCA_CPU2
@@ -569,12 +641,12 @@ static __attribute__((noinline)) void rev_switch(const int32_t *rev_in, int32_t 
     if (fx.rtype == 2u)
         rev_hall(rev_in, t, n);
     else if (fx.rtype)
-        rev_spring(rev_in, t, n);
+        rev_plate(rev_in, t, n, fx.rtype == 3u);
     else
         rev_room(rev_in, t, n);
     for (i = 0; i < n; i++, g -= d) {
         wet[i] += mulq16(t[i], (uint32_t)g);
-        rev_side[i] = mulq16(rev_side[i], (uint32_t)g);   /* (HALL only: hl.side set) */
+        rev_side[i] = mulq16(rev_side[i], (uint32_t)g);   /* (HALL, PLATE: hl.side set) */
     }
     rev_clear();
     fx.rtype = (uint8_t)rt;
@@ -714,14 +786,14 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         dly_dub(dly_in, wet, n, dl, fb, dmix);
     rev_in = rev_pre(rev_in, n);                        /* (Phreak) PRE and LEVEL (as before at 0 and 64) */
     rt = song.g[G_RTYPE];
-    rt = rt == 1 || rt == 2 ? rt : 0;
+    rt = rt >= 1 && rt <= 3 ? rt : 0;
     hl.side = 0;
     if (rt != fx.rtype)
         rev_switch(rev_in, wet, n, rt);
     else if (rt == 2)
         rev_hall(rev_in, wet, n);
     else if (rt)
-        rev_spring(rev_in, wet, n);
+        rev_plate(rev_in, wet, n, rt == 3);
     else
         rev_room(rev_in, wet, n);
 }

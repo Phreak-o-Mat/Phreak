@@ -2871,7 +2871,7 @@ static int test_layer(void)
     key_up(white(14)); btn_up(B_FX); frame();
     bad += check("FX + G4 / A4: OCT UP / OCT DN held, silent, no MIDI; KNOB 4 turns; B4 FLANGER, D5 REV THROW, F5 nothing; FX let go: K4 0",
                  ok && !perf_held && !ui.layer && !perf_k[3] && mo_w == mo);
-    /* REVERB > TYPE (FX family, global): ROOM / SPRING / HALL on KNOB 1 (HALL at power-on since 1.2), kept by a
+    /* REVERB > TYPE (FX family, global): ROOM / PLATE / HALL / SHIMR on KNOB 1 (HALL at power-on since 1.2), kept by a
      * project */
     ui_power_on();
     go_title("REVERB");
@@ -2880,8 +2880,10 @@ static int test_layer(void)
     turn(EN_K1, -2);
     ok &= song.g[G_RTYPE] == 0 && str_eq(GP[G_RTYPE].names[song.g[G_RTYPE]], "ROOM");
     turn(EN_K1, 1);
-    ok &= song.g[G_RTYPE] == 1 && str_eq(GP[G_RTYPE].names[song.g[G_RTYPE]], "SPRING");
+    ok &= song.g[G_RTYPE] == 1 && str_eq(GP[G_RTYPE].names[song.g[G_RTYPE]], "PLATE");
     turn(EN_K1, 5);
+    ok &= song.g[G_RTYPE] == 3 && str_eq(GP[G_RTYPE].names[3], "SHIMR");
+    turn(EN_K1, -1);
     ok &= song.g[G_RTYPE] == 2;
     turn(EN_K1, -1);
     ok &= song.g[G_RTYPE] == 1;
@@ -2890,7 +2892,7 @@ static int test_layer(void)
     turn(EN_K1, -1);
     ok &= song.g[G_RTYPE] == 0;
     project_load(2);
-    bad += check("REVERB page: TYPE HALL (power-on) / ROOM / SPRING on KNOB 1 (SIZE, DAMP beside it); a project keeps SPRING",
+    bad += check("REVERB page: TYPE HALL (power-on) / ROOM / PLATE / SHIMR on KNOB 1 (SIZE, DAMP beside it); a project keeps PLATE",
                  ok && song.g[G_RTYPE] == 1);
     go_title("CHORUS");
     bad += check("  CHORUS page: CRT CDP", cur_page()->fam == FAM_GLO && cur_page()->id[0] == G_CRATE &&

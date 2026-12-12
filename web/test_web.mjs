@@ -311,9 +311,9 @@ async function editorMock() {
     const r0 = E.parse[E.CMD.SET](await rq(E.req.set(1, 24, 0)));
     const inert = [25, 26].map(async (id) => E.parse[E.CMD.DESC](await rq(E.req.desc(1, id))));
     const [d25, d26] = await Promise.all(inert);
-    ok(rd.label === "TYPE" && rd.def === 2 && eq(rd.names, ["ROOM", "SPRING", "HALL"]) && r1.value === 2 && r0.value === 0 &&
+    ok(rd.label === "TYPE" && rd.def === 2 && eq(rd.names, ["ROOM", "PLATE", "HALL", "SHIMR"]) && r1.value === 3 && r0.value === 0 &&
        d25.label === "-" && d26.label === "-" && d25.max === 0 && info.gcount === 35,
-      "editor: REVERB TYPE (ROOM / SPRING / HALL, global id 24; 25, 26 still inert)");
+      "editor: REVERB TYPE (ROOM / PLATE / HALL / SHIMR, global id 24; 25, 26 still inert)");
   }
   {
     /* Phreak: the dub delay, globals 27..30 appended (GLO > DLY 2): MODE MONO / PING, LOCUT, SAT, WOW; all 0 by default */

@@ -99,6 +99,32 @@ int main(void)
     bus(MS(500), pos + MS(10), MS(200));
     ck("  a burst while frozen does not get in", rms(pos - MS(400), pos) < b * 2.0);
 
+    {   /* (Phreak) SHIMMER: a 330 Hz tone's tail has its octave (660 Hz) far stronger than PLATE's; FREEZE holds PLATE */
+        double e[2][2];
+        uint32_t m, t;
+        for (m = 0; m < 2u; m++) {
+            static int32_t in[CTL], o[CTL];
+            double c1 = 0, s1 = 0, c2 = 0, s2 = 0;
+            fresh(); song.g[G_RTYPE] = (int16_t)(m ? 3 : 1); fx.rtype = (uint8_t)song.g[G_RTYPE]; song.g[G_RMOD] = 127;
+            for (t = 0; t < FS * 2u; t += CTL) {
+                for (i = 0; i < CTL; i++)
+                    in[i] = t + i < FS / 4u ? (int32_t)(sin(2 * M_PI * 330.0 * (t + i) / FS) * 60000) : 0, o[i] = 0;
+                fx_buses(zin, zin, in, o, CTL);
+                for (i = 0; i < CTL; i++)
+                    if (t + i > FS / 2u && t + i < FS * 3u / 2u) {
+                        double ph = 2 * M_PI * (t + i) / FS;
+                        c1 += o[i] * cos(330 * ph), s1 += o[i] * sin(330 * ph);
+                        c2 += o[i] * cos(660 * ph), s2 += o[i] * sin(660 * ph);
+                    }
+            }
+            e[m][0] = sqrt(c1 * c1 + s1 * s1), e[m][1] = sqrt(c2 * c2 + s2 * s2);
+        }
+        printf("    the tail 0.5-1.5 s, 660 Hz / 330 Hz: PLATE %.2f, SHIMMER %.2f\n", e[0][1] / e[0][0], e[1][1] / e[1][0]);
+        ck("SHIMMER: an octave up in the tail (PLATE: barely)", e[1][1] / e[1][0] > 4.0 * (e[0][1] / e[0][0] + 0.01));
+    }
+    fresh(); song.g[G_RTYPE] = 1; fx.rtype = 1; bus(MS(300), MS(10), MS(100)); song.g[G_RFRZ] = 1; bus(MS(9700), 1u << 30, 0);
+    ck("PLATE FREEZE: the tail holds 10 s on", rms(MS(9500), MS(10000)) > rms(MS(250), MS(300)) * 0.3);
+    song.g[G_RFRZ] = 0;
     printf(bad_r ? "reverb2 tests FAILED\n" : "reverb2 tests passed\n");
     return bad_r != 0;
 }

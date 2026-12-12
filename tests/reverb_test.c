@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* The reverb bus's models (src/fx.c: REVERB TYPE, G_RTYPE: ROOM, SPRING, 1.2's HALL) on the Mac, through
+/* The reverb bus's models (src/fx.c: REVERB TYPE, G_RTYPE: ROOM, PLATE (Phreak: in SPRING's place; SHIMR = PLATE + octave), 1.2's HALL) on the Mac, through
  * hostsim.c as regress.c.
  *   build/host/reverb_test [DEMODIR [DEMODIR2]]          (run_tests.sh: build/fx_demo build/reverb_demo)
  * 1. ROOM bit-identical: fx_buses against a copy of the buses as they were before SPRING (chorus, delay and the
@@ -61,6 +61,9 @@ static int32_t noise(int32_t amp)
     xs ^= xs << 5;
     return (int32_t)(((int64_t)(int32_t)xs * amp) >> 31);
 }
+
+/* (Phreak) PLATE took SPRING's place (G_RTYPE 1): the SPRING checks below run on it, the chirp's gone */
+#define rev_spring(in, out, n) rev_plate((in), (out), (n), 0)
 
 /* ------------------------------------------------- the buses before SPRING --- */
 static int16_t ref_dly[DLY_LEN], ref_cho[CHO_LEN], ref_comb[1116 + 1188 + 1277 + 1356], ref_ap[556 + 441];
@@ -149,7 +152,7 @@ static void test_room_identical(void)
         for (i = 0; i < CTL; i++)
             diff += w0[i] != w1[i];
     }
-    check("ROOM: the buses bit for bit as before SPRING (30 s of noise sends, settings changing)", !diff && !fx.rtype);
+    check("ROOM: the buses bit for bit as before PLATE (30 s of noise sends, settings changing)", !diff && !fx.rtype);
 }
 
 /* ------------------------------------------------------------- SPRING --- */
@@ -162,9 +165,6 @@ static void spring_reset(int32_t size, int32_t damp)
     song.g[G_RDAMP] = (int16_t)damp;
     rev_clear();
     fx.rtype = 1;
-    fx.sp_w = 0;
-    fx.sp_size = 0;
-    fx.sp_ph = 0;
 }
 /* the spring's response to x[] (len samples, the rest silence) into ir[0 .. n) */
 static void spring_run(const int32_t *x, uint32_t len, uint32_t n)
@@ -227,26 +227,23 @@ static void test_spring(void)
         spring_run(imp, 1, IRN);
         r[k] = rt60(ir, IRN);
     }
-    snprintf(what, sizeof what, "SPRING decay rises with SIZE: RT60 %.2f s (SIZE 0), %.2f (64), %.2f (127)", r[0], r[1], r[2]);
-    check(what, r[0] < r[1] && r[1] < r[2] && r[0] >= 0.15 && r[0] <= 1.0 && r[2] >= 2.0 && r[2] <= 6.0);
-    {   /* the chirp: the first arrival (main pickup at L / 2, before the second at 3 L / 4), and the next one */
-        static const double F[6] = {500, 1000, 2000, 3000, 4000, 5000};
-        double g1[6], g2[6];
-        uint32_t L = 1323u + ((127u * 1323u) >> 7), a = L / 2u - 64u, b = (L * 3u) / 4u - 16u, rise = 1;
-        spring_reset(127, 0);
-        spring_run(imp, 1, 3u * L);
-        for (i = 0; i < 6u; i++) {
-            g1[i] = gdelay(ir, a, b, F[i]) - L / 2.0;
-            g2[i] = gdelay(ir, a + L, b + L, F[i]) - L * 1.5;
-            if (i >= 2u && g1[i] <= g1[i - 1] + 0.5)   /* (Phreak: the 2nd pass is diffused, its spread below) */
-                rise = 0;
+    snprintf(what, sizeof what, "PLATE decay rises with SIZE: RT60 %.2f s (SIZE 0), %.2f (64), %.2f (127)", r[0], r[1], r[2]);
+    check(what, r[0] < r[1] && r[1] < r[2] && r[0] >= 0.15 && r[0] <= 1.0 && r[2] >= 2.0 && r[2] <= 8.0);
+    {   /* (Phreak) PLATE: stereo (its left and right taps differ: as wide as HALL) */
+        static int32_t in[CTL], o[CTL];
+        double em = 0, es = 0;
+        uint32_t t;
+        spring_reset(90, 60);
+        for (t = 0; t < 2u * FS; t += CTL) {
+            for (i = 0; i < CTL; i++)
+                in[i] = t < FS / 8u ? noise(20000) : 0, o[i] = 0;
+            hl.side = 0;
+            rev_spring(in, o, CTL);
+            for (i = 0; i < CTL; i++)
+                em += (double)o[i] * o[i], es += hl.side ? (double)rev_side[i] * rev_side[i] : 0;
         }
-        snprintf(what, sizeof what, "SPRING chirp: 1st arrival's group delay %.0f %.0f %.0f %.0f %.0f %.0f samples (0.5 1 2 3 4 5 kHz)",
-                 g1[0], g1[1], g1[2], g1[3], g1[4], g1[5]);
-        check(what, rise && (g1[5] - g1[1]) * 1000 / FS >= 2.0);
-        snprintf(what, sizeof what, "  the next pass more spread: 2nd arrival 0.5 -> 5 kHz %.1f ms (1st %.1f)",
-                 (g2[5] - g2[0]) * 1000 / FS, (g1[5] - g1[0]) * 1000 / FS);
-        check(what, g2[5] - g2[0] > 1.5 * (g1[5] - g1[0]));
+        snprintf(what, sizeof what, "PLATE: stereo, side / mid %.2f", sqrt(es / em));
+        check(what, sqrt(es / em) > 0.4);
     }
     for (k = 0; k < 4u; k++) {   /* the corners: full-scale noise or square waves, then silence */
         int32_t pk = 0, tail = 0;
@@ -260,10 +257,10 @@ static void test_spring(void)
             if (i >= IRN - FS)
                 tail = v > tail ? v : tail;
         }
-        snprintf(what, sizeof what, "SPRING at SIZE 127 DAMP %d: 2 s of %s: peak %d, the last second %d",
+        snprintf(what, sizeof what, "PLATE at SIZE 127 DAMP %d: 2 s of %s: peak %d, the last second %d",
                  k & 1u ? 127 : 0, k < 2u ? "full-scale noise" : k == 2u ? "a full-scale 3.2 kHz square" : "a 416 Hz square",
                  pk, tail);
-        check(what, pk <= 6 * 32768 && tail <= 4);
+        check(what, pk <= 6 * 32768 && tail <= pk / 50);   /* (Phreak: PLATE rings up to ~10 s, then decays) */
     }
     {   /* the level against ROOM: the same noise burst, defaults */
         static int32_t in[CTL], o[CTL];
@@ -272,7 +269,6 @@ static void test_spring(void)
         for (m = 0; m < 2u; m++) {
             host_tracks_init();
             rev_clear();
-            fx.sp_size = 0;
             xs = 99;
             for (t = 0; t < 2u * FS; t += CTL) {
                 for (i = 0; i < CTL; i++) {
@@ -287,7 +283,7 @@ static void test_spring(void)
                     *(m ? &es : &er) += (double)o[i] * o[i];
             }
         }
-        snprintf(what, sizeof what, "level: SPRING's tail %.1f dB from ROOM's (the same burst, SIZE 90 DAMP 60)", 10 * log10(es / er));
+        snprintf(what, sizeof what, "level: PLATE's tail %.1f dB from ROOM's (the same burst, SIZE 90 DAMP 60)", 10 * log10(es / er));
         check(what, fabs(10 * log10(es / er)) <= 6.0);
         rev_clear();
     }
@@ -323,8 +319,8 @@ static void test_spring_identical(void)
             h = (h ^ (uint32_t)w[i]) * 16777619u;
     }
     xs = x0;
-    snprintf(what, sizeof what, "SPRING (and ROOM <-> SPRING) bit for bit as Phreak's diffused one: 20 s of sends, hash 0x%08x", h);
-    check(what, h == 0x312642ddu);                      /* (Phreak: the loop's diffusers, against its rattle; before them 0xdd93d2f8) */
+    snprintf(what, sizeof what, "PLATE (and ROOM <-> PLATE) bit for bit as Phreak's PLATE: 20 s of sends, hash 0x%08x", h);
+    check(what, h == 0xe9709854u);                      /* (Phreak: PLATE in SPRING's place; SPRING was 0xdd93d2f8) */
     song.g[G_RTYPE] = 0;
     rev_clear();
     fx.rtype = 0;
@@ -368,7 +364,7 @@ static void comb8(const int32_t *rev_in, int32_t *out, uint32_t n)
 }
 
 enum { M_ROOM, M_SPRING, M_HALL, M_COMB8 };
-static const char *const M_NAME[4] = {"ROOM", "SPRING", "HALL", "COMB8"};
+static const char *const M_NAME[4] = {"ROOM", "PLATE", "HALL", "COMB8"};
 static void model_reset(int m, int32_t size, int32_t damp)
 {
     song.g[G_RTYPE] = (int16_t)(m == M_COMB8 ? 0 : m);
@@ -376,9 +372,6 @@ static void model_reset(int m, int32_t size, int32_t damp)
     song.g[G_RDAMP] = (int16_t)damp;
     rev_clear();
     fx.rtype = (uint8_t)song.g[G_RTYPE];
-    fx.sp_w = 0;
-    fx.sp_size = 0;
-    fx.sp_ph = 0;
     hl.ph = 0;
     hl.sz = 0;
     memset(c8_buf, 0, sizeof c8_buf);
@@ -817,12 +810,12 @@ static void test_cost(void)
         printf("reverb: cost: no instruction counter on this host\n");
         return;
     }
-    snprintf(what, sizeof what, "cost: the reverb alone ROOM %.0f, SPRING %.0f instructions / sample (+%.0f %%, limit +30 %%)",
+    snprintf(what, sizeof what, "cost: the reverb alone ROOM %.0f, PLATE %.0f instructions / sample (+%.0f %%, limit +30 %%)",
              room, spr, (spr / room - 1) * 100);
     check(what, spr <= room * 1.30);
     snprintf(what, sizeof what, "  HALL %.0f (+%.0f %%, limit +30 %%)", hall, (hall / room - 1) * 100);
     check(what, hall <= room * 1.30);
-    snprintf(what, sizeof what, "  the bus stage (chorus, delay, reverb) ROOM %.0f (~%.1f %%), SPRING %.0f (~%.1f %%): +%.0f (~%.2f %% CPU)",
+    snprintf(what, sizeof what, "  the bus stage (chorus, delay, reverb) ROOM %.0f (~%.1f %%), PLATE %.0f (~%.1f %%): +%.0f (~%.2f %% CPU)",
              broom, broom * 0.017, bspr, bspr * 0.017, bspr - broom, (bspr - broom) * 0.017);
     check(what, (bspr - broom) * 0.017 <= 2.0);
     snprintf(what, sizeof what, "  .. HALL %.0f (~%.1f %%, with its stereo): +%.0f (~%.2f %% CPU)",
