@@ -259,8 +259,8 @@ TUNE (master tuning ±50 cents) is in MENU > AUDIO.
 - On **HOME**: turn **PRESETS**.
 - **SAVE > PRESETS** (SAVE tapped twice): the browser. KNOB 1 the sound, KNOB 2 the engine, KNOB 3 marks a favourite,
   KNOB 4 the list (ALL, FAV, BASS, LEAD, PAD, PLUCK, KEYS, DRUM, FX, OTHER).
-- **EDIT held** (the EDIT layer): the white keys from F3 pick an engine (ANALOG, FM6, PHASE, LOFI, NOISE, DRUM), the
-  next white key INIT, the one after CLEAN INIT. KNOB 1 ENG (all engines, including STAB, CMPLX, TDRUM, KICK), KNOB 2
+- **EDIT held** (the EDIT layer): the white keys pick an engine: F3 ANALOG, G3 FM6, A3 PHASE, B3 LOFI, C4 NOISE,
+  D4 DRUM, then E4 INIT, F4 CLEAN INIT, then **Phreak's** G4 STAB, A4 CMPLX, B4 TDRUM, C5 KICK. KNOB 1 ENG, KNOB 2
   the sound number, KNOB 3 FAV. On a DRUM / TDRUM track the black keys mute the kit's lanes.
 
 A sound change keeps the track's steps. **SAVE held** undoes it.
@@ -725,8 +725,8 @@ Any key sets the root; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
 
 ### EDIT held
 
-White keys from F3: ANALOG, FM6, PHASE, LOFI, NOISE, DRUM, then INIT and CLEAN INIT; KNOB 1 ENG, KNOB 2 sound
-number, KNOB 3 FAV. Black keys (DRUM / TDRUM): lane mutes.
+F3 ANALOG · G3 FM6 · A3 PHASE · B3 LOFI · C4 NOISE · D4 DRUM · E4 INIT · F4 CLEAN INIT · G4 STAB · A4 CMPLX ·
+B4 TDRUM · C5 KICK; KNOB 1 ENG, KNOB 2 sound number, KNOB 3 FAV. Black keys (DRUM / TDRUM): lane mutes.
 
 ### SEQ held
 

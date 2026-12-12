@@ -16,7 +16,8 @@
  *              the CHORD page's two; QNT TRN stay on SCL); the LEDs show the root lit and the scale's notes breathing
  *   EDIT SET   the white keys from F3: the engines in PRESETS order (one key each, the first LY_ENG_KEYS (13) one can
  *              pick: engines.c eng_vis; ADPCM, last, only with PRESETS' ENG knob), the next white key INIT (LY_INIT: E5),
- *              the next CLEAN INIT (LY_CLEAN: F5, 1.5.5)
+ *              the next CLEAN INIT (LY_CLEAN: F5, 1.5.5); (Phreak) STAB CMPLX TDRUM KICK on the next four (LY_PHR:
+ *              G4 A4 B4 C5)
  *              (the dialog); KNOB 1 ENG, 2 No. (the engine's sounds), 3 FAV. Sound loads as on PRESETS: the steps
  *              stay, SAVE held undoes, the editor gets RELOAD; they apply while playing too. 1.4.1: the black keys
  *              the selected track's engine's quick actions (EQA below: DRUM 1..8 its lanes' MUTE; other engines
@@ -77,10 +78,22 @@ static const page_t *ly_page(uint32_t l) { return l == LAYER_SCL ? &LY_SCL : l =
 #define LY_DEAD 8u                     /* .. pressed where there is no layer: does nothing */
 #define LY_ENG_KEYS ((uint32_t)(NENG_SHOWN - 4 * FELUCCA_STAB))   /* EDIT: white keys for the engines before STAB (STAB CMPLX TDRUM KICK: last
                                         * in engines.c ENGINE_ORDER, picked with PRESETS' ENG knob), so INIT and CLEAN INIT
-                                        * follow them: 6 engines from F3, INIT D4 */
+                                        * follow them: 6 engines from F3, INIT E4, CLEAN F4; Phreak's four: G4 .. C5) */
 #define LY_INIT LY_ENG_KEYS            /* .. INIT, the white key after them */
 #define LY_CLEAN (LY_INIT + 1u)         /* .. and CLEAN INIT's, the next (1.5.5, #190: F5) */
 typedef char ly_init_fits[LY_CLEAN < 16u ? 1 : -1];   /* (a white key: F3 .. G5) */
+#define LY_PHR (LY_CLEAN + 1u)          /* (Phreak) STAB CMPLX TDRUM KICK: the white keys after CLEAN INIT (G4 A4 B4 C5) */
+#define LY_NPHR ((uint32_t)(4 * FELUCCA_STAB))
+typedef char ly_phr_fits[LY_PHR + LY_NPHR <= 16u ? 1 : -1];
+/* EDIT layer: white key p's engine (its PRESETS order index), or -1: INIT, CLEAN INIT or nothing */
+static int32_t ly_eng(uint32_t p)
+{
+    if (p < NENG_SHOWN && p < LY_INIT)
+        return (int32_t)p;
+    if (p >= LY_PHR && p < LY_PHR + LY_NPHR && LY_ENG_KEYS + (p - LY_PHR) < NENG_SHOWN)
+        return (int32_t)(LY_ENG_KEYS + (p - LY_PHR));
+    return -1;
+}
 #define layer_seen (favorites.prefs[31])   /* bit l: layer l opened once (a byte no engine uses) */
 static const khint_t FX_LATCH_FOOT[3] = {{KC_KEYS, "ON / OFF"}, {KC_K14, "MACROS"}, {KC_OCTDN, "ALL OFF"}};
 static const khint_t FX_KEY_FOOT[3] = {{KC_PRESETS, "ASSIGN"}, {KC_EDIT, "DEFAULT"}, {KC_K14, "MACROS"}};   /* (a key held) */
@@ -656,8 +669,8 @@ static void layer_key(uint32_t l, uint32_t k)
     } else if (l == LAYER_SCL) {
         TSEL->p[P_ROOT] = (int16_t)((k + 5u) % 12u);    /* the key's note name (F3 = F) */
     } else if (l == LAYER_EDIT && !key_black(k)) {
-        if (p < NENG_SHOWN && p < LY_INIT)
-            edit_load(eng_vis(p), 0);
+        if (ly_eng(p) >= 0)
+            edit_load(eng_vis((uint32_t)ly_eng(p)), 0);
         else if (p == LY_INIT)
             confirm_open(CF_INIT_SOUND, song.sel);      /* (the dialog closes the layer) */
         else if (p == LY_CLEAN)
@@ -851,8 +864,8 @@ static uint32_t layer_leds(uint32_t *br)
             on = e == 0u;
             can = (mask >> e) & 1u;
         } else if (l == LAYER_EDIT && !b) {             /* the engine lit, the others and INIT breathe */
-            on = p < NENG_SHOWN && p < LY_INIT && eng_vis(p) == TSEL->eng_req % NENGINES;
-            can = p < NENG_SHOWN && p < LY_INIT ? 1u : (p == LY_INIT || p == LY_CLEAN);
+            on = ly_eng(p) >= 0 && eng_vis((uint32_t)ly_eng(p)) == TSEL->eng_req % NENGINES;
+            can = ly_eng(p) >= 0 || p == LY_INIT || p == LY_CLEAN;
         } else if (l == LAYER_EDIT && (a = eqa_of(TSEL, p)) != 0) {   /* the quick actions: on lit (DRUM: sounding), */
             on = a->on(TSEL, a->arg) != 0u;             /* a HOLD one off breathes, none dark */
             can = a->kind == LK_HOLD;
@@ -1047,16 +1060,19 @@ static void eqa_row(uint32_t n)
 static void layer_edit(void)                            /* the engines from F3, INIT next (LY_INIT), CLEAN INIT after */
 {                                                        /* it (1.5.5), the sound under them (cells show the engine's
                                                          * icon, not the key's note) */
-    uint32_t n = NENG_SHOWN < LY_INIT ? NENG_SHOWN : LY_INIT, cells = n + 2u, i, h = cells > 12u ? 20u : 28u;   /* 4 rows of 20: 8 px clear above the sound row */
+    uint32_t n = NENG_SHOWN < LY_INIT ? NENG_SHOWN : LY_INIT, cells = n + 2u, i, h;   /* 4 rows of 20: 8 px clear above the sound row */
     uint32_t na = eqa_count(TSEL);
+    while (ly_eng(cells) >= 0)                          /* (Phreak: STAB CMPLX TDRUM KICK after CLEAN, a cell a key) */
+        cells++;
+    h = cells > 12u ? 20u : 28u;
     for (i = 0; i < cells; i++) {
-        int32_t x = LC_X(i % 4u), y = 4 + (int32_t)(h + 4u) * (int32_t)(i / 4u);
-        const engine_t *en = ENGINES[eng_vis(i) % NENGINES];
-        if (i < n)
+        int32_t x = LC_X(i % 4u), y = 4 + (int32_t)(h + 4u) * (int32_t)(i / 4u), e = ly_eng(i);
+        const engine_t *en = ENGINES[eng_vis(e >= 0 ? (uint32_t)e : 0u) % NENGINES];
+        if (e >= 0)
             lcell(x, y, (int32_t)h, 0, engine_icon(en->name), 0, h > 24u ? en->name : eng_abbr(en->name),
-                  eng_vis(i) == TSEL->eng_req % NENGINES ? LS_SEL : LS_OFF, 0);
+                  eng_vis((uint32_t)e) == TSEL->eng_req % NENGINES ? LS_SEL : LS_OFF, 0);
         else
-            lcell(x, y, (int32_t)h, 0, i == n ? ICON_X_WARN : ICON_COUNT, 0, i == n ? "INIT" : "CLEAN",   /* (CLEAN: no
+            lcell(x, y, (int32_t)h, 0, i == LY_INIT ? ICON_X_WARN : ICON_COUNT, 0, i == LY_INIT ? "INIT" : "CLEAN",   /* (CLEAN: no
                                                                                     * icon, the word fills the cell) */
                   LS_OFF, 0);
     }

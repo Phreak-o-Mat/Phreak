@@ -267,9 +267,9 @@ TUNE (Gesamtstimmung ±50 Cent) liegt in MENU > AUDIO.
 - Auf **HOME**: **PRESETS** drehen.
 - **SAVE > PRESETS** (SAVE zweimal tippen): der Browser. KNOB 1 der Sound, KNOB 2 die Engine, KNOB 3 markiert einen
   Favoriten, KNOB 4 die Liste (ALL, FAV, BASS, LEAD, PAD, PLUCK, KEYS, DRUM, FX, OTHER).
-- **EDIT halten** (der EDIT-Layer): Die weißen Tasten ab F3 wählen eine Engine (ANALOG, FM6, PHASE, LOFI, NOISE, DRUM),
-  die nächste weiße Taste INIT, die danach CLEAN INIT. KNOB 1 ENG (alle Engines, auch STAB, CMPLX, TDRUM, KICK),
-  KNOB 2 die Sound-Nummer, KNOB 3 FAV. Auf einer DRUM-/TDRUM-Spur schalten die schwarzen Tasten die Lanes des Kits
+- **EDIT halten** (der EDIT-Layer): Die weißen Tasten wählen eine Engine: F3 ANALOG, G3 FM6, A3 PHASE, B3 LOFI,
+  C4 NOISE, D4 DRUM, dann E4 INIT, F4 CLEAN INIT, danach die von **Phreak**: G4 STAB, A4 CMPLX, B4 TDRUM, C5 KICK.
+  KNOB 1 ENG, KNOB 2 die Sound-Nummer, KNOB 3 FAV. Auf einer DRUM-/TDRUM-Spur schalten die schwarzen Tasten die Lanes des Kits
   stumm.
 
 Ein Soundwechsel behält die Steps der Spur. **SAVE halten** macht ihn rückgängig.
@@ -743,8 +743,8 @@ Jede Taste setzt den Grundton; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
 
 ### EDIT halten
 
-Weiße Tasten ab F3: ANALOG, FM6, PHASE, LOFI, NOISE, DRUM, danach INIT und CLEAN INIT; KNOB 1 ENG, KNOB 2
-Sound-Nummer, KNOB 3 FAV. Schwarze Tasten (DRUM / TDRUM): Lane-Mutes.
+F3 ANALOG · G3 FM6 · A3 PHASE · B3 LOFI · C4 NOISE · D4 DRUM · E4 INIT · F4 CLEAN INIT · G4 STAB · A4 CMPLX ·
+B4 TDRUM · C5 KICK; KNOB 1 ENG, KNOB 2 Sound-Nummer, KNOB 3 FAV. Schwarze Tasten (DRUM / TDRUM): Lane-Mutes.
 
 ### SEQ halten
 

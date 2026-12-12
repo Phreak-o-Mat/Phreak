@@ -3447,6 +3447,18 @@ static int test_quick_layers(void)
     btn_up(B_EDIT); frame();
     bad += check("  the first 13 engines in PRESETS order have their white keys from F3 (ADPCM, the 14th, only with ENG; never DIGITAL)",
                  ok && a == LY_INIT && LY_INIT == NENG_SHOWN - 4 * FELUCCA_STAB);
+    {   /* (Phreak) STAB CMPLX TDRUM KICK on the white keys after CLEAN INIT: G4 A4 B4 C5 */
+        static const char *const PHN[4] = {"STAB", "CMPLX", "TDRUM", "KICK"};
+        uint32_t pk = 1;
+        btn_down(B_EDIT); frames(480);
+        for (i = 0; i < 4u; i++) {
+            key_down(white(LY_CLEAN + 1u + i)); key_up(white(LY_CLEAN + 1u + i)); frame();
+            pk &= !strcmp(ENGINES[TSEL->eng_req % NENGINES]->name, PHN[i]) && ui.confirm == 0;
+        }
+        btn_up(B_EDIT); frame();
+        bad += check("  (Phreak) STAB CMPLX TDRUM KICK on G4 A4 B4 C5 in the EDIT layer", pk && LY_CLEAN + 1u == 8u);
+        set_engine_of(TSEL, 0);
+    }
     set_engine_of(TSEL, 0);
     lay_combo(B_EDIT, white(eng_rank(3))); key_up(white(eng_rank(3))); frame();
     turn(EN_K2, 1);

@@ -39,7 +39,7 @@ M-VAVE FM-1 · English · printable version: [cheatsheet_en.pdf](cheatsheet_en.p
 | FX | Performance effects (below); black 1–4 mute while held | FILTER, CRUSH, THROW, DEPTH |
 | GLO | Black 1–4 mute T1–T4 · F3–B3 solo · C4 unmute all · D4 MIDI LEARN · E4 FILL · F4 TAP | Levels T1–T4 |
 | SCL | Any key = root | ROOT, SCL, CHRD, VOIC |
-| EDIT | F3… ANALOG FM6 PHASE LOFI NOISE DRUM · INIT · CLEAN INIT | ENG, No., FAV |
+| EDIT | F3–D4 ANALOG FM6 PHASE LOFI NOISE DRUM · E4 INIT · F4 CLEAN · G4 STAB · A4 CMPLX · B4 TDRUM · C5 KICK | ENG, No., FAV |
 | SEQ | Tools (below) | LEN, DIV, SWING, GATE |
 | REC | F3 CLEAR · G3 CLICK · A3 COUNT-IN · B3 CLICK LEVEL | CLICK, COUNT-IN, LEVEL |
 | LFO | – | Momentary changes · OCT+ keeps |

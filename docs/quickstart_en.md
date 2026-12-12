@@ -34,14 +34,14 @@ At power-on the Phreak logo flies in; any button skips it.
 ## 3. A kick on T1
 
 1. ALGORITHM to **T1**.
-2. Hold **EDIT**, turn **KNOB 1** to **KICK** and **KNOB 2** to **TECHNO**, let go.
+2. Hold **EDIT**, press **C5** (KICK), turn **KNOB 2** to **TECHNO**, let go.
 3. Tap **SEQ** (until the STEP page): the drum grid. Tap the white keys **1, 5, 9, 13** (F3, C4, G4, D5): four on the floor.
 4. Press **PLAY**.
 5. Too quiet on headphones? HOME, **KNOB 1 (FREQ)** up a few notes.
 
 ## 4. Dub chords on T2
 
-1. ALGORITHM to **T2**. Hold **EDIT**, KNOB 1 to **STAB**, KNOB 2 to **DUB CHRD**, let go.
+1. ALGORITHM to **T2**. Hold **EDIT**, press **G4** (STAB), KNOB 2 to **DUB CHRD**, let go.
 2. Tap **SCL**: KNOB 2 **MIN**. Tap **SCL** again (CHORD): KNOB 1 **MIN9**. Now one key plays a minor-9 chord.
 3. Tap **SCL** again (CHORD 2): **DTUNE** to about 30 for wide, beating chords.
 4. Let the chords play themselves: tap **SEQ** until **CHORD GEN**: KNOB 1 **ON**, KNOB 2 RATE **1/4**, KNOB 3
