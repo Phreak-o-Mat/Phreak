@@ -657,6 +657,9 @@ nächste Slot. Nicht bei Kits.
 | JIT | Akkorde zufällig bis zu einem halben Takt-Tick später (lockeres Timing) |
 
 **Auf jeder CHORD-GEN-Seite:** **OCT+** = ROLL (alle Slots neu würfeln und sperren), **OCT−** = LOCK / FREE.
+**ROTATE:** OCT− halten und OCT+ drücken verschiebt die Schleife (die ersten LEN Slots) um einen Schritt nach hinten:
+Der letzte Akkord kommt zuerst. OCT+ halten und OCT− drücken verschiebt sie einen Schritt nach vorne. Mehrmals drücken,
+während du die erste Taste hältst, verschiebt weiter. LOCK und die Oktave bleiben, wie sie sind.
 
 Der Akkordtyp kommt aus SCL > CHORD (CHRD; OFF = Dreiklang der Skala) und VOIC. Ein Slot mit Akzent spielt mit
 Velocity 127. DENS, SPRD und BIAS formen eine gesperrte Schleife um, ohne sie zu verlieren: Drehst du sie zurück, ist
@@ -687,7 +690,7 @@ INS C LEVEL und INSERT 2 MIX.
 |---|---|---|---|---|
 | DLY | TIME (1/4 … 4BAR, punktiert, Triolen) | FDBK (0–120) | COLR | MIX |
 | DLY 2 **Phreak** | MODE (MONO, PING) | LOCUT | SAT | WOW |
-| REVERB | TYPE (ROOM, PLATE **Phreak**, HALL, SHIMR **Phreak**) | SIZE | DAMP | LEVEL **Phreak** |
+| REVERB | TYPE (ROOM, PLATE **Phreak**, HALL, SHIMR **Phreak**, ROOM2 **Phreak**) | SIZE | DAMP | LEVEL **Phreak** |
 | REVERB 2 **Phreak** | PRE | MOD | FREEZE (OFF/ON) | – |
 | CHORUS | CRT (Rate) | CDP (Tiefe) | – | – |
 
@@ -706,6 +709,8 @@ INS C LEVEL und INSERT 2 MIX.
 - **PLATE** (Phreak, auf dem Platz von SPRING: ältere Projekte mit SPRING laden PLATE) ist ein dichter, heller
   Plattenhall in Stereo, ideal für Stabs und Snares. **SHIMR** (Shimmer) ist derselbe Plattenhall mit einer Oktave nach oben
   in der Rückkopplung: aufsteigende, schimmernde Flächen.
+- **ROOM2** (Phreak) ist ein kleiner, warmer Raum: frühe Reflexionen in Stereo (SIZE zieht sie auseinander), danach eine
+  kurze, dichte Fahne (0,2 bis etwa 1,4 s). Anders als das alte ROOM klingelt und flattert er nicht. ROOM bleibt, wie es war.
 - **FREEZE** hält die Fahne endlos und lässt nichts Neues hinein, sodass du darüber spielen kannst.
 
 HALL erreicht etwa 4 s bei SIZE 90 und 9 s bei 127, PLATE etwa 1,7 s bei SIZE 90 und 4,5 s bei 127.

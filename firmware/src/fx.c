@@ -18,7 +18,7 @@ static struct {
     int32_t dly_lp;
     uint16_t comb_i[4], ap_i[2];
     int32_t comb_lp[4];
-    uint8_t rtype;                       /* the reverb model running (G_RTYPE: 0 ROOM, 1 PLATE, 2 HALL, 3 SHIMMER) */
+    uint8_t rtype;                       /* the reverb model running (G_RTYPE: 0 ROOM, 1 PLATE, 2 HALL, 3 SHIMR, 4 ROOM2) */
     int32_t dly_hp;                      /* Phreak: the dub delay's low cut state (dly_dub) */
     uint32_t dly_ph;                     /* .. WOW's phase */
     uint8_t dside;                       /* .. PING this block: dly_side to mix (dly_side_mix) */
@@ -34,19 +34,39 @@ static int32_t dly_side[CTL];            /* (Phreak) PING: the delay's left minu
  * 29.8 kHz x 0.741 (22.05 kHz) x 0.62 (a smaller plate: it fits; denser), in ROOM's buffers and rev_x (pool).
  * SHIMMER: the same, the right half's return to the left through an octave up (two heads on a 512 sample line,
  * crossfaded triangles), MOD the share of it. FREEZE: no send, decay 1, no damping. Products towards zero (the tank
- * ends in silence, no limit cycle). */
-enum { PL_I1, PL_I2, PL_I3, PL_I4, PL_A1L, PL_D1L, PL_A2L, PL_D2L, PL_A1R, PL_D1R, PL_A2R, PL_D2R, PL_SH, PL_NL };
-static const uint16_t PL_LEN[PL_NL] = {65, 49, 174, 127, 327, 2046, 827, 1709, 435, 1937, 1220, 1453, 512};
-#define PL_A1L_D 309                     /* the modulated allpasses' delays (their lines: + 18, the swing's room) */
-#define PL_A1R_D 417
+ * ends in silence, no limit cycle).
+ * ROOM2 (G_RTYPE 4, Phreak): the same tank 0.4 x as large (a room: short, dense, warm; the 4-comb ROOM stays as it
+ * was), its decay 0.2 .. 0.85 (SIZE), DAMP stronger, MOD half the swing; before it early reflections: 6 taps a side
+ * of a 60 ms line of the send (their spacing with SIZE), alternating signs, and the tank fed from the second tap
+ * (the tail after the first reflections). */
+enum { PL_I1, PL_I2, PL_I3, PL_I4, PL_A1L, PL_D1L, PL_A2L, PL_D2L, PL_A1R, PL_D1R, PL_A2R, PL_D2R, PL_SH, PL_ER, PL_NL };
+enum { PM_PLATE, PM_SHIM, PM_ROOM };     /* rev_plate's modes: G_RTYPE 1, 3, 4 */
+static const uint16_t PL_LENS[2][PL_NL] = {
+    {65, 49, 174, 127, 327, 2046, 827, 1709, 435, 1937, 1220, 1453, 512, 1},
+    {40, 30, 107, 78, 142, 818, 331, 684, 185, 775, 488, 581, 1, 1324}};
+static const uint8_t PL_WHERE[2][PL_NL] = {      /* rev_comb, rev_u.ap, rev_x */
+    {1, 1, 1, 1, 0, 0, 2, 2, 0, 0, 2, 2, 1, 1},
+    {1, 1, 1, 1, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0}};
+static const uint16_t PL_A1_D[2][2] = {{309, 417}, {124, 167}};   /* the modulated allpasses' delays (their lines:
+                                                                    * + 18, the swing's room) */
+/* the output taps (Dattorro's, scaled with their lines): left, right; lines and signs in rev_plate */
+static const uint16_t PL_AGE[2][14] = {
+    {122, 1366, 879, 917, 914, 86, 490, 162, 1666, 564, 1228, 970, 154, 56},
+    {49, 547, 352, 367, 366, 34, 196, 65, 666, 226, 491, 388, 62, 22}};
+static const uint16_t ER_AGE[12] = {101, 263, 419, 607, 853, 1129, 149, 311, 503, 709, 967, 1259};   /* ROOM2: L, R */
+static const int16_t ER_G[6] = {14000, -11500, 9500, -7800, 6200, -5000};
 #define PL_SH_W 512u                     /* SHIMMER's grain */
 #define PL_OUT 3                         /* the outputs' gain (ROOM's tail level) */
+#define RM_TAIL 26000                    /* ROOM2: the tank's share against the reflections */
+#define PL_MODE(rt) ((rt) == 3u ? PM_SHIM : (rt) == 4u ? PM_ROOM : PM_PLATE)   /* G_RTYPE 1, 3, 4 */
 static int16_t rev_x[827 + 1709 + 1220 + 1453] __attribute__((section(".pool")));   /* PLATE's lines past ROOM's */
-_Static_assert(2046 + 1937 + 327 + 435 <= sizeof rev_comb / 2u && 65 + 49 + 174 + 127 + 512 <= sizeof rev_u.ap / 2u,
-               "PLATE in ROOM's buffers");
+_Static_assert(2046 + 1937 + 327 + 435 <= sizeof rev_comb / 2u && 65 + 49 + 174 + 127 + 512 + 1 <= sizeof rev_u.ap / 2u &&
+               818 + 684 + 775 + 581 + 1324 <= sizeof rev_comb / 2u && 40 + 30 + 107 + 78 + 142 + 185 + 1 <= sizeof rev_u.ap / 2u &&
+               331 + 488 <= sizeof rev_x / 2u, "PLATE and ROOM2 in ROOM's buffers");
 static struct {
     int16_t *b[PL_NL];                   /* the lines (pl_init) */
-    uint16_t i[PL_NL];                   /* their write indices: the oldest sample */
+    uint16_t i[PL_NL], n[PL_NL];         /* their write indices: the oldest sample; their lengths */
+    uint8_t room;                        /* the lines laid out for ROOM2 (1) or PLATE / SHIMR (0) */
     int32_t lpl, lpr, fl, fr;            /* the damping low-passes; the halves' returns (into the other half) */
     uint32_t ph, sp;                     /* the swing's phase; SHIMMER's grain phase */
 } pl __attribute__((section(".pool")));
@@ -455,22 +475,29 @@ static __attribute__((noinline)) void rev_hall(const int32_t *rev_in, int32_t *o
     hl.side = 1;
 }
 
-/* PLATE's lines in their buffers (once: pl.b[0] 0 until then) */
-static void pl_init(void)
+/* the lines in their buffers, PLATE's or ROOM2's (pl.b[0] 0 until then; rev_clear before a change of layout) */
+static void pl_init(uint32_t room)
 {
-    static const uint8_t WHERE[PL_NL] = {1, 1, 1, 1, 0, 0, 2, 2, 0, 0, 2, 2, 1};   /* rev_comb, rev_u.ap, rev_x */
     int16_t *at[3] = {rev_comb, rev_u.ap, rev_x};
     uint32_t k;
     for (k = 0; k < PL_NL; k++) {
-        pl.b[k] = at[WHERE[k]];
-        at[WHERE[k]] += PL_LEN[k];
+        pl.b[k] = at[PL_WHERE[room][k]];
+        at[PL_WHERE[room][k]] += PL_LENS[room][k];
+        pl.n[k] = PL_LENS[room][k];
         pl.i[k] = 0;
     }
+    pl.room = (uint8_t)room;
 }
 static inline int32_t pl_mul(int32_t x, int32_t g)      /* x * g (Q15) towards zero; |x| <= 65535 */
 {
     int32_t v = clamp(x, -65535, 65535) * g;
     return (v + ((v >> 31) & 32767)) >> 15;
+}
+static inline int32_t pl_lp(int32_t d, int32_t g)       /* ROOM2's damping step: at least 1 towards the input (a
+                                                         * strong DAMP's small steps round to 0: it would hold) */
+{
+    int32_t v = pl_mul(d, g);
+    return v ? v : (d > 0) - (d < 0);
 }
 static inline int32_t pl_old(uint32_t k)                 /* line k's oldest sample (its full delay) */
 {
@@ -479,13 +506,13 @@ static inline int32_t pl_old(uint32_t k)                 /* line k's oldest samp
 static inline void pl_put(uint32_t k, int32_t x)        /* line k: x in, a step on */
 {
     pl.b[k][pl.i[k]] = (int16_t)clamp(x, -32768, 32767);
-    if (++pl.i[k] >= PL_LEN[k])
+    if (++pl.i[k] >= pl.n[k])
         pl.i[k] = 0;
 }
 static inline int32_t pl_tap(uint32_t k, uint32_t age)  /* line k, age samples ago (1 .. its length) */
 {
     int32_t j = (int32_t)pl.i[k] - (int32_t)age;
-    return pl.b[k][j < 0 ? j + PL_LEN[k] : j];
+    return pl.b[k][j < 0 ? j + pl.n[k] : j];
 }
 static inline int32_t pl_ap(uint32_t k, int32_t x, int32_t g)   /* an allpass of its line's full delay */
 {
@@ -511,31 +538,47 @@ static inline int32_t pl_shift(int32_t x)
     pl.sp = (p + 1u) & (PL_SH_W - 1u);
     return y;
 }
-static __attribute__((noinline)) void rev_plate(const int32_t *rev_in, int32_t *out, uint32_t n, int shim)
+static __attribute__((noinline)) void rev_plate(const int32_t *rev_in, int32_t *out, uint32_t n, int mode)
 {
-    int frz = song.g[G_RFRZ] != 0;
-    int32_t dec = frz ? 32767 : 8192 + song.g[G_RSIZE] * 22300 / 127;   /* SIZE: 0.25 .. 0.93 (RT60 ~0.5 .. ~10 s) */
+    int frz = song.g[G_RFRZ] != 0, shim = mode == PM_SHIM;
+    uint32_t room = mode == PM_ROOM, era[12], k;
+    int32_t dec = frz ? 32767 : room ? 6554 + song.g[G_RSIZE] * 21300 / 127   /* ROOM2: 0.2 .. 0.85 */
+                                     : 8192 + song.g[G_RSIZE] * 22300 / 127;   /* SIZE: 0.25 .. 0.93 (RT60 ~0.5 .. ~10 s) */
     int32_t dd2;
+    const uint16_t *ag = PL_AGE[room];
     if (shim && !frz)                                   /* (SHIMMER: the octave's grains lose a little each round) */
         dec = dec + 2400 > 32000 ? 32000 : dec + 2400;
     dd2 = clamp(dec + 4915, 8192, 16384);               /* 0.5 .. 0.25 */
-    int32_t kd = frz ? 32767 : 32767 - song.g[G_RDAMP] * (shim ? 110 : 200);   /* DAMP: none .. ~0.22 (SHIMMER: half: its
-                                                                                * octaves are to ring) */
-    int32_t exc = shim ? 6 * 256 : song.g[G_RMOD] * (6 * 256) / 64;       /* MOD: the swing (64: 6 samples) */
+    int32_t kd = frz ? 32767 : 32767 - song.g[G_RDAMP] * (shim ? 110 : room ? 230 : 200);   /* DAMP: none .. ~0.22
+                                                                    * (SHIMMER: half: its octaves are to ring) */
+    int32_t exc = shim ? 6 * 256 : song.g[G_RMOD] * ((room ? 3 : 6) * 256) / 64;   /* MOD: the swing (64: 6 samples) */
     int32_t sha = song.g[G_RMOD] * 258;                                    /* SHIMMER: MOD the share */
     int32_t xp = hl.x, hp = hl.hp, he = hl.he, mp = hl.m, sp = hl.s;
     uint32_t i;
     (void)n;
-    if (!pl.b[0])
-        pl_init();
+    if (!pl.b[0] || pl.room != room)
+        pl_init(room);
+    if (room)                                           /* ROOM2: the reflections' spacing with SIZE (27 .. 100 %) */
+        for (k = 0; k < 12u; k++)
+            era[k] = ER_AGE[k] * (uint32_t)(48 + song.g[G_RSIZE]) / 175u;
     for (i = 0; i < HL_NC; i++) {
-        int32_t x = (xp + 2 * rev_in[2u * i] + rev_in[2u * i + 1u]) >> 2, v, l, r, s1, s2;   /* (l, r: the halves) */
+        int32_t x = (xp + 2 * rev_in[2u * i] + rev_in[2u * i + 1u]) >> 2, v, l, r, s1, s2, el = 0, er = 0;   /* (l, r:
+                                                                                      * the halves; el, er: ROOM2's reflections) */
         xp = rev_in[2u * i + 1u];
         x = mulq15(clamp(x, -262143, 262143), 2580);    /* (ROOM's level) */
         v = x - hp + he;                                /* the low cut, its step's remainder kept (as HALL) */
         he = v & 31;
         hp += v >> 5;
         x = frz ? 0 : x - hp;
+        if (room) {                                     /* ROOM2: the early reflections; the tank after the second */
+            el = er = 0;
+            pl_put(PL_ER, x);
+            for (k = 0; k < 6u; k++) {
+                el += pl_mul(pl_tap(PL_ER, era[k]), ER_G[k]);
+                er -= pl_mul(pl_tap(PL_ER, era[6u + k]), ER_G[k]);
+            }
+            x = pl_tap(PL_ER, era[1]);
+        }
         x = pl_ap(PL_I1, x, 24576);                     /* the input diffusers */
         x = pl_ap(PL_I2, x, 24576);
         x = pl_ap(PL_I3, x, 20480);
@@ -546,26 +589,30 @@ static __attribute__((noinline)) void rev_plate(const int32_t *rev_in, int32_t *
         r = pl.fr;                                      /* the right half's return: into the left (SHIMMER: up) */
         if (shim)
             r += pl_mul(pl_shift(r) - r, sha);
-        l = pl_apm(PL_A1L, x + r, -22938, PL_A1L_D * 256 + s1);   /* the left half */
+        l = pl_apm(PL_A1L, x + r, -22938, PL_A1_D[room][0] * 256 + s1);   /* the left half */
         r = pl_old(PL_D1L);
         pl_put(PL_D1L, l);
-        pl.lpl += pl_mul(r - pl.lpl, kd);
+        pl.lpl += room ? pl_lp(r - pl.lpl, kd) : pl_mul(r - pl.lpl, kd);
         l = pl_ap(PL_A2L, pl_mul(pl.lpl, dec), dd2);
         r = pl_old(PL_D2L);
         pl_put(PL_D2L, l);
         pl.fl = pl_mul(r, dec);
-        r = pl_apm(PL_A1R, x + pl.fl, -22938, PL_A1R_D * 256 + s2);   /* the right half */
+        r = pl_apm(PL_A1R, x + pl.fl, -22938, PL_A1_D[room][1] * 256 + s2);   /* the right half */
         l = pl_old(PL_D1R);
         pl_put(PL_D1R, r);
-        pl.lpr += pl_mul(l - pl.lpr, kd);
+        pl.lpr += room ? pl_lp(l - pl.lpr, kd) : pl_mul(l - pl.lpr, kd);
         r = pl_ap(PL_A2R, pl_mul(pl.lpr, dec), dd2);
         l = pl_old(PL_D2R);
         pl_put(PL_D2R, r);
         pl.fr = pl_mul(l, dec);
-        hl.l[i] = pl_tap(PL_D1R, 122) + pl_tap(PL_D1R, 1366) - pl_tap(PL_A2R, 879) + pl_tap(PL_D2R, 917)
-                - pl_tap(PL_D1L, 914) - pl_tap(PL_A2L, 86) - pl_tap(PL_D2L, 490);
-        hl.r[i] = pl_tap(PL_D1L, 162) + pl_tap(PL_D1L, 1666) - pl_tap(PL_A2L, 564) + pl_tap(PL_D2L, 1228)
-                - pl_tap(PL_D1R, 970) - pl_tap(PL_A2R, 154) - pl_tap(PL_D2R, 56);
+        hl.l[i] = pl_tap(PL_D1R, ag[0]) + pl_tap(PL_D1R, ag[1]) - pl_tap(PL_A2R, ag[2]) + pl_tap(PL_D2R, ag[3])
+                - pl_tap(PL_D1L, ag[4]) - pl_tap(PL_A2L, ag[5]) - pl_tap(PL_D2L, ag[6]);
+        hl.r[i] = pl_tap(PL_D1L, ag[7]) + pl_tap(PL_D1L, ag[8]) - pl_tap(PL_A2L, ag[9]) + pl_tap(PL_D2L, ag[10])
+                - pl_tap(PL_D1R, ag[11]) - pl_tap(PL_A2R, ag[12]) - pl_tap(PL_D2R, ag[13]);
+        if (room) {                                     /* ROOM2: the reflections with the tail */
+            hl.l[i] = mulq15(hl.l[i], RM_TAIL) + el;
+            hl.r[i] = mulq15(hl.r[i], RM_TAIL) + er;
+        }
         hl.l[i] = clamp(hl.l[i], -32767, 32767);        /* (full-scale noise in: out at most HALL's 6 x 32768) */
         hl.r[i] = clamp(hl.r[i], -32767, 32767);
     }
@@ -600,6 +647,7 @@ static void rev_clear(void)
         rev_x[i] = 0;
     pl.lpl = pl.lpr = pl.fl = pl.fr = 0;
     pl.sp = 0;
+    pl.b[0] = 0;                                        /* (the lines laid out again: PLATE's or ROOM2's) */
 }
 
 #if FELUCCA_CPU2
@@ -641,7 +689,7 @@ static __attribute__((noinline)) void rev_switch(const int32_t *rev_in, int32_t 
     if (fx.rtype == 2u)
         rev_hall(rev_in, t, n);
     else if (fx.rtype)
-        rev_plate(rev_in, t, n, fx.rtype == 3u);
+        rev_plate(rev_in, t, n, PL_MODE(fx.rtype));
     else
         rev_room(rev_in, t, n);
     for (i = 0; i < n; i++, g -= d) {
@@ -786,14 +834,14 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         dly_dub(dly_in, wet, n, dl, fb, dmix);
     rev_in = rev_pre(rev_in, n);                        /* (Phreak) PRE and LEVEL (as before at 0 and 64) */
     rt = song.g[G_RTYPE];
-    rt = rt >= 1 && rt <= 3 ? rt : 0;
+    rt = rt >= 1 && rt <= 4 ? rt : 0;
     hl.side = 0;
     if (rt != fx.rtype)
         rev_switch(rev_in, wet, n, rt);
     else if (rt == 2)
         rev_hall(rev_in, wet, n);
     else if (rt)
-        rev_plate(rev_in, wet, n, rt == 3);
+        rev_plate(rev_in, wet, n, PL_MODE(rt));
     else
         rev_room(rev_in, wet, n);
 }

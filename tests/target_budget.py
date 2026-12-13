@@ -33,7 +33,7 @@ FUNCS = ["analog_render", "phase_render", "phase_render_f", "lofi_render",
          "dly_dub", "dly_side_mix",                         # Phreak: the dub delay (fx.c), when MODE / LOCUT / SAT / WOW or FDBK past 100
          "duck_apply",                                     # Phreak: KICK's DUCK on the other parts and the returns
          "rev_pre",                                        # Phreak: the reverb's PRE-delay and LEVEL
-         "rev_room", "rev_plate", "rev_hall", "rev_side_mix",   # the reverb bus (fx.c): REVERB TYPE ROOM / PLATE (SHIMMER) / HALL (and its stereo)
+         "rev_room", "rev_plate", "rev_hall", "rev_side_mix",   # the reverb bus (fx.c): REVERB TYPE ROOM / PLATE (SHIMR, ROOM2) / HALL (and its stereo)
          "track_insert", "ins_drive", "ins_swept"]          # the per-track INSERT (fx.c, 1.5), while a TYPE plays
 # absent from some builds: skipped then; present, checked against these
 OPTIONAL = {"uac_tap48": 642,           # (absent from a FELUCCA_UAC_48K=0 or FELUCCA_UAC=0 build; 507 until felucca-bsp

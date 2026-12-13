@@ -1447,6 +1447,15 @@ static void ui_input(void)
     layer_oct_open(pressed);                            /* (OCT± with a SET layer's button down: it opens now) */
     oct = oct_taps(pressed, ui.menu || ui.confirm || act_cols() || name_on() || layer_set_open() || ui.ml.on || cg_page());
     oct = layer_oct(pressed, oct);                      /* (a SET layer's OCT-: put back) */
+    if (cg_page() && !layer_held()) {                   /* (Phreak) CHORD GEN ROTATE: one OCT held, the other pressed */
+        uint32_t dn = panel.btn[B_OCTDN], up = panel.btn[B_OCTUP], hd = (fm1_in.buttons >> dn) & 1u,
+                 hu = (fm1_in.buttons >> up) & 1u, pd = (pressed >> dn) & 1u, pu = (pressed >> up) & 1u;
+        if ((pu && !pd && hd) || (pd && !pu && hu)) {
+            cgen_rotate(song.sel, pu ? 1 : -1);
+            ui_message(pu ? "ROTATE >" : "ROTATE <");
+            ui.force = 1;
+        }
+    }
     layer_masks();                                      /* seq.c: keys pressed with a layer's button are its own */
     lay = layer_held();
     glo = lay && ui.ly == LAYER_GLO;                    /* GLO held: SELECT is the tempo, BPM LOCK or not (#58) */

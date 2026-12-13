@@ -1723,7 +1723,7 @@ function makeMockDevice(opt = {}) {
     D("SLOT", F.INT, 1, 8, 1), E("NAME", NDASH, 0), E("LOAD", NGO, 0), E("SAVE", NGO, 0),
     E("ENG", ["ANALOG", "-", "PHASE", "LOFI", "-", "-", "-", "-", "-", "-", "DRUM", "NOISE", "FM6", "STAB", "CMPLX", "TDRUM", "KICK"], 0), E("SET", NGO, 0),
     E("CLRSQ", NGO, 0), E("INIT", NGO, 0),
-    E("TYPE", ["ROOM", "PLATE", "HALL", "SHIMR"], 2),       /* G_RTYPE (id 24, was G_DRCH): the reverb's model (HALL: 1.2) */
+    E("TYPE", ["ROOM", "PLATE", "HALL", "SHIMR", "ROOM2"], 2),       /* G_RTYPE (id 24, was G_DRCH): the reverb's model (HALL: 1.2) */
     D("-", F.INT, 0, 0, 0), D("-", F.INT, 0, 0, 0),   /* G_DRLVL, G_DRREV: inert since 1.0 */
     E("MODE", ["MONO", "PING"], 0), D("LOCUT", F.PCT, 0, 127, 0), D("SAT", F.PCT, 0, 127, 0), D("WOW", F.PCT, 0, 127, 0),   /* Phreak: the dub delay */
     D("LEVEL", F.PCT, 0, 127, 64), D("PRE", F.PCT, 0, 127, 0), D("MOD", F.PCT, 0, 127, 64), E("FREEZE", ["OFF", "ON"], 0),   /* Phreak: the reverb */
@@ -2902,7 +2902,7 @@ const LAYOUT = (pe0) => [
     ...[0, 1, 2, 3].map((k) => [`OP${k + 1}`, 0, [61 + 5 * k, 62 + 5 * k, 63 + 5 * k, 64 + 5 * k]]),
     ["OP LVL", 0, [65, 70, 75, 80]]] }] : []),
   { t: "VOICE", pages: [["LEVEL", 0, [0]], ["VOICE", 0, [37, 38, 41, 42]], ["VOICE 2", 0, [43, 44, 39, 40]]] },
-  { t: "FX", pages: [["FX", 0, [33, 34, 35, 36]], ["SLICER", 0, [45, 46, 47, 48]], ["DLY", 1, [4, 5, 6, 7]], ["REVERB", 1, [24, 8, 9, 31]], ["REVERB 2", 1, [32, 33, 34]], ["CHORUS", 1, [10, 11]]] },   /* G_RTYPE 24: ROOM / PLATE / HALL / SHIMR */
+  { t: "FX", pages: [["FX", 0, [33, 34, 35, 36]], ["SLICER", 0, [45, 46, 47, 48]], ["DLY", 1, [4, 5, 6, 7]], ["REVERB", 1, [24, 8, 9, 31]], ["REVERB 2", 1, [32, 33, 34]], ["CHORUS", 1, [10, 11]]] },   /* G_RTYPE 24: ROOM / PLATE / HALL / SHIMR / ROOM2 */
   { t: "SCL", pages: [["SCL", 0, [25, 26, 27, 28]], ...(pe0 >= 83 ? [["CHORD", 0, P_CHORD]] : [])] },   /* CHRD VOIC 81, 82 */
   { t: "ARP", pages: [["ARP", 0, [17, 18, 19, 20]], ["ARP 2", 0, [21, 22, 23, 24]]] },
   { t: "SEQ PATTERN", tab: "seqgroups", pages: [["PATTERN", 0, [29, 30, 31, 32]]] },

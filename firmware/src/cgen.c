@@ -12,6 +12,8 @@
  *   DJVU      DEJA VU: free (SEQ FREE) each slot is thrown again with the chance 1 - DJVU x 0.98 as it comes
  *             (100 %: the loop nearly stays); SEQ LOCK: never;
  *   ROLL      OCT+ on a CHORD GEN page: all 16 slots thrown again and the sequence locked; OCT-: LOCK / FREE;
+ *   ROTATE    OCT- held, OCT+ pressed: the loop's LEN slots a step later (the last comes first); OCT+ held, OCT-
+ *             pressed: a step earlier (the first goes last). The dice move, the playhead stays;
  *   ROOT OCT  the tonic (the track's ROOT, C3 + 12 x OCT);
  *   VLEAD     ON: of the chord's inversions the one closest to the chord before (smooth changes);
  *   JIT       a chord up to half a tick late, at random.
@@ -83,6 +85,30 @@ static void cgen_roll(uint32_t k)
         cg_throw(&cgs[k], i);
     cgs[k].at = (uint8_t)(clamp(cg_set[k][CG_LEN], 1, (int32_t)CG_LOOP) - 1);
     cg_set[k][CG_LOCK] = 1;
+}
+
+/* ROTATE: the first LEN slots of track k a step later (dir > 0: slot i's dice to i + 1, the last's to 0) or earlier */
+static void cgen_rotate(uint32_t k, int dir)
+{
+    cgen_t *c = &cgs[k % NTRK];
+    uint32_t len = (uint32_t)clamp(cg_set[k % NTRK][CG_LEN], 1, (int32_t)CG_LOOP), i, j;
+    uint8_t t[3];
+    if (len < 2u)
+        return;
+    i = dir > 0 ? len - 1u : 0u;
+    for (j = 0; j < 3u; j++)
+        t[j] = c->mem[i][j];
+    if (dir > 0)
+        for (i = len - 1u; i > 0u; i--)
+            for (j = 0; j < 3u; j++)
+                c->mem[i][j] = c->mem[i - 1u][j];
+    else
+        for (i = 0; i + 1u < len; i++)
+            for (j = 0; j < 3u; j++)
+                c->mem[i][j] = c->mem[i + 1u][j];
+    i = dir > 0 ? 0u : len - 1u;
+    for (j = 0; j < 3u; j++)
+        c->mem[i][j] = t[j];
 }
 
 /* does slot m sound (DENS), its degree 0..7 (SPRD, BIAS) */

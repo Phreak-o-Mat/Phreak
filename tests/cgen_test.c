@@ -178,6 +178,26 @@ int main(void)
         ck("  OCT-: FREE again; OCT-: LOCKED", n && cg_set[0][CG_LOCK] == 1);
     }
 
+    {   /* (Phreak) ROTATE: OCT- held + OCT+ a step later, OCT+ held + OCT- a step earlier; within LEN; LOCK as it was;
+         * the octave as it was; a round of LEN steps back where it began */
+        uint8_t m0[CG_LOOP][3];
+        int ok, k;
+        fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_LEN] = 8; cg_set[0][CG_LOCK] = 1;
+        go_title("CHORD GEN"); frames(10);
+        memcpy(m0, cgs[0].mem, sizeof m0);
+        btn_down(B_OCTDN); frame(); press(B_OCTUP); btn_up(B_OCTDN); frames(30);
+        ok = !memcmp(cgs[0].mem[0], m0[7], 3) && !memcmp(cgs[0].mem[1], m0[0], 7u * 3u) && !memcmp(cgs[0].mem[8], m0[8], 8u * 3u) &&
+             cg_set[0][CG_LOCK] == 1 && song.octave == 0;
+        ck("ROTATE: OCT- held, OCT+: the 8 slots of LEN a step later (the last first), the rest and LOCK as they were", ok);
+        btn_down(B_OCTUP); frame(); press(B_OCTDN); press(B_OCTDN); btn_up(B_OCTUP); frames(30);
+        ok = !memcmp(cgs[0].mem[7], m0[0], 3) && !memcmp(cgs[0].mem[0], m0[1], 7u * 3u) && cg_set[0][CG_LOCK] == 1 && song.octave == 0;
+        ck("  OCT+ held, OCT- twice: a step earlier each (no LOCK change, no octave)", ok);
+        for (k = 0; k < 7; k++) { btn_down(B_OCTUP); frame(); press(B_OCTDN); btn_up(B_OCTUP); frames(30); }
+        ok = !memcmp(cgs[0].mem, m0, sizeof m0);
+        btn_down(B_OCTDN); frame(); press(B_OCTUP); btn_up(B_OCTDN); frames(30);
+        ck("  8 steps round: as it began; and the step back", ok && !memcmp(cgs[0].mem[0], m0[7], 3));
+    }
+
     {   /* ROOT, OCT, accents */
         const param_desc_t *d;
         int16_t *vp = 0;

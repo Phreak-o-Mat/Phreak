@@ -642,6 +642,9 @@ slots, each with three random "dice" (trigger, pitch, accent). On every RATE tic
 | JIT | Chords up to half a tick late, at random (loose timing) |
 
 **On any CHORD GEN page:** **OCT+** = ROLL (throw all slots again and lock), **OCT−** = LOCK / FREE.
+**ROTATE:** hold OCT− and press OCT+ to shift the loop (its first LEN slots) one step later: the last chord comes first.
+Hold OCT+ and press OCT− to shift it one step earlier. Press again while holding to keep shifting. LOCK and the octave
+stay as they are.
 
 The chord type comes from SCL > CHORD (CHRD; OFF = the scale's triad) and VOIC. A slot's accent die gives velocity
 127. DENS, SPRD and BIAS reshape a locked loop without losing it: turn them back and the loop comes back.
@@ -671,7 +674,7 @@ LEVEL and INSERT 2 MIX.
 |---|---|---|---|---|
 | DLY | TIME (1/4 … 4BAR, dotted, triplets) | FDBK (0–120) | COLR | MIX |
 | DLY 2 **Phreak** | MODE (MONO, PING) | LOCUT | SAT | WOW |
-| REVERB | TYPE (ROOM, PLATE **Phreak**, HALL, SHIMR **Phreak**) | SIZE | DAMP | LEVEL **Phreak** |
+| REVERB | TYPE (ROOM, PLATE **Phreak**, HALL, SHIMR **Phreak**, ROOM2 **Phreak**) | SIZE | DAMP | LEVEL **Phreak** |
 | REVERB 2 **Phreak** | PRE | MOD | FREEZE (OFF/ON) | – |
 | CHORUS | CRT (rate) | CDP (depth) | – | – |
 
@@ -689,6 +692,8 @@ LEVEL and INSERT 2 MIX.
 - **PLATE** (Phreak, in SPRING's place: older projects with SPRING load PLATE) is a dense, bright plate reverb in
   stereo, ideal for stabs and snares. **SHIMR** (shimmer) is the same plate with an octave-up in its feedback: rising,
   shimmering washes.
+- **ROOM2** (Phreak) is a small, warm room: stereo early reflections (SIZE spreads them), then a short, dense tail
+  (0.2 to about 1.4 s). Unlike the old ROOM it doesn't ring or flutter. ROOM stays as it was.
 - **FREEZE** holds the tail forever and lets nothing new in, so you can play over it.
 
 HALL reaches about 4 s at SIZE 90 and 9 s at 127; PLATE about 1.7 s at SIZE 90 and 4.5 s at 127.

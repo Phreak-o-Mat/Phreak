@@ -363,8 +363,8 @@ static void comb8(const int32_t *rev_in, int32_t *out, uint32_t n)
     }
 }
 
-enum { M_ROOM, M_SPRING, M_HALL, M_COMB8 };
-static const char *const M_NAME[4] = {"ROOM", "PLATE", "HALL", "COMB8"};
+enum { M_ROOM, M_SPRING, M_HALL, M_COMB8, M_ROOM2 };
+static const char *const M_NAME[5] = {"ROOM", "PLATE", "HALL", "COMB8", "ROOM2"};
 static void model_reset(int m, int32_t size, int32_t damp)
 {
     song.g[G_RTYPE] = (int16_t)(m == M_COMB8 ? 0 : m);
@@ -388,6 +388,8 @@ static void model_block(int m, const int32_t *in, int32_t *out, int32_t *side, u
         rev_spring(in, out, n);
     else if (m == M_COMB8)
         comb8(in, out, n);
+    else if (m == M_ROOM2)
+        rev_plate(in, out, n, PM_ROOM);
     else
         rev_room(in, out, n);
     for (i = 0; i < n; i++)
@@ -704,6 +706,108 @@ static void test_hall(void)
     host_tracks_init();
 }
 
+/* -------------------------------------------------------------- ROOM2 --- */
+/* (Phreak) ROOM2: PLATE's tank at 0.4 x with early reflections. RT60 with SIZE (a room's: 0.1 .. 0.6 s at SIZE 0,
+ * 1 .. 4 s at 127), stereo, the corners bounded and silent after, exact silence after its tail at every SIZE x DAMP x
+ * level, its level against ROOM, and against ROOM: denser, less ringing, less flutter (the tin can) */
+static void test_room2(void)
+{
+    static int32_t burst[2u * FS];
+    static const int32_t SZ[3] = {0, 64, 127};
+    double r[3];
+    quality_t q[2];
+    char what[240];
+    uint32_t k, i, m;
+    host_tracks_init();
+    for (i = 0; i < 64u; i++)
+        burst[i] = noise(1 << 17);
+    for (k = 0; k < 3u; k++) {
+        model_reset(M_ROOM2, SZ[k], 60);
+        model_run(M_ROOM2, burst, 64, IRN);
+        r[k] = rt60(ir, IRN);
+    }
+    snprintf(what, sizeof what, "ROOM2 decay rises with SIZE: RT60 %.2f s (SIZE 0), %.2f (64), %.2f (127)", r[0], r[1], r[2]);
+    check(what, r[0] < r[1] && r[1] < r[2] && r[0] >= 0.1 && r[0] <= 0.6 && r[2] >= 1.0 && r[2] <= 4.0);
+    for (k = 0; k < 4u; k++) {   /* the corners */
+        int32_t pk = 0, tail = 0;
+        for (i = 0; i < 2u * FS; i++)
+            burst[i] = k < 2u ? noise(1 << 19) : (i / (k == 2u ? 7u : 53u)) & 1u ? 1 << 19 : -(1 << 19);
+        model_reset(M_ROOM2, 127, k & 1u ? 127 : 0);
+        model_run(M_ROOM2, burst, 2u * FS, IRN);
+        for (i = 0; i < IRN; i++) {
+            int32_t v = abs(ir[i]) + abs(irs[i]);
+            pk = v > pk ? v : pk;
+            if (i >= IRN - FS)
+                tail = v > tail ? v : tail;
+        }
+        snprintf(what, sizeof what, "ROOM2 at SIZE 127 DAMP %d: 2 s of %s: peak %d, the last second %d",
+                 k & 1u ? 127 : 0, k < 2u ? "full-scale noise" : k == 2u ? "a full-scale 3.2 kHz square" : "a 416 Hz square",
+                 pk, tail);
+        check(what, pk <= 12 * 32768 && tail == 0);
+    }
+    {   /* silent after its tail: SIZE x DAMP x level, a chord */
+        uint32_t s0, d0, lv, worst = 0, held = 0;
+        static const int32_t SS[3] = {0, 64, 127}, DD[3] = {0, 60, 127}, LV[3] = {600, 20000, 200000};
+        for (s0 = 0; s0 < 3u; s0++)
+            for (d0 = 0; d0 < 3u; d0++)
+                for (lv = 0; lv < 3u; lv++) {
+                    int32_t tail = 0;
+                    for (i = 0; i < FS; i++)
+                        burst[i] = (int32_t)(LV[lv] * (sin(2 * M_PI * 220 * i / FS) + sin(2 * M_PI * 277 * i / FS) +
+                                                       sin(2 * M_PI * 330 * i / FS)) / 3);
+                    model_reset(M_ROOM2, SS[s0], DD[d0]);
+                    model_run(M_ROOM2, burst, FS, IRN);
+                    for (i = IRN - FS; i < IRN; i++)
+                        tail = abs(ir[i]) + abs(irs[i]) > tail ? abs(ir[i]) + abs(irs[i]) : tail;
+                    held += tail != 0;
+                    worst = (uint32_t)tail > worst ? (uint32_t)tail : worst;
+                }
+        snprintf(what, sizeof what, "ROOM2: silent after its tail at every SIZE x DAMP x level (27 runs): %u not silent, worst %u",
+                 held, worst);
+        check(what, !held);
+    }
+    {   /* level against ROOM; stereo */
+        static int32_t in[CTL], o[CTL], sd[CTL];
+        double er = 0, eh = 0, lr = 0, ll = 0, rr = 0;
+        uint32_t t;
+        for (m = 0; m < 2u; m++) {
+            model_reset(m ? M_ROOM2 : M_ROOM, 90, 60);
+            xs = 99;
+            for (t = 0; t < 2u * FS; t += CTL) {
+                for (i = 0; i < CTL; i++) {
+                    in[i] = t < FS / 4u ? noise(20000) : 0;
+                    o[i] = 0;
+                }
+                model_block(m ? M_ROOM2 : M_ROOM, in, o, sd, CTL);
+                for (i = 0; i < CTL; i++) {
+                    double L = o[i] + sd[i], R = o[i] - sd[i];
+                    *(m ? &eh : &er) += L * L;
+                    if (m && t >= FS / 4u) {
+                        lr += L * R;
+                        ll += L * L;
+                        rr += R * R;
+                    }
+                }
+            }
+        }
+        snprintf(what, sizeof what, "level: ROOM2's %.1f dB from ROOM's (the same burst, SIZE 90 DAMP 60)", 10 * log10(eh / er));
+        check(what, fabs(10 * log10(eh / er)) <= 3.0);
+        snprintf(what, sizeof what, "  stereo: left / right correlation after the burst %.2f", lr / sqrt(ll * rr));
+        check(what, fabs(lr / sqrt(ll * rr)) < 0.5);
+    }
+    q[0] = quality(M_ROOM, 90, 60);
+    q[1] = quality(M_ROOM2, 90, 60);
+    for (m = 0; m < 2u; m++) {
+        snprintf(what, sizeof what, "  %-6s: echo density %.2f (50 .. 300 ms; 0.9 at %3.0f ms), RT60 %.2f s, ringing %.2f dB RMS (peak %4.1f), flutter %.2f",
+                 m ? "ROOM2" : "ROOM", q[m].ned, q[m].t90, q[m].rt, q[m].ring, q[m].pk, q[m].flut);
+        check(what, 1);
+    }
+    check("ROOM2: as dense as ROOM, less ringing and flutter (no tin can)",
+          q[1].ned >= q[0].ned - 0.02 && q[1].ring < 0.5 * q[0].ring && q[1].flut < 0.8 * q[0].flut);
+    model_reset(M_ROOM, 90, 60);
+    host_tracks_init();
+}
+
 /* --------------------------------------------------------- model change --- */
 /* rev_clear: every sample of both buffers silent (rev_u's int16 view has an odd count, 556 + 441: clearing it
  * through its int32 view left the last sample, which ROOM then played back after a model change) */
@@ -726,15 +830,16 @@ static void test_clear(void)
  * fades out within a block (no step larger than the tail's own), the new model starts silent */
 static void test_switch(void)
 {
-    static const int8_t SEQ[5] = {0, 1, 2, 1, 0}, SEQ2[5] = {0, 2, 1, 2, 0};
+    static const int8_t SEQ[5] = {0, 1, 2, 1, 0}, SEQ2[5] = {0, 2, 1, 2, 0}, SEQ3[5] = {2, 4, 1, 4, 0};
     static int32_t c[CTL], d[CTL], r[CTL], w[CTL];
     uint32_t b, i, k, q;
     char what[200];
-    for (q = 0; q < 2u; q++)
+    for (q = 0; q < 3u; q++)
         for (k = 0; k + 1u < 5u; k++) {
-            int from = (q ? SEQ2 : SEQ)[k], to = (q ? SEQ2 : SEQ)[k + 1u];
+            const int8_t *sq = q == 2u ? SEQ3 : q ? SEQ2 : SEQ;
+            int from = sq[k], to = sq[k + 1u];
             int32_t prev = 0, step = 0, own = 0, after = 0;
-            if (q && (from != 2 && to != 2))
+            if (q == 1u && (from != 2 && to != 2))
                 continue;
             host_tracks_init();
             rev_clear();
@@ -949,7 +1054,7 @@ static void demo2(const char *dir, int src, int m, int size)
         snprintf(path, sizeof path, "%s/%s_dry.wav", dir, SRC[src]);
     else
         snprintf(path, sizeof path, "%s/%s_%s_%d.wav", dir, SRC[src], m == M_ROOM ? "room" : m == M_SPRING ? "spring" :
-                 m == M_HALL ? "hall" : "comb8", size);
+                 m == M_HALL ? "hall" : m == M_ROOM2 ? "room2" : "comb8", size);
     if (!(f = fopen(path, "wb")))
         return;
     wav_hdr(f, frames);
@@ -971,6 +1076,7 @@ int main(int argc, char **argv)
     test_spring();
     test_spring_identical();
     test_hall();
+    test_room2();
     test_clear();
     test_switch();
     test_cost();
@@ -984,7 +1090,7 @@ int main(int argc, char **argv)
         int src, m, k;
         for (src = 0; src < 3; src++) {
             demo2(argv[2], src, -1, 90);
-            for (m = 0; m < 4; m++)
+            for (m = 0; m < 5; m++)
                 for (k = 0; k < 3; k++)
                     demo2(argv[2], src, m, SZ[k]);
         }

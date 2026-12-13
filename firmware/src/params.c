@@ -82,7 +82,7 @@ static const char *const N_MIDI_INPUT[] = {"USB", "TRS"};
 static const char *const N_ROUTE[] = {"CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-16", "TRACK"};
 static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const N_DASH[] = {"--"};
-static const char *const N_RTYPE[] = {"ROOM", "PLATE", "HALL", "SHIMR"};   /* (Phreak: PLATE in SPRING's place, SHIMMER) */   /* G_RTYPE: the reverb bus's model (fx.c) */
+static const char *const N_RTYPE[] = {"ROOM", "PLATE", "HALL", "SHIMR", "ROOM2"};   /* (Phreak: PLATE in SPRING's place, SHIMMER, ROOM2) */   /* G_RTYPE: the reverb bus's model (fx.c) */
 static const char *const N_GO[] = {"--", "GO"};
 static const char *const N_SLCR[] = {"OFF", "GATE", "STUT"};             /* SL_OFF .. SL_STUT (slicer.c) */
 static const char *const N_SLDIV[] = {"1/8", "1/16", "1/32", "8T", "16T", "32T"};   /* SL_DEN */
@@ -544,7 +544,7 @@ static const page_t PAGES[] = {
     {"DLY 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_DMODE, G_DLOCUT, G_DSAT, G_DWOW}},   /* Phreak: the dub delay */
     {"REVERB", FAM_GLO, SC_GLOBAL, GR_NONE, {G_RTYPE, G_RSIZE, G_RDAMP, G_RLVL}},   /* on GLO (Felucca's SONG went); */
     {"REVERB 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_RPRE, G_RMOD, G_RFRZ, 0xFF}},   /* Phreak: PRE, HALL's MOD, FREEZE */
-    {"CHORUS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_CRATE, G_CDEPTH, 0xFF, 0xFF}},     /* TYPE: ROOM / PLATE / HALL / SHIMR */
+    {"CHORUS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_CRATE, G_CDEPTH, 0xFF, 0xFF}},     /* TYPE: ROOM / PLATE / HALL / SHIMR / ROOM2 */
     {"SCL", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, P_SCALE, P_QUANT, P_TRANS}},
     {"CHORD", FAM_SCL, SC_TRACK, GR_CHORD, {P_CHRD, P_VOIC, 0xFF, 0xFF}},   /* SCL again: the chord keys (chord.c) */
     {"CHORD 2", FAM_SCL, SC_CGEN, GR_CHORD, {CG_CDET, 0xFF, 0xFF, 0xFF}},   /* Phreak: the tones' detune (a CHORD GEN
