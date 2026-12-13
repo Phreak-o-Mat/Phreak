@@ -254,7 +254,7 @@ int main(void)
                  str_eq(c->page_title[2], "FILTER") && str_eq(c->page_title[3], "F.ENV") &&
                  str_eq(s->edit[8].label, "CUTOFF") && str_eq(s->edit[9].label, "RESO") && str_eq(s->edit[10].label, "ENV") &&
                  str_eq(s->edit[11].label, "DRIVE") && str_eq(s->edit[12].label, "ATK") && str_eq(s->edit[13].label, "DEC") &&
-                 str_eq(s->edit[14].label, "REL") && str_eq(s->edit[15].label, "TYPE") && !s->edit[7].label &&
+                 str_eq(s->edit[14].label, "REL") && str_eq(s->edit[15].label, "TYPE") && str_eq(s->edit[7].label, "NOISE") &&
                  str_eq(c->edit[15].label, "TYPE") && c->edit[15].def == VF_OFF && s->edit[15].def == VF_LP12 &&
                  eng_has_edit(s, 8) && eng_has_edit(c, 12) && !eng_has_edit(a, 8);
         uint32_t k;
@@ -263,6 +263,20 @@ int main(void)
         for (k = 0; k < c->npresets; k++)
             ok &= c->presets[k].e[15] == VF_OFF;
         check("STAB / CMPLX: EDIT 3 FILTER (CUTOFF RESO ENV DRIVE), EDIT 4 F.ENV (ATK DEC REL TYPE); ANALOG none", ok);
+    }
+
+    {   /* (Phreak) STAB NOISE (EDIT 2, TONE's old place): NOISE 0 draws none (the factory sounds bit for bit: regress),
+         * more NOISE more high end; after the release silent (the noise ends with the voice) */
+        uint32_t h0, h1, k, act = 0;
+        int32_t pz;
+        play(stab, VF_OFF, 0, 0, 0, 0); trk[0].p[P_E7] = 0; n = render(80); h0 = hf_share(640, n);
+        play(stab, VF_OFF, 0, 0, 0, 0); trk[0].p[P_E7] = 100; n = render(80); h1 = hf_share(640, n);
+        trk_note_off(&trk[0], 48);
+        render(600);
+        n = render(20); pz = peak(0, n);
+        for (k = 0; k < NVOICE; k++) act += trk[0].v[k].active;
+        printf("    STAB NOISE: high end NOISE 0 %u, NOISE 100 %u; after the release peak %d, voices %u\n", h0, h1, pz, act);
+        check("STAB NOISE: more high end with NOISE, silent after the release", h1 > 4u * h0 + 100u && pz == 0 && !act);
     }
 
     printf(bad ? "voice filter test FAILED\n" : "voice filter tests passed\n");

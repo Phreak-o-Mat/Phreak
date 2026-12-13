@@ -9,6 +9,8 @@
  *              the envelope falls from 1 to 0 in IDEC (to -40 dB): the bite at the start of the stab
  *   FOLD       sin(pi/2 x gain), gain 1 .. 8 (FOLD 0: a soft saturation)
  *   RING       crossfade carrier -> carrier x modulator; a DC blocker follows (RATIO 1 with RING has DC)
+ *   NOISE      white noise into the voice after RING (0 .. full scale, a square curve): air and grit; it goes
+ *              through DRIVE, the voice's amplitude envelope and the part's filter like the tone (NOISE 0: none drawn)
  *   DRIVE      tanh, gain 1 .. 8 (its own table: up to 8x full scale)
  *   FILTER     the filter (vfilt.c, EDIT 3 / EDIT 4): CUTOFF RESO ENV DRIVE, its AD-R envelope, TYPE; the host's
  *              ENV -> FILTER (the preset's fenv), LFO and matrix move CUTOFF too. Up to Phreak's filter STAB had TONE
@@ -20,7 +22,8 @@
  * quarter of a voice filter's cost at 4 notes, a sixth at 6. CUTOFF's modulation: the largest of the voices' this block
  * (a chord's are the same). SPREAD: the left voices (side) through a second state at the same cutoff.
  *
- * Voice state: ph[0] carrier, ph[1] modulator; s[0] index envelope (Q24, 1 << 24 = 1); s[4], s[5] the DC blocker.
+ * Voice state: ph[0] carrier, ph[1] modulator; s[0] index envelope (Q24, 1 << 24 = 1); s[4], s[5] the DC blocker;
+ * s[6] NOISE's xorshift (seeded at the note from its age: each voice its own).
  * The part's (its engine memory, engines.c eng_mem): stab_part_t. */
 
 static const char *const N_STAB_RATIO[] = {"0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4", "5", "7", "9.5"};
@@ -105,6 +108,7 @@ static void stab_note_on(track_t *t, voice_t *v)
     v->s[0] = STAB_ENV1;
     v->s[4] = 0;
     v->s[5] = 0;
+    v->s[6] = (int32_t)(v->age * 0x9E3779B9u) | 1;
 }
 
 static void stab_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -119,6 +123,8 @@ static void stab_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t ring = p[P_E5] * 32767 / 127;
     int32_t dg = 16 + p[P_E6] * 112 / 127;                    /* drive gain, Q4: 1x .. 8x */
     int32_t fx1 = v->s[4], fhp = v->s[5];
+    int32_t ng = p[P_E7] * p[P_E7] * 2 + p[P_E7] * 4;        /* NOISE, Q15 of full scale: 0 .. 32766, square curve */
+    uint32_t nz = (uint32_t)v->s[6];
     stab_part_t *sp = stab_part_of(t);
 
     /* the modulator's increment: inc x ratio, held below 2^32 (notes above ~4.6 kHz at 9.5x) */
@@ -150,6 +156,13 @@ static void stab_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         /* RING */
         if (ring)
             s += mulq15(mulq15(s, mod) - s, ring);
+        /* NOISE */
+        if (ng) {
+            nz ^= nz << 13;
+            nz ^= nz >> 17;
+            nz ^= nz << 5;
+            s += mulq15((int32_t)nz >> 16, ng);
+        }
         /* DC blocker (~14 Hz) */
         fhp += s - fx1 - (fhp >> 9);
         fx1 = s;
@@ -165,6 +178,7 @@ static void stab_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     v->ph[1] = ph1;
     v->s[4] = fx1;
     v->s[5] = fhp;
+    v->s[6] = (int32_t)nz;
 }
 
 static const preset_t STAB_PRESETS[] = {
@@ -193,7 +207,7 @@ static const engine_t ENG_STAB = {
         {"FOLD", F_PCT, 0, 127, 22, 0, 0},
         {"RING", F_PCT, 0, 127, 0, 0, 0},
         {"DRIVE", F_PCT, 0, 127, 62, 0, 0},
-        {0, 0, 0, 0, 0, 0, 0},                                 /* (TONE up to the filter: free) */
+        {"NOISE", F_PCT, 0, 127, 0, 0, 0},                     /* (Phreak: TONE's place, up to the filter) */
         VF_EDITS(VF_LP12, 46, 56),
     },
     .presets = STAB_PRESETS,

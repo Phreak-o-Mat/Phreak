@@ -329,7 +329,7 @@ int main(void)
            KICK_PRESETS[0].e[14] == 50 && KICK_PRESETS[NELEM(KICK_PRESETS) - 1u].e[14] == 50);
     }
     {   /* DUCK: a held pad on track 2 (the kick at LEVEL 0: the mix is the pad alone) */
-        double hitlvl = 0, after = 0, off_hit = 1;
+        double hitlvl = 0, after = 0, off_hit = 1, mid = 0, half = 0;
         uint32_t b2;
         int32_t o[2 * CTL];
         kick_reset();
@@ -341,15 +341,25 @@ int main(void)
         for (b2 = 0; b2 < 2u; b2++) {
             uint32_t k3;
             trk[0].p[P_E13] = b2 ? 127 : 0; trk[0].p[P_E14] = 50;
-            hit(MS(100), MS(20), 127);
+            hit(MS(300), MS(20), 127);
             hitlvl = rms(MS(3), MS(15));
-            after = rms(MS(80), MS(100));
+            mid = rms(MS(40), MS(60));
+            after = rms(MS(230), MS(260));
             if (!b2) off_hit = hitlvl;
-            else printf("    DUCK 100 %%: the pad at the hit %.0f (DUCK 0: %.0f), 80-100 ms after %.0f\n", hitlvl, off_hit, after);
+            else printf("    DUCK 100 %%, D.REL 50 (197 ms): the pad at the hit %.0f (DUCK 0: %.0f), 40-60 ms %.0f, 230-260 ms %.0f\n",
+                        hitlvl, off_hit, mid, after);
             trk_note_off(&trk[0], kn);
             for (k3 = 0; k3 < 600u; k3++) mix_block(o, CTL);
         }
-        ck("DUCK: the other track pulled down at the hit, back after D.REL", hitlvl < off_hit * 0.4 && after > off_hit * 0.6);
+        ck("DUCK: the other track pulled down at the hit, still well down 50 ms later (the pump), back after D.REL",
+           hitlvl < off_hit * 0.1 && mid < off_hit * 0.25 && after > off_hit * 0.9);
+        trk[0].p[P_E13] = 64;
+        hit(MS(300), MS(20), 127);
+        half = rms(MS(3), MS(15));
+        trk_note_off(&trk[0], kn);
+        { uint32_t k3; for (k3 = 0; k3 < 600u; k3++) mix_block(o, CTL); }
+        printf("    DUCK 64: the pad at the hit %.1f dB\n", 20 * log10(half / off_hit));
+        ck("  DUCK 64: about -12 dB at the hit (the depth's curve; measured over a few periods)", 20 * log10(half / off_hit) < -6 && 20 * log10(half / off_hit) > -16);
         trk_note_off(&trk[1], 57);
         quiet();
     }

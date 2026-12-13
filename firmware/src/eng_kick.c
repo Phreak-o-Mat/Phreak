@@ -28,7 +28,7 @@
  *                 bass); bend, glide's offset and the pitch LFOs always
  *   DUCK   DUCK   the sidechain: each hit pulls every other track and the delay's and the reverb's returns down
  *                 by this much (0 off .. 100 %: to silence), then they come back in D.REL
- *          D.REL  20 .. 800 ms (fx.c duck_tick)
+ *          D.REL  50 .. 1000 ms, a smooth return (held down at first, then easing back: fx.c duck_tick)
  * The track is a drum track (seq.c drum_track): the DRUM grid, every lane strikes the kick (with TRACK, tuned).
  * The limiter: a soft knee on the part's output, always on (clean below it).
  *

@@ -361,11 +361,21 @@ danach Fold, Ringmodulation und Drive, dann das Voice-Filter.
 | EDIT 2 (TONE) | 1 | FOLD | Wavefolder (0: sanfte Sättigung) |
 | | 2 | RING | Überblendung zu Träger × Modulator |
 | | 3 | DRIVE | tanh-Drive bis 8× |
+| | 4 | NOISE | Weißes Rauschen in der Stimme (vor DRIVE, durch Hüllkurve und Filter): Luft und Grit |
 | EDIT 3 (FILTER) | 1–4 | CUTOFF, RESO, ENV, DRIVE | Das Voice-Filter (siehe unten) |
 | EDIT 4 (F.ENV) | 1–4 | ATK, DEC, REL, TYPE | Seine Hüllkurve und sein Typ |
 
 Das Filter von STAB arbeitet auf dem ganzen Akkord auf einmal: Die Töne eines Stabs werden gemeinsam gefiltert, und das
 DRIVE des Filters sättigt den Akkord als einen Klang (der dreckigere Stab).
+
+**Damit es nicht schräg klingt:** Die Tonhöhe von STAB bleibt immer genau auf der Note. INDEX, IENV und IDEC ändern nur,
+welche Obertöne am lautesten sind, und das Ohr hört den lautesten oft als „Ton“. Faustregeln:
+- RATIO **1, 2, 3, 4** bleiben am Grundton. **0.5, 1.5, 2.5, 3.5, 9.5** setzen den Grundton eine Oktave tiefer (noch in
+  der Tonart). **5, 7** und hohes INDEX bringen den 7., 11. und 13. Oberton nach vorne: Die liegen zwischen den Tasten
+  (metallisch, „schräg“).
+- INDEX + IENV zusammen bis etwa zur Mitte: Darüber springt der lauteste Oberton hin und her.
+- Bei Moll-Akkorden (MIN, MIN7, MIN9, MIN11) beißt sich der 5. Oberton (große Terz) mit der kleinen Terz des Akkords: Dort
+  INDEX niedriger, FOLD sparsam, oder das Filter etwas zu.
 
 ### CMPLX – Komplex-Oszillator **Phreak**
 
@@ -419,7 +429,7 @@ Sequencer das **Drum-Raster**.
 | | 4 | VEL | Wie stark die Velocity auch DEPTH und PUNCH ändert (0: nur die Lautstärke) |
 | EDIT 4 (DUCK) | 1 | TRACK | Wie weit die gespielte Note FREQ verschiebt (0: jede Lane dieselbe Kick; 127: gestimmt, Toms oder Bass) |
 | | 2 | DUCK | Sidechain: Jeder Schlag drückt alle anderen Spuren und die Delay- und Hall-Returns (0 aus … 127 bis Stille) |
-| | 3 | D.REL | Wie schnell sie zurückkommen (20–800 ms) |
+| | 3 | D.REL | Wie lange sie zum Zurückkommen brauchen (50–1000 ms; erst unten gehalten, dann weich zurück) |
 
 Die Kick klingt unabhängig von der Steplänge aus (ein kurzes Drum-Gate schneidet den Ausklang nicht ab). Die
 ENV-Seite formt sie zusätzlich: **ATK** blendet den Anschlag ein (weichere Kicks), **DEC** fällt auf **SUS** (SUS 127 =
@@ -722,7 +732,7 @@ HALL erreicht etwa 4 s bei SIZE 90 und 9 s bei 127, PLATE etwa 1,7 s bei SIZE 90
 ### DUCK (Sidechain) **Phreak**
 
 Auf einer KICK-Spur, EDIT 4: DUCK und D.REL. Jede Kick drückt alle anderen Spuren und die Delay- und Hall-Returns.
-Für das klassische pumpende Pad mit DUCK 40–70 und D.REL 40–60 anfangen.
+Für das klassische pumpende Pad mit DUCK 40–70 und D.REL 50–70 anfangen (D.REL 64: ~290 ms, etwa ein Schlag bei 128 BPM).
 
 ### FX halten: Performance-Effekte
 

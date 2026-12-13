@@ -146,6 +146,7 @@ static void track_dist(track_t *t, int32_t *b, uint32_t n)
  * get quieter instead of crushed. */
 #define LIM_T 18000
 static int32_t lim_env = LIM_T;
+static uint8_t lim_hold;          /* (Phreak) DUCK pulling the others down: the limiter holds its gain (fx.c duck_tick) */
 /* MENU > USB LEVEL FIXED (for #42: record over USB with the speaker turned down): the mix goes to master_out at the
  * full MASTER level, USB audio takes that (audio.c uac_tap), and only then does MASTER scale what the DAC gets
  * (usb_fixed_dac). MASTER (0, the default): MASTER before master_out, as always (USB follows the knob) */
@@ -230,7 +231,8 @@ static inline void master_out(int32_t *l, int32_t *r)
     a = al > ar ? al : ar;
     if (a > lim_env)
         lim_env += (a - lim_env) >> 2;
-    else if (lim_env > LIM_T)
+    else if (lim_env > LIM_T && !lim_hold)  /* (no release under DUCK: it would make the pump up, a loud mix's
+                                             * limiter undid it, up to 0.9.163) */
         lim_env -= ((lim_env - LIM_T) >> 12) + 1;
     if (lim_env > LIM_T) {
         int32_t g = (int32_t)(((uint32_t)LIM_T << 15) / (uint32_t)lim_env);   /* < 32768 */
@@ -1121,8 +1123,11 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, 0, 162, 67, 0, 0, 0, 0, 0, 0, 
 /* one synth part into the dry mix and the sends of sm (mx[0]; mx[1] on the second core); a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
 /* DUCK (Phreak; KICK's DUCK page, eng_kick.c): a KICK part with DUCK set pulls the other parts and the FX buses' returns
- * down at each of its hits (kick_duck_hit) by DUCK, back in D.REL (an exponential). Its envelope once a block, before
- * the parts render (the second core's too: they only read duck_g*), the gain ramped across the block (Q12) */
+ * down at each of its hits (kick_duck_hit) by DUCK, back in D.REL. The pump's shape: its envelope falls in a straight line
+ * over D.REL (50 .. 1000 ms), the gain follows its smoothstep (held down at first, then easing back: the pumping pad;
+ * up to 0.9.163 an exponential that was back to half in ~20 ms at D.REL 50: masked by the kick). The depth on a
+ * curve: DUCK 50 ~ -9 dB, 64 ~ -12 dB, 127 silence. Its envelope once a block, before the parts render (the second
+ * core's too: they only read duck_g*), the gain ramped across the block (Q12) */
 static int32_t duck_env[NPART];                         /* each KICK part's, Q15 */
 static int32_t duck_g0 = 4096, duck_g1 = 4096;          /* the others' gain at the block's start and end */
 static uint8_t duck_src;                                /* the parts that duck (never ducked themselves) */
@@ -1142,15 +1147,22 @@ static void duck_tick(void)
         src |= (uint8_t)(1u << k);
         if ((hit >> k) & 1u)
             duck_env[k] = 32767;
-        else
-            duck_env[k] -= duck_env[k] / kick_tau(20 + r * r * 780 / (127 * 127)) + 1;   /* (+1: to 0, not stuck short) */
+        else    /* D.REL 50 .. 1000 ms: blocks of 32 samples = ms x 1.378 */
+            duck_env[k] -= 32767 / (((50 + r * r * 950 / (127 * 127)) * 1378 + 500) / 1000) + 1;
         if (duck_env[k] < 0)
             duck_env[k] = 0;
-        if (duck_env[k] * d / 127 > amt)
-            amt = duck_env[k] * d / 127;
+        {
+            int32_t e = duck_env[k], e2 = (e * e) >> 15;
+            int32_t sm = (int32_t)(((int64_t)e2 * (98304 - 2 * e)) >> 15);   /* smoothstep: 3e^2 - 2e^3, Q15 */
+            sm = sm > 32767 ? 32767 : sm;
+            sm = (int32_t)(((int64_t)sm * (d * (254 - d))) / (127 * 127));   /* the depth's curve */
+            if (sm > amt)
+                amt = sm;
+        }
     }
     duck_g0 = duck_g1;
     duck_g1 = 4096 - (amt >> 3);                        /* (Q15 -> Q12) */
+    lim_hold = amt > 0;
     duck_src = src;
 }
 static int duck_on(void) { return duck_g0 < 4096 || duck_g1 < 4096; }

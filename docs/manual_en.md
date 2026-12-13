@@ -352,11 +352,20 @@ ring modulation and drive, then the voice filter.
 | EDIT 2 (TONE) | 1 | FOLD | Wavefolder (0: soft saturation) |
 | | 2 | RING | Crossfade to carrier × modulator |
 | | 3 | DRIVE | tanh drive up to 8× |
+| | 4 | NOISE | White noise in the voice (before DRIVE, through the envelope and filter): air and grit |
 | EDIT 3 (FILTER) | 1–4 | CUTOFF, RESO, ENV, DRIVE | The voice filter (below) |
 | EDIT 4 (F.ENV) | 1–4 | ATK, DEC, REL, TYPE | Its envelope and type |
 
 STAB's filter works on the whole chord at once: the notes of a stab sweep together and the filter's DRIVE saturates
 the chord as one sound (the dirtier stab).
+
+**Keeping it in key:** STAB's pitch always stays exactly on the note. INDEX, IENV and IDEC only change which overtones
+are loudest, and the ear often hears the loudest one as "the note". Rules of thumb:
+- RATIO **1, 2, 3, 4** stay on the root. **0.5, 1.5, 2.5, 3.5, 9.5** put the root an octave lower (still in key). **5, 7**
+  and a high INDEX bring the 7th, 11th and 13th overtones forward: these lie between the keys (metallic, "off").
+- INDEX + IENV together up to about half way: above that the loudest overtone jumps around.
+- On minor chords (MIN, MIN7, MIN9, MIN11) the 5th overtone (a major third) clashes with the chord's minor third: there
+  use less INDEX, little FOLD, or close the filter a little.
 
 ### CMPLX – complex oscillator **Phreak**
 
@@ -410,7 +419,7 @@ sequencer.
 | | 4 | VEL | How much velocity changes DEPTH and PUNCH too (0: only the level) |
 | EDIT 4 (DUCK) | 1 | TRACK | How far the played note moves FREQ (0: every lane the same kick; 127: in tune, toms or a bass) |
 | | 2 | DUCK | Sidechain: each hit pulls every other track and the delay and reverb returns down (0 off … 127 to silence) |
-| | 3 | D.REL | How fast they come back (20–800 ms) |
+| | 3 | D.REL | How long they take to come back (50–1000 ms; held down first, then easing back) |
 
 The kick rings independently of the step's length (a short drum gate does not cut the tail). The ENV page shapes it
 on top: **ATK** fades the hit in (softer kicks), **DEC** falls to **SUS** (SUS 127 = the full ring, as in the factory
@@ -705,7 +714,7 @@ HALL reaches about 4 s at SIZE 90 and 9 s at 127; PLATE about 1.7 s at SIZE 90 a
 ### DUCK (sidechain) **Phreak**
 
 On a KICK track, EDIT 4: DUCK and D.REL. Each kick pulls every other track and the delay and reverb returns down.
-Start with DUCK 40–70, D.REL 40–60 for the classic pumping pad.
+Start with DUCK 40–70, D.REL 50–70 for the classic pumping pad (D.REL 64: ~290 ms, about a beat at 128 BPM).
 
 ### FX held: performance effects
 
