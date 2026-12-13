@@ -5,6 +5,7 @@
  *   F3 CLEAR  G3 REVERSE  A3 SHIFT <  B3 SHIFT >       the whole sequence
  *   C4 RANDOM D4 COOK     E4 BEAT (DRUM)  F4 EUCLID      new / a little changed (EUCLID: 1.5.5, below)
  *   G4 CLEAR  A4 REVERSE  B4 FILL  C5 RANDOM             the selected lane (DRUM: ui.lane, black keys 1..8 pick it)
+ *   G4 CHORDS <  A4 CHORDS >                             (Phreak) a melodic track: its CHORD GEN loop rotated (cgen_rotate)
  *   D5 DOUBLE E5 HALF                                    LEN x2 / half (1.5.5, below)
  * Each works on the selected track's steps 1..LEN (the steps past LEN stay) and is one undo: SAVE held swaps back
  * the copy taken just before it (ui.c undo, UNDO_PAT; unlike a load the track's automation stays), so after a few
@@ -22,10 +23,15 @@ static uint32_t tl_len(const track_t *t) { return (uint32_t)clamp(t->p[P_SLEN], 
 static uint32_t tl_rnd(uint32_t n) { return n ? rng() % n : 0u; }
 static int tl_gate(const step_t *s) { return s->time == ST_NOTE && s->n; }
 static uint32_t tl_lane(const step_t *s, uint32_t l) { return (step_lanes(s) >> l) & 1u; }
+/* (Phreak) G4 / A4 on a track with a CHORD GEN (not a kit): its loop rotated < / > */
+static int tl_cg(const track_t *t, uint32_t p)
+{
+    return (p == TL_LCLR || p == TL_LREV) && !drum_track(t) && !chord_kit(t);
+}
 /* place p's action is there for this track (the lane row and BEAT: DRUM only) */
 static int tl_cell(const track_t *t, uint32_t p)
 {
-    return p < TL_N && (p < TL_BEAT || p == TL_EUCLID || p >= TL_DOUBLE || drum_track(t));
+    return p < TL_N && (p < TL_BEAT || p == TL_EUCLID || p >= TL_DOUBLE || drum_track(t) || tl_cg(t, p));
 }
 
 /* the undo copy of t as it is now (ui.c load_begin, but the automation is copied and stays): one action */

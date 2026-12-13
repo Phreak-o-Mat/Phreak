@@ -6114,6 +6114,26 @@ static int test_seq_tools(void)
     ok &= cur_page()->graph == GR_ROLL;
     bad += check("  from elsewhere the SEQ page shown last; one remembered that left SEQ: STEP", ok);
 
+    /* (Phreak) G4 / A4 on a melodic track: the CHORD GEN loop rotated < / > (its LEN slots; the steps as they were) */
+    ui_power_on();
+    tl_melody();
+    {
+        uint8_t m0[CG_LOOP][3];
+        memcpy(ref, TSEL->step, sizeof ref);
+        cg_set[song.sel][CG_LEN] = 4;
+        memcpy(m0, cgs[song.sel].mem, sizeof m0);
+        go_page(GR_ROLL); frame();
+        btn_down(B_SEQ); frame();
+        tl_key(9);                                      /* A4: CHORDS > */
+        ok = msg_is("CHORDS ROTATED >") && !memcmp(cgs[song.sel].mem[0], m0[3], 3) && !memcmp(cgs[song.sel].mem[1], m0[0], 9) &&
+             !memcmp(cgs[song.sel].mem[4], m0[4], 12u * 3u) && !memcmp(TSEL->step, ref, sizeof ref);
+        tl_key(8); tl_key(8);                           /* G4: CHORDS < twice */
+        ok &= msg_is("CHORDS ROTATED <") && !memcmp(cgs[song.sel].mem[0], m0[1], 9) && !memcmp(cgs[song.sel].mem[3], m0[0], 3);
+        btn_up(B_SEQ); frame();
+        bad += check("SEQ TOOLS, a melodic track: A4 CHORDS > / G4 CHORDS <: the CHORD GEN loop (LEN) a step later / earlier, the steps kept", ok);
+        go_home(); frame();
+    }
+
     /* the whole sequence: REVERSE (a note's ties stay after it), SHIFT, CLEAR, locks, LEN, silent keys, undo */
     ui_power_on();
     tl_melody();

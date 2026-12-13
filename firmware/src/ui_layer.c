@@ -417,6 +417,12 @@ static void tools_key(uint32_t p)
             return;
         }
     }
+    if (tl_cg(TSEL, p)) {                               /* (Phreak) CHORD GEN ROTATE: its dice, no undo (the other way back) */
+        cgen_rotate(trk_index(TSEL), p == TL_LREV ? 1 : -1);
+        ui_message(p == TL_LREV ? "CHORDS ROTATED >" : "CHORDS ROTATED <");
+        ui.force = 1;
+        return;
+    }
     if (p == TL_EUCLID) {                               /* (its message: eu_say; one undo copy for all of it) */
         eu_open(TSEL);
         if (!lys.loaded)
@@ -1110,7 +1116,11 @@ static void layer_seq(void)
         if (!tl_cell(TSEL, p))
             continue;
         n[0] = W_NOTE[p];
-        str_cpy(nm, TL_NAME[p], sizeof nm);
+        str_cpy(nm, tl_cg(TSEL, p) ? "CHORDS" : TL_NAME[p], sizeof nm);
+        if (tl_cg(TSEL, p)) {                           /* (Phreak) CHORD GEN ROTATE < > */
+            lcell(LC_X(p % 4u), 4 + 32 * (int32_t)(p / 4u), 28, n, p == TL_LREV ? ICON_X_RIGHT : ICON_X_LEFT, 0, nm, st, 0);
+            continue;
+        }
         if (p >= TL_LCLR) {                             /* the lane's: "CLR BD" */
             str_cpy(nm + str_len(nm), " ", 2);
             str_cpy(nm + str_len(nm), drum_lane_abbr(TSEL, ui.lane), sizeof nm - str_len(nm));

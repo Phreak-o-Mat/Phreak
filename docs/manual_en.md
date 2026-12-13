@@ -600,8 +600,8 @@ EDIT deletes it. The four tracks share 128 records.
 
 | Key | Tool | Key | Tool |
 |---|---|---|---|
-| F3 | CLEAR | G4 | CLEAR lane (drum) |
-| G3 | REVERSE | A4 | REVERSE lane |
+| F3 | CLEAR | G4 | CLEAR lane (drum); melodic track: CHORDS < **Phreak** |
+| G3 | REVERSE | A4 | REVERSE lane; melodic track: CHORDS > **Phreak** |
 | A3 | SHIFT < | B4 | FILL lane |
 | B3 | SHIFT > | C5 | RANDOM lane |
 | C4 | RANDOM | D5 | DOUBLE (LEN × 2) |
@@ -611,6 +611,10 @@ EDIT deletes it. The four tracks share 128 records.
 
 On drum tracks the black keys 1–8 pick the lane. Each tool is one undo (SAVE held); OCT− puts back the track as the
 layer opened.
+
+**CHORDS < >** (Phreak, melodic tracks only): rotates the CHORD GEN loop (its first LEN slots) by one step, as SHIFT
+does the steps: **>** one step later (the last chord comes first), **<** one earlier. The track's steps stay as they are;
+the other key takes it back.
 
 ### SAVE > PHRASES
 
@@ -642,7 +646,7 @@ slots, each with three random "dice" (trigger, pitch, accent). On every RATE tic
 | JIT | Chords up to half a tick late, at random (loose timing) |
 
 **On any CHORD GEN page:** **OCT+** = ROLL (throw all slots again and lock), **OCT−** = LOCK / FREE.
-**ROTATE:** hold OCT− and press OCT+ to shift the loop (its first LEN slots) one step later: the last chord comes first.
+**ROTATE:** in SEQ TOOLS with G4 / A4 (CHORDS < >, see there) or on a CHORD GEN page: hold OCT− and press OCT+ to shift the loop (its first LEN slots) one step later: the last chord comes first.
 Hold OCT+ and press OCT− to shift it one step earlier. Press again while holding to keep shifting. LOCK and the octave
 stay as they are.
 

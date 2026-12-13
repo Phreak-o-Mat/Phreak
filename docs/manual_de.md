@@ -614,8 +614,8 @@ AUTO; EDIT löscht ihn. Die vier Spuren teilen sich 128 Einträge.
 
 | Taste | Tool | Taste | Tool |
 |---|---|---|---|
-| F3 | CLEAR | G4 | CLEAR Lane (Drum) |
-| G3 | REVERSE | A4 | REVERSE Lane |
+| F3 | CLEAR | G4 | CLEAR Lane (Drum); melodische Spur: CHORDS < **Phreak** |
+| G3 | REVERSE | A4 | REVERSE Lane; melodische Spur: CHORDS > **Phreak** |
 | A3 | SHIFT < | B4 | FILL Lane |
 | B3 | SHIFT > | C5 | RANDOM Lane |
 | C4 | RANDOM | D5 | DOUBLE (LEN × 2) |
@@ -625,6 +625,10 @@ AUTO; EDIT löscht ihn. Die vier Spuren teilen sich 128 Einträge.
 
 Auf Drum-Spuren wählen die schwarzen Tasten 1–8 die Lane. Jedes Tool ist ein Undo-Schritt (SAVE halten); OCT− stellt
 die Spur so wieder her, wie sie beim Öffnen des Layers war.
+
+**CHORDS < >** (Phreak, nur melodische Spuren): dreht die Schleife des CHORD GEN (ihre ersten LEN Slots) um einen
+Schritt, wie SHIFT die Steps: **>** einen Schritt später (der letzte Akkord kommt zuerst), **<** einen früher. Die Steps
+der Spur bleiben unverändert; zurück geht es mit der anderen Taste.
 
 ### SAVE > PHRASES
 
@@ -657,7 +661,7 @@ nächste Slot. Nicht bei Kits.
 | JIT | Akkorde zufällig bis zu einem halben Takt-Tick später (lockeres Timing) |
 
 **Auf jeder CHORD-GEN-Seite:** **OCT+** = ROLL (alle Slots neu würfeln und sperren), **OCT−** = LOCK / FREE.
-**ROTATE:** OCT− halten und OCT+ drücken verschiebt die Schleife (die ersten LEN Slots) um einen Schritt nach hinten:
+**ROTATE:** In SEQ TOOLS mit G4 / A4 (CHORDS < >, siehe dort) oder auf der CHORD-GEN-Seite: OCT− halten und OCT+ drücken verschiebt die Schleife (die ersten LEN Slots) um einen Schritt nach hinten:
 Der letzte Akkord kommt zuerst. OCT+ halten und OCT− drücken verschiebt sie einen Schritt nach vorne. Mehrmals drücken,
 während du die erste Taste hältst, verschiebt weiter. LOCK und die Oktave bleiben, wie sie sind.
 
