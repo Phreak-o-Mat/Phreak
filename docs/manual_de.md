@@ -875,7 +875,7 @@ HOME schließt.
 
 **INFO** zeigt die Firmware-Version (v0.9.<Build-Nummer>: Die Nummer steigt mit jeder Änderung), die USB-Verbindung,
 die CPU-Last und AUDIO: wie lange der letzte Audio-Block zum Rechnen brauchte und der längste bisher (in µs, von 2902
-pro Block).
+pro Block). Im Browser-Emulator stehen dort „EMU“: Seine Uhr ist simuliert, er kann die Rechenzeit des Chips nicht messen.
 
 **ABOUT** zeigt die Version, einen QR-Code zum Phreak-Repository und, mit PRESETS weitergeblättert, alle Credits.
 

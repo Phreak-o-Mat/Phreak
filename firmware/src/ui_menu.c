@@ -405,6 +405,12 @@ static void info_rows(void)                            /* (in screen rows: cv_oy
         GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "info row name centred up/down");
         cv_text_on(MR_LX, vy, &AF_M, LBL[k], T_TEXT, T_SURF);
         GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "info row value centred up/down");
+#ifdef FELUCCA_WEB
+        if (k >= 2u) {                                 /* (Phreak) the browser: its clock is simulated, a render takes */
+            cv_text_r(MR_VR, vy, &AF_M, "EMU", T_THEME, T_SURF);   /* no time there: nothing to measure */
+            continue;
+        }
+#endif
         if (k == 2u) {                                 /* CPU: the value and its unit, as HOLD's */
             GFX_HOOK_ALIGN(0, 0, 0, vy + AF_M.asc, AL_B, "info row unit on its value's baseline");
             cv_text_r(cv_text_r(MR_VR, vy + AF_M.asc - AF_S.asc, &AF_S, "%", T_MID, T_SURF) - 3, vy, &AF_M, cpu, T_THEME, T_SURF);
