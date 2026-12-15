@@ -180,7 +180,7 @@ static void rack_kick_e(const uint8_t *l, int32_t st, int16_t *e)
 
 /* KICK2: a sine, its pitch sweeping down from SWEEP (up to 4 octaves) in P.DEC (5 .. 200 ms), DECAY (60 .. 1500 ms to
  * -40 dB), a click of noise, DRIVE (tanh, x1 .. x8). s[0] the level (Q24), s[1] the sweep (Q24), s[2] the click
- * (Q15), s[3] its noise */
+ * (Q15), s[3] its noise. (0.9.170) DRIVE from x2.5: the sine's overtones carry on small speakers, as loud as KICK */
 static void k2_note_on(voice_t *v)
 {
     v->s[0] = v->s[1] = KICK_E1;
@@ -195,7 +195,7 @@ static __attribute__((noinline)) void k2_render(voice_t *v, const uint8_t *l, in
     int32_t depth = l[3] * 768 / 127, pd = l[4], dc = l[2];
     int32_t a0 = v->s[0], a1 = a0 - a0 / kick_tau(60 + dc * dc * 1440 / (127 * 127));
     int32_t e0 = v->s[1], e1 = e0 - e0 / kick_tau(5 + pd * pd * 195 / (127 * 127));
-    int32_t g = 256 + l[5] * l[5] * 1792 / (127 * 127), ck = l[6] * 258, ce = v->s[2], velamp = (v->vel ? v->vel : 100) * 258;
+    int32_t g = 640 + l[5] * l[5] * 1408 / (127 * 127), ck = l[6] * 258, ce = v->s[2], velamp = (v->vel ? v->vel : 100) * 258;
     uint32_t inc0 = pitch_inc((uint32_t)clamp(base + ((depth * (e0 >> 12)) >> 12), 0, 2047));
     uint32_t inc1 = pitch_inc((uint32_t)clamp(base + ((depth * (e1 >> 12)) >> 12), 0, 2047)), ph = v->ph[0], inc = inc0, i;
     int32_t dinc = ((int32_t)(inc1 >> 1) - (int32_t)(inc0 >> 1)) >> (CTL_LOG2 - 1);
@@ -208,7 +208,7 @@ static __attribute__((noinline)) void k2_render(voice_t *v, const uint8_t *l, in
             ce -= ce >> 5;
         }
         x = vf_tanh((x * g) >> 8);
-        out[i] += voice_amp(mulq15(x, velamp), m, i) * 3 >> 1;
+        out[i] += voice_amp(mulq15(x, velamp), m, i) * 7 >> 2;
         ph += inc;
         inc += (uint32_t)dinc;
     }
