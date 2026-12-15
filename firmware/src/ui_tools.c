@@ -46,6 +46,7 @@ static void tl_undo_take(track_t *t)
     undo.user = t->user;
     memcpy(undo.p, t->p, sizeof undo.p);
     memcpy(undo.step, t->step, sizeof undo.step);
+    undo_lanes(t);
     memcpy(undo.fm6, fm6_patch[i], FP_SIZE);
     undo.fm6_slot = fm6_slot[i];
     undo.pat = pat_sig[i];
@@ -369,10 +370,12 @@ static const step_t *eu_src(uint32_t i)
         j--;
     return eu_from[j].time == ST_NOTE && eu_from[j].n && (j == i || eu_from[i].time == ST_TIE) ? &eu_from[j] : 0;
 }
+/* the LEN it works in: a D track's own (Phreak 2), else the track's */
+static uint32_t eu_len(const track_t *t) { return drum_track(t) ? rk_lane_len(t, ui.lane) : tl_len(t); }
 static void eu_render(track_t *t)                       /* (t: ignored, EUCLID's own track) */
 {
     t = eu_track();
-    uint32_t len = tl_len(t), i, l = ui.lane % NLANE;
+    uint32_t len = eu_len(t), i, l = ui.lane % NLANE;
     memcpy(t->step, eu_from, sizeof t->step);
     if (drum_track(t)) {
         for (i = 0; i < len; i++)
@@ -400,7 +403,7 @@ static void eu_render(track_t *t)                       /* (t: ignored, EUCLID's
 }
 static void eu_fit(const track_t *t)                    /* the values inside LEN */
 {
-    uint32_t len = tl_len(t);
+    uint32_t len = eu_len(t);
     if (!eu.steps || eu.steps > len)
         eu.steps = (uint8_t)(len < 16u ? len : 16u);
     if (eu.hits > eu.steps)
@@ -443,7 +446,7 @@ static void eu_knob(track_t *t, uint32_t k, int32_t s)
     if (k == 0u)
         eu.hits = (uint8_t)clamp((int32_t)eu.hits + s, 0, eu.steps);
     else if (k == 1u)
-        eu.steps = (uint8_t)clamp((int32_t)eu.steps + s, 1, (int32_t)tl_len(t));
+        eu.steps = (uint8_t)clamp((int32_t)eu.steps + s, 1, (int32_t)eu_len(t));
     else if (k == 2u)
         eu.rot = (uint8_t)(((int32_t)eu.rot + s % (int32_t)eu.steps + (int32_t)eu.steps) % (int32_t)eu.steps);
     else
@@ -455,8 +458,10 @@ static void eu_knob(track_t *t, uint32_t k, int32_t s)
 static void eu_lane(track_t *t)                         /* DRUM: the lane moved (black keys 1..8): on that lane now */
 {
     (void)t;
-    if (eu.on)
+    if (eu.on) {
+        eu_fit(eu_track());                             /* (Phreak 2: the new lane's LEN may be shorter) */
         eu_render(t);
+    }
 }
 /* OCT+ (apply: the emptied steps lose their locks) or OCT- (cancel: the steps of the copy back) */
 static void eu_close(track_t *t, int apply)
@@ -465,7 +470,7 @@ static void eu_close(track_t *t, int apply)
     if (!eu.on)
         return;
     t = eu_track();
-    len = tl_len(t);
+    len = eu_len(t);
     eu.on = 0;
     if (apply) {
         tl_unlock(t, tl_used_of(eu_from, len), len);
@@ -552,6 +557,36 @@ static uint32_t tl_half(track_t *t, uint32_t len)
 }
 
 /* ------------------------------------------------------------ actions --- */
+#if FELUCCA_STAB
+/* (Phreak 2) a RACK's lanes with a LEN of their own, after action p did the whole sequence in the track's LEN: each from the
+ * undo copy again, in its own LEN: CLEAR, REVERSE, SHIFT, RANDOM, BEAT as the others; COOK, DOUBLE, HALF (the track's LEN)
+ * leave them as they were */
+static void tl_own_lanes(track_t *t, uint32_t p)
+{
+    uint32_t l, i;
+    for (l = 0; rack_track(t) && l < NLANE; l++) {
+        uint32_t n = rk_lane_len(t, l);
+        if (!rack_lane[rack_ti(t)][l][RK_LEN])
+            continue;
+        for (i = 0; i < NSTEP; i++) {
+            uint32_t f = i >= n ? i : p == TL_REV ? n - 1u - i : p == TL_LEFT ? (i + 1u) % n : p == TL_RIGHT ? (i + n - 1u) % n : i;
+            const step_t *s = &undo.step[f];
+            uint32_t h = tl_lane(s, l);
+            if (i < n && p == TL_CLEAR)
+                h = 0;
+            else if (i < n && p == TL_BEAT)
+                h = l == DV_KICK ? i % 4u == 0u : l == DV_SNARE ? i % 8u == 4u : l == DV_HATC ? i % 2u == 0u : 0u;
+            grid_hit(t, i, l, h);
+            if (h)
+                grid_acc(t, i, l, p == TL_BEAT && i < n ? 0u : (step_accents(s) >> l) & 1u);
+        }
+        if (p == TL_RANDOM)
+            tl_lane_rnd(t, n, l, 1);
+    }
+}
+#else
+#define tl_own_lanes(t, p) ((void)0)
+#endif
 /* the action of place p on track t (lane l): its message; 0 = nothing done (said why) */
 static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
 {
@@ -561,6 +596,10 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
     int drum = drum_track(t);
     const char *msg = 0;
     l %= NLANE;
+    if (drum && p >= TL_LCLR && p <= TL_LRND) {         /* (Phreak 2: a lane's action in the lane's own LEN) */
+        len = rk_lane_len(t, l);
+        was = tl_used(t, len);
+    }
     if ((p == TL_DOUBLE || p == TL_HALF) && !tl_resize_ok(t, p, len))
         return 0;
     if (p == TL_COOK) {                                 /* (nothing there: nothing to cook, no undo copy) */
@@ -605,6 +644,7 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
         str_cpy(b, p == TL_DOUBLE ? "DOUBLED: " : "HALVED: ", sizeof b);
         fmt_int(b + str_len(b), (int32_t)(p == TL_DOUBLE ? tl_double(t, len) : tl_half(t, len)));
         str_cpy(b + str_len(b), " STEPS", sizeof b - str_len(b));
+        tl_own_lanes(t, p);
         return b;                                       /* (nothing emptied inside the new LEN: no unlock) */
     case TL_BEAT:                                       /* four on the floor, the backbeat, 8th hats */
         for (i = 0; i < len; i++) {
@@ -639,6 +679,8 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
         msg = b;
         break;
     }
+    if (drum && p < TL_LCLR)
+        tl_own_lanes(t, p);
     tl_unlock(t, was, len);
     return msg;
 }

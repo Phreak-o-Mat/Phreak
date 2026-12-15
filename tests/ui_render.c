@@ -733,7 +733,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_DETAIL, S_DETAIL_PLAYING, S_DETAIL_REST, S_DETAIL_DRUM, S_ROLL_MARKS, S_DRUM_MARKS, S_HELP_DETAIL,
        S_DETAIL_COND, S_DETAIL_FILL, S_AUTO_COND, S_GLO_FILL, S_SEQ_EUCLID, S_SEQ_EUCLID_DRUM, S_SEQ_EUCLID_64,
        S_MENU_SELECT, S_PROJECT_ERASE, S_CONFIRM_ERASE_PROJ, S_TOOLS_CLEAN, S_CONFIRM_CLEAN,
-       S_MENU_MIDI_TRACK, S_MENU_MIDI_TCH_UNUSED, S_MENU_MIDI_AUTO, S_HOME_TRACKS_MIDI, S_MIXER_MIDI, S_EDIT_PHASE_FOLD, S_STEP_REC, S_LIVE_REC, S_EDIT_STAB_FENV, S_EDIT_CMPLX_FENV, S_LFO2_STEP, S_LFO3_ONE, S_CHORD_SIX, S_EDIT_STAB_FENV0, S_CGEN, S_CGEN_OFF, S_PG_STAB, S_PG_STABF, S_PG_RACK, S_PG_RACKL, S_PG_CHO, S_PG_PING, S_VT_GLO, S_VT_S1, S_RK_FILTER, S_RK_MIX, S_VT_HOME, S_VT_MIXER, S_RK_ENV, S_RK_KICK, S_RK_KICK2, S_COUNT };
+       S_MENU_MIDI_TRACK, S_MENU_MIDI_TCH_UNUSED, S_MENU_MIDI_AUTO, S_HOME_TRACKS_MIDI, S_MIXER_MIDI, S_EDIT_PHASE_FOLD, S_STEP_REC, S_LIVE_REC, S_EDIT_STAB_FENV, S_EDIT_CMPLX_FENV, S_LFO2_STEP, S_LFO3_ONE, S_CHORD_SIX, S_EDIT_STAB_FENV0, S_CGEN, S_CGEN_OFF, S_PG_STAB, S_PG_STABF, S_PG_RACK, S_PG_RACKL, S_PG_CHO, S_PG_PING, S_VT_GLO, S_VT_S1, S_RK_FILTER, S_RK_MIX, S_VT_HOME, S_VT_MIXER, S_RK_ENV, S_RK_KICK, S_RK_KICK2, S_RK_LENGTH, S_RK_LENGTH_64, S_RK_GRID, S_COUNT };
 /* screens of what Phreak removed (DIGITAL's, SAMPLE WHEEL GRAIN PHYS, SLICE's, the missing-sample message): skipped */
 static int song_gone(uint32_t s);
 #define S_GONE(s) ((s) == S_OP_ENV || ((s) >= S_ALG1 && (s) <= S_OP_LEVEL) || (s) == S_MESSAGE_NOFILE || \
@@ -768,7 +768,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "detail_cond", "detail_fill", "auto_cond", "layer_glo_fill", "layer_seq_euclid", "layer_seq_euclid_drum",
     "layer_seq_euclid_64",
     "menu_select", "project_erase", "confirm_erase_project", "tools_clean", "confirm_clean",
-    "menu_midi_track", "menu_midi_channels_unused", "menu_midi_auto_select", "home_tracks_midi", "mixer_midi", "edit_phase_fold", "step_rec", "live_rec", "edit_stab_fenv", "edit_cmplx_fenv", "lfo2_step", "lfo3_one", "chord_six", "edit_stab_fenv0", "chord_gen", "chord_gen_off", "pic_stab_home", "pic_stab_filter", "pic_rack", "pic_rack_lanes", "pic_chorus", "pic_dly_ping", "vt_glo", "vt_s1_filter", "rack_filter", "rack_mix", "vt_home", "vt_mixer", "rack_env", "rack_kick", "rack_kick_more2"};
+    "menu_midi_track", "menu_midi_channels_unused", "menu_midi_auto_select", "home_tracks_midi", "mixer_midi", "edit_phase_fold", "step_rec", "live_rec", "edit_stab_fenv", "edit_cmplx_fenv", "lfo2_step", "lfo3_one", "chord_six", "edit_stab_fenv0", "chord_gen", "chord_gen_off", "pic_stab_home", "pic_stab_filter", "pic_rack", "pic_rack_lanes", "pic_chorus", "pic_dly_ping", "vt_glo", "vt_s1_filter", "rack_filter", "rack_mix", "vt_home", "vt_mixer", "rack_env", "rack_kick", "rack_kick_more2", "rack_length", "rack_length_64", "rack_grid"};
 
 /* the STEP page's piano roll (ui_graph.c graph_roll) on track 1, stopped unless said: an empty pattern; ACID in
  * A minor; POLY chords (Am7 F C G, tied); a line with ties, slides and accents in C major; LEN 32 on its second
@@ -1204,6 +1204,29 @@ static void setup(int s)
         break;
     case S_RK_KICK: eng(ENGI_RACK); ui.lane = 0; rack_sel[0] = 0; rk_bank = 0; rack_mirror(TSEL); go_title("EDIT 1"); break;
     case S_RK_KICK2: eng(ENGI_RACK); ui.lane = 0; rack_sel[0] = 0; rk_bank = 1; rack_mirror(TSEL); go_title("MORE 2"); break;
+    case S_RK_LENGTH:                                /* Phreak 2: LENGTH (D4 of 12 selected, 7, 5, 32 steps; D6 muted), playing; */
+    case S_RK_LENGTH_64:                             /* .. steps 33 .. 64 (stopped); the grid with lanes on their own */
+    case S_RK_GRID: {
+        static const uint8_t HIT[NLANE][4] = {{0, 4, 8, 12}, {4, 12, 4, 12}, {5, 12, 5, 12}, {0, 2, 5, 11}, {2, 6, 10, 14},
+                                              {0, 3, 5, 3}, {1, 2, 1, 2}, {0, 16, 21, 40}};
+        uint32_t k, j;
+        eng(ENGI_RACK);
+        for (k = 0; k < NSTEP; k++) step_clear(&TSEL->step[k]);
+        for (k = 0; k < NLANE; k++)
+            for (j = 0; j < 4u; j++) { grid_hit(TSEL, HIT[k][j], k, 1); if (j == 2u) grid_acc(TSEL, HIT[k][j], k, 1); }
+        rack_lane[0][3][RK_LEN] = 12; rack_lane[0][5][RK_LEN] = 7; rack_lane[0][6][RK_LEN] = 5;
+        rack_lane[0][7][RK_LEN] = s == S_RK_LENGTH_64 ? 64 : 32; rack_lane[0][3][RK_DIV] = 5; rack_lane[0][3][RK_MISS] = 25;
+        rack_lane[0][3][RK_SHIFT] = 3;
+        drum_mute[0] = 1u << 5;
+        ui.lane = s == S_RK_LENGTH_64 ? 7 : 3; rack_sel[0] = ui.lane; rack_mirror(TSEL);
+        go_title(s == S_RK_GRID ? "STEP" : "LENGTH");
+        cursor_set(s == S_RK_LENGTH_64 ? 40 : 2);
+        if (s != S_RK_LENGTH_64) {
+            song.playing = 1; TSEL->seq_idx = 6;
+            for (k = 0; k < NLANE; k++) { rk_seq[0][k].cnt = 22; rk_seq[0][k].div = (uint8_t)rk_lane_div(TSEL, k); rk_seq[0][k].on = RL_RUN; }
+        }
+        break;
+    }
     case S_VT_S1:
         eng(ENGI_RACK); drum_mute[0] = 1u; song.sel = 1; set_engine_of(&trk[1], ENGI_STAB); go_title("EDIT 3"); break;
 #endif

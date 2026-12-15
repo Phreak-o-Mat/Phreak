@@ -78,6 +78,7 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms)
                         trk[i].nd_late = midi_clock_scale(trk[i].nd_late - 1u, new_period, old_period) + 1u;
                     if (trk[i].nd_early)
                         trk[i].nd_early = midi_clock_scale(trk[i].nd_early - 1u, new_period, old_period) + 1u;
+                    rk_seq_rescale(i, old_beat, new_beat);   /* (Phreak 2: the lanes on their own) */
                     div = (uint32_t)trk[i].p[P_ARATE];
                     old_period = midi_clock_period(old_beat, div); new_period = midi_clock_period(new_beat, div);
                     if (trk[i].arp_pos < 0xFFFFFFFu)
@@ -101,6 +102,7 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms)
                 seq_tick(&trk[i], 0);
                 if (trk[i].arp_pos == 0xFFFFFFFu) arp_step(&trk[i], 0, 0);
             }
+            rk_seq_block(0, 0);
         }
         if (midi_clock.have_pulse) {
             uint32_t interval = ms - midi_clock.last_ms;

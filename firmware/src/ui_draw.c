@@ -868,10 +868,11 @@ static void draw_foot(void)
     str_cpy(s + str_len(s), pn, 16);
     str_cpy(s + str_len(s), ti, sizeof ti);
     {   /* step markers: the playhead only when it is in the shown bank, the cursor only in SEQ */
-        uint32_t ph = song.playing && t->seq_idx / 16u == ui.bank ? t->seq_idx : 0xFFu;
+        uint32_t at = drum_track(t) ? grid_at(t) : song.playing ? t->seq_idx : 0xFFu;
+        uint32_t ph = at / 16u == ui.bank ? at : 0xFFu;
         sig = str_hash(0x9E3779B9u, s) + ph * 97u + (song.seq_mode ? ui.cursor : 0xFFu) * 3001u + steps_hash(t) +
               (ui.home ? 0u : page_icon(pg)) * 7121u +
-              ui.bank * 7u + (uint32_t)t->p[P_SLEN] * 13u;
+              ui.bank * 7u + (uint32_t)t->p[P_SLEN] * 13u + (grid_on() ? grid_len(t) * 4099u : 0u);
 #if FELUCCA_STAB
         if (vt_on())
             sig += vt_sig() * 2654435761u + (uint32_t)strip * 0x5717u;
@@ -934,7 +935,7 @@ static void draw_foot(void)
 #endif
     } else if (grid_on() && !detail_on()) {          /* row 1: the page, and what the keys do (DETAIL: the steps) */
         char b[16];
-        uint32_t len = (uint32_t)t->p[P_SLEN];
+        uint32_t len = grid_len(t);
         str_cpy(b, "PAGE ", sizeof b);
         fmt_int(b + 5, (int32_t)ui.bank + 1);
         str_cpy(b + str_len(b), "/", 4);
@@ -1274,13 +1275,29 @@ static void draw_columns(void)
         }
         return;
     }
+#if FELUCCA_STAB
+    if (poly_on()) {                                      /* (Phreak 2) LENGTH: the D track's LEN DIV SHIFT CHANCE */
+        const track_t *t = TSEL;
+        uint32_t l = ui.lane % NLANE, len = rk_lane_len(t, l), ch = rk_lane_chance(t, l), dv = rk_lane_div(t, l);
+        uint32_t sh = rack_lane[rack_ti(t)][l][RK_SHIFT] % len;
+        fmt_int(val, (int32_t)len);
+        draw_column(0, "LEN", val, "", VAL(0u), (int32_t)(len - 1u) * 1000 / (NSTEP - 1), ICON_AUTO);
+        param_format(&TP[P_SDIV], (int32_t)dv, val, &unit);
+        draw_column(1, "DIV", val, unit, VAL(1u), RATIO(&TP[P_SDIV], enum_rank(&TP[P_SDIV], (int32_t)dv)), ICON_AUTO);
+        fmt_int(val, (int32_t)sh);
+        draw_column(2, "SHIFT", val, "", VAL(2u), len > 1u ? (int32_t)(sh * 1000u / (len - 1u)) : 0, ICON_AUTO);
+        fmt_int(val, (int32_t)ch);
+        draw_column(3, "CHANCE", val, "%", VAL(3u), (int32_t)ch * 10, ICON_AUTO);
+        return;
+    }
+#endif
     if (cur_page()->scope == SC_STEP && drum_track(TSEL)) {   /* the grid: STEP LANE HIT ACC */
         const step_t *st = &seq_steps(TSEL)[ui.cursor];
         uint32_t b = 1u << ui.lane, on = (step_lanes(st) & b) != 0u, ac = (step_accents(st) & b) != 0u;
         char sn[8], sl[8];
         fmt_int(sn, (int32_t)ui.cursor + 1);
         str_cpy(sl, "/", 8);
-        fmt_int(sl + 1, TSEL->p[P_SLEN]);
+        fmt_int(sl + 1, (int32_t)grid_len(TSEL));
         draw_column(0, "STEP", sn, sl, VAL(0u), -1, ICON_AUTO);
         draw_column(1, "LANE", drum_lane_name(TSEL, ui.lane), "", VAL(1u), -1, ICON_AUTO);
         draw_column(2, "HIT", on ? "ON" : "--", "", on ? VAL(2u) : T_DIM, -1, ICON_AUTO);

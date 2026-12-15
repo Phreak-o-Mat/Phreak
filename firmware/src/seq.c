@@ -537,6 +537,9 @@ static __attribute__((noinline)) int32_t rec_nudge(int32_t off, uint32_t period)
  * of the last one puts that step back (rec_release), so a short note stays one step.
  * A note recorded into another step ends the hold before (the step model ties the
  * notes of one step only). */
+#if FELUCCA_STAB
+static uint32_t rk_rec_place(track_t *t, uint32_t l, int32_t *off);   /* seq_lane.c */
+#endif
 static void rec_note(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u, idx = t->seq_idx % len, k;
@@ -552,6 +555,12 @@ static void rec_note(track_t *t, uint32_t note, uint32_t vel)
     sounds = next ? t->nd_fired != idx + 1u : t->nd_late != ND_NONE;
     if (drum_track(t)) {                            /* DRUM: into the grid, no holds (hits) */
         uint32_t l = drum_lane(note);
+#if FELUCCA_STAB
+        if ((rk_own_mask(t) >> l) & 1u) {           /* (Phreak 2) a lane on its own: into its own step */
+            s = &t->step[rk_rec_place(t, l, &off)];
+            sounds = 0;
+        }
+#endif
         if (s->time != ST_NOTE || (!s->n && !s->hit)) {
             s->n = s->hit = s->acc = 0;
             s->flags = 0;
@@ -919,6 +928,8 @@ static __attribute__((noinline)) void kt_block(void)
 }
 
 /* -------------------------------------------------------- sequencer --- */
+static void rk_seq_start(void);                    /* seq_lane.c */
+static void rk_seq_stop(uint32_t i);
 static void seq_start(void)
 {
     uint32_t i;
@@ -939,6 +950,7 @@ static void seq_start(void)
     beat_pos = 0; beat_n = 0;                      /* the ARP LED's beat from the top too */
     clk_pos = CLK_START;                           /* the metronome's first beat with step 0 */
     song.playing = 1;
+    rk_seq_start();                                /* (Phreak 2: the RACK's lanes of their own LEN / DIV) */
     slicer_start();                                /* slicer.c: its step 0 with the sequencer's */
     cgen_start();                                  /* (Phreak: CHORD GEN) */
     perf_start();                                  /* perform.c: its 1/16 grid too */
@@ -967,6 +979,7 @@ static void seq_stop(void)
                 arp_off(&trk[i]);
     for (i = 0; i < NTRK; i++) {
         seq_release(&trk[i]);
+        rk_seq_stop(i);
         trk[i].rh_n = 0;                           /* a recorded note held over the stop: as far as it got */
         trk[i].rat_left = 0;
         trk[i].nd_late = trk[i].nd_early = ND_NONE;   /* (a nudged step not played yet: not after the stop) */
@@ -1029,6 +1042,11 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
      * or another engine that maps the keys itself. SEQ+T (#218): moved by TRN first, as the keys are. seq_notes keeps
      * the notes that sound: their note-offs match */
     const engine_t *e = ENGINES[eng_idx(t->eng_req)];
+#if FELUCCA_STAB
+    uint32_t own = rk_own_mask(t);                  /* (Phreak 2) the lanes that play on their own: seq_lane.c */
+#else
+    const uint32_t own = 0;
+#endif
     uint32_t qseq = t->p[P_QUANT] >= QN_SEQ && !(e->keys && e->keys(t, 0) >= 0);
     int32_t qtrn = qseq && t->p[P_QUANT] == QN_SEQT ? t->p[P_TRANS] : 0;
     if (!(skip & SEQ_REP)) {
@@ -1056,6 +1074,8 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     }
     for (i = 0; i < s->n && i < SNOTES; i++) {
         uint32_t x = s->note[i];
+        if (own && ((own >> drum_lane(x)) & 1u))
+            continue;
         if (qseq) {                                 /* QNT SEQ: onto the scale now; two notes snapping */
             x = (uint32_t)clamp(scale_snap(t, (int32_t)x + qtrn), 0, 127);   /* together play once */
             for (j = 0; j < m && nn[j] != x; j++)
@@ -1069,7 +1089,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         m++;
     }
     for (i = 0; i < NLANE; i++)
-        if ((s->hit >> i) & 1u) {
+        if (((s->hit & ~own) >> i) & 1u) {
             nn[m] = DRUM_LANE_NOTE[i];
             vv[m] = (uint8_t)((s->acc >> i) & 1u ? 127u : vel);
             sk |= ((skip >> (8u + i)) & 1u) << m;
@@ -1241,12 +1261,17 @@ static __attribute__((noinline)) void seq_nd_start(track_t *t, uint32_t period, 
     }
 }
 
+#include "seq_lane.c"           /* (Phreak 2) the RACK's lanes with a LEN, DIV or CHANCE of their own */
+
 /* step seq_idx starts (seq_tick; top: PLAY's or a SONG section's first): a loop's first counts it (seq_cond_miss), a
  * recorded note held ties into it (not inlined: once a step, off the audio ISR's loop) */
 static __attribute__((noinline)) void seq_enter(track_t *t, uint32_t top, uint32_t len)
 {
     if (!t->seq_idx)
         t->cond_loop = (uint8_t)(top || t->cond_loop + 1u >= COND_LOOPS ? 0u : t->cond_loop + 1u);
+#if FELUCCA_STAB
+    rk_tcnt[trk_index(t)]++;                        /* (Phreak 2: the lanes of their own LEN count with it) */
+#endif
     rec_hold(t, t->seq_idx, len);
 }
 
@@ -1502,6 +1527,7 @@ static void events_block(uint32_t n)
         seq_audition();                               /* (STEP PREVIEW: a step sounds, stopped) */
     for (i = 0; i < NTRK; i++)
         seq_tick(&trk[i], seq_n);
+    rk_seq_block(seq_n, n);                         /* (Phreak 2: the RACK's lanes on their own) */
     cgen_block(seq_n);                              /* (Phreak: CHORD GEN, in the sequencer's time) */
     if (cin_flush)
         cin_record();

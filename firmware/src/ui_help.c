@@ -60,6 +60,7 @@ static const struct { const char *title, *hint; } HELP_PAGE[] = {
     {"ARP", "[K1]MODE[KEYS]CHORD[ARP]ARP 2"},
     {"ARP 2", "[K3]HOLD[K4]ORDER[ARP]ARP"},   /* (1.8: as its card) */
     {"STEP", "[REC]WRITE[K1]STEP[SEQ]DETAIL"},   /* (1.5.1: SEQ to DETAIL; 1.8: the keys write once armed) */
+    {"LENGTH", "[K1]LENGTH[K3]SHIFT[SEQ]DETAIL"},   /* (Phreak 2: a D track's LEN DIV SHIFT CHANCE) */
     {"DETAIL", "[PRESETS]STEP[K1]CHANCE, 1:4, FILL"},   /* (1.5.5: the conditions past 100 %) */
     {"DLY 2", "[K1]PING WIDE RAND[K3]SAT: RUNAWAY"},   /* (Phreak: the dub delay) */
     {"REVERB 2", "[K1]PRE-DELAY[K3]FREEZE: HOLD"},   /* (Phreak: the reverb) */
@@ -73,7 +74,7 @@ static const struct { const char *title, *hint; } HELP_PAGE[] = {
 };
 #define H_HOME "[PRESETS]SOUND[HOME]HOLD: MENU"
 #define H_LEVELS "[K1-4]T1-T4 LEVEL[HOME]MIXER"
-#define H_GRID "[KEYS]STEPS[K2]LANE[SEQ]DETAIL"
+#define H_GRID "[KEYS]STEPS[K2]LANE[SEQ]NEXT"
 /* a layer's (LAYER_*): what its footer row (LAYERS[].foot) does not say */
 static const char *const HELP_LAYER[LAYER_N] = {
     "", "[KEYS]BLACK: MUTES[FX]2 TAPS: LOCK", "[KEYS]SOLO MUTE FILL TAP[K1-4]LEVELS", "[KEYS]ROOT[K1-4]ROOT SCL CHORD",
@@ -88,7 +89,7 @@ static const char *help_page(void)
     const char *t;
     if (ui.home)
         return home_levels() ? H_LEVELS : H_HOME;
-    if (grid_on() && !detail_on())
+    if (grid_on() && !detail_on() && !poly_on())
         return H_GRID;
     t = cur_page()->title;
     if (sel_mode() != SEL_BPM && str_eq(t, "CLOCK"))   /* (1.5.5: SELECT steps the pages; 1.5.6: or plays) */

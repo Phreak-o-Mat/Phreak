@@ -23,7 +23,8 @@
  *   PB_MOTION     u8 on, u8 reserved, then (u8 place, u8 flags (bit 0: a lock), u8 stable id, i8 value) a record
  *   PB_FM6 + k    the track's FM6 patch, packed (FM6_PACKED bytes)
  *   PB_RACK       (Phreak, 0.9.166) RACK's lanes: u8 lanes, u8 values a lane, then a track: u8 the lane its knobs show,
- *                the lanes' values (eng_rack.c rack_lane); a project without it: every track the first kit
+ *                the lanes' values (eng_rack.c rack_lane; its last four the lane's LEN DIV SHIFT CHANCE, 0 as older
+ *                projects hold: the track's); a project without it: every track the first kit
  * No checksum of its own: storage.c keeps a CRC over the whole object, the editor's backup its own. */
 #define PROJ_MAGIC 0x31524850u                 /* "PHR1" */
 #define PROJ_VERSION 1u
@@ -875,6 +876,10 @@ static uint32_t autosave_sig(void)
         h = as_mix(h, &t->preset, 1);
         h = as_mix(h, t->step, sizeof t->step);
         h = as_mix(h, fm6_patch[i], sizeof fm6_patch[i]);
+#if FELUCCA_STAB
+        if (rack_track(t))                              /* (Phreak 2: RACK's lanes, those no knob shows too) */
+            h = as_mix(h, rack_lane[i], sizeof rack_lane[i]);
+#endif
     }
     for (i = 0; i < G_COUNT; i++)
         if (i != G_SLOT && i != G_NAME && i != G_LOAD && i != G_SAVE)

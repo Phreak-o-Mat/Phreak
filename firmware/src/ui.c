@@ -393,7 +393,7 @@ static uint32_t large_kind(void)
         return home_tracks() ? LK_LABEL : LK_TALL;      /* a list page; the rows' names in M: draw_home_tracks) */
     g = cur_page()->graph;
     return g == GR_BROWSE || g == GR_SLOTS || g == GR_USER || g == GR_PATS || g == GR_ROLL ||
-           g == GR_EVENTS ? LK_LABEL : LK_TALL;
+           g == GR_POLY || g == GR_EVENTS ? LK_LABEL : LK_TALL;
 }
 /* the geometry of the page shown: the cards' height, the panel's top and height */
 static uint32_t card_h(void) { return large_kind() == LK_TALL ? LG_CARD_H : CARD_H; }
@@ -439,7 +439,7 @@ static int page_visible(uint32_t i)
         if (PAGES[i].graph == GR_RKB)                  /* MORE 2 / 3: the machines that have them */
             return rack_has_more2(rack_m(rack_lane[rack_ti(TSEL)][rack_sel[rack_ti(TSEL)] % NLANE]));
     } else if ((PAGES[i].graph == GR_FX && PAGES[i].id[2] == P_E14) || PAGES[i].graph == GR_RKB ||
-               PAGES[i].graph == GR_RKENV) {
+               PAGES[i].graph == GR_RKENV || PAGES[i].graph == GR_POLY) {
         return 0;
     }
 #endif
@@ -593,7 +593,15 @@ static uint32_t note_set_len(track_t *t, uint32_t i, uint32_t want)
  * down / up. KNOB 1 STEP, 2 LANE, 3 HIT, 4 ACC edit the cursor step. A sound load never converts the
  * steps: the grid shows a step's notes on their lanes (eng_drum.c step_lanes) and an edit makes the lane its
  * own (grid_own). Live recording on a DRUM track writes hits (seq.c rec_note) */
-static int grid_on(void) { return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_ROLL && drum_track(TSEL); }
+static int grid_on(void)                         /* (LENGTH too, Phreak 2: the same keys) */
+{
+    return !ui.home && !ui.menu && !ui.confirm && (cur_page()->graph == GR_ROLL || cur_page()->graph == GR_POLY) && drum_track(TSEL);
+}
+static int poly_on(void) { return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_POLY; }
+/* (Phreak 2) the steps the cursor and the grid's keys work in: a RACK's selected lane's own LEN, else the track's; and the
+ * step playing there (0xFF: stopped) */
+static uint32_t grid_len(const track_t *t) { return rk_lane_len(t, ui.lane); }
+static uint32_t grid_at(const track_t *t) { return rk_lane_at(t, ui.lane); }
 /* SEQ > DETAIL (1.5.1, Discussion #199; params.c, between STEP and AUTOMATION): a step page as STEP (the cursor, the
  * roll's keys, the grid's lane and page keys), its knobs the cursor step's CHANCE RATCH NUDGE VEL (ui_input.c sd_turn),
  * its panel their lanes (ui_graph.c graph_detail). No state of its own: the page is what says so */
@@ -677,7 +685,7 @@ static void grid_acc(track_t *t, uint32_t i, uint32_t l, uint32_t on)
 /* SEQ cursor: wraps inside the pattern length, the bank follows, a step entry ends */
 static void cursor_set(int32_t c)
 {
-    int32_t len = TSEL->p[P_SLEN] > 0 ? TSEL->p[P_SLEN] : 1;
+    int32_t len = (int32_t)grid_len(TSEL);
     ui.cursor = (uint8_t)((c % len + len) % len);
     ui.bank = (uint8_t)(ui.cursor / 16u);
     ui.entry_open = 0;
@@ -685,8 +693,8 @@ static void cursor_set(int32_t c)
 
 static void cursor_fix(void)                           /* LEN got shorter: onto the last step */
 {
-    if (ui.cursor >= (uint32_t)TSEL->p[P_SLEN])
-        cursor_set(TSEL->p[P_SLEN] - 1);
+    if (ui.cursor >= grid_len(TSEL))
+        cursor_set((int32_t)grid_len(TSEL) - 1);
 }
 
 /* COLOR's value v (the menu, the editor): a built-in palette, or CUSTOM when one is stored */
@@ -873,6 +881,9 @@ static struct {
     uint8_t fm6[FP_SIZE + 1u];   /* patch is the track's own, not a factory one */
     int16_t p[P_COUNT];
     step_t step[NSTEP];
+#if FELUCCA_STAB
+    uint8_t rq[NLANE][4];        /* (Phreak 2) a RACK's lanes' LEN DIV SHIFT CHANCE, as LEN DIV .. of the track (UNDO_PAT) */
+#endif
     motion_store_t motion_backup; /* one track only, swaps with the shared event pool on undo */
     uint32_t after;              /* track_sig right after the last load */
     uint32_t pat;                /* pat_sig[] of the copy */
@@ -880,6 +891,11 @@ static struct {
     uint8_t from;
     uint32_t t_ms;               /* time of the last load (the editor's SETs after it belong to it) */
 } undo __attribute__((section(".pool")));   /* (main loop only: off the audio code's .bss) */
+#if FELUCCA_STAB
+static void undo_lanes(const track_t *t) { rk_seq_get(t, undo.rq); }
+#else
+#define undo_lanes(t) ((void)0)
+#endif
 static uint8_t undo_depth;       /* loads nest (an engine jump loads its first preset): the outer one counts;
                                   * felucca_init / project_load raise it to take no copy at all */
 static uint32_t pat_sig[NTRK];   /* steps_sig of the pattern the last pattern load put into each track: such
@@ -905,6 +921,10 @@ static uint32_t track_sig(const track_t *t)      /* the sound (an FM6 track's pa
 {
     uint8_t id[3] = {t->eng_req, t->preset, t->user};
     uint32_t h = fnv(fnv(steps_sig(t), t->p, sizeof t->p), id, 3), k = trk_index(t);
+#if FELUCCA_STAB
+    if (rack_track(t))                           /* (Phreak 2: its lanes, their LEN DIV .. with them) */
+        h = fnv(h, rack_lane[k], sizeof rack_lane[k]);
+#endif
     h = fnv(h, fm6_patch[k], sizeof fm6_patch[k]); /* (a patch the editor sent between two loads) */
     for (uint32_t j = 0; j < motion.count; j++)
         if ((motion.event[j].place >> 6) == k) h = fnv(h, &motion.event[j], sizeof motion.event[j]);
@@ -923,6 +943,13 @@ static uint32_t pat_from_sig(const track_t *t)
 {
     int16_t q = t->p[P_SQNT];
     uint32_t h = fnv(fnv(steps_sig(t), &t->p[P_SLEN], 4u * sizeof t->p[0]), &q, sizeof q);
+#if FELUCCA_STAB
+    if (rack_track(t)) {
+        uint8_t lq[NLANE][4];
+        rk_seq_get(t, lq);
+        h = fnv(h, lq, sizeof lq);
+    }
+#endif
     return h ^ motion_sig(t);
 }
 static void pat_from_set(uint32_t slot)             /* every track's pattern is slot's now (1..8), 0 none */
@@ -996,6 +1023,7 @@ static void load_begin(track_t *t, uint32_t what)
     undo.user = t->user;
     memcpy(undo.p, t->p, sizeof undo.p);
     memcpy(undo.step, t->step, sizeof undo.step);
+    undo_lanes(t);
     memcpy(undo.fm6, fm6_patch[i], FP_SIZE);
     undo.fm6_slot = fm6_slot[i];
     undo.pat = pat_sig[i];
@@ -1054,6 +1082,7 @@ static void edit_undo_take(track_t *t, uint32_t tag, uint32_t what)
     undo.user = t->user;
     memcpy(undo.p, t->p, sizeof undo.p);
     memcpy(undo.step, t->step, sizeof undo.step);
+    undo_lanes(t);
     memcpy(undo.fm6, fm6_patch[i], FP_SIZE);
     undo.fm6_slot = fm6_slot[i];
     undo.pat = pat_sig[i];
@@ -1132,6 +1161,14 @@ static void undo_swap(void)
             t->p[i] = undo.p[i];
             undo.p[i] = v;
         }
+#if FELUCCA_STAB
+        {
+            uint8_t q[NLANE][4];
+            rk_seq_get(t, q);
+            rk_seq_put(t, undo.rq);
+            memcpy(undo.rq, q, sizeof q);
+        }
+#endif
         for (i = 0; i < NSTEP; i++) {
             step_t s = t->step[i];
             t->step[i] = undo.step[i];
@@ -1229,6 +1266,9 @@ static void pat_label(uint32_t n, char *tag, char *name)   /* tag: 4 bytes ("01"
 static void pat_load(track_t *t, uint32_t n)
 {
     load_begin(t, UNDO_PAT);
+#if FELUCCA_STAB
+    rk_seq_clear(t);                                /* (Phreak 2: a phrase plays in its LEN on every lane) */
+#endif
     if (n < NPATTERNS)
         load_pat16(t, PATTERNS[n].note, PATTERNS[n].flags);
     else

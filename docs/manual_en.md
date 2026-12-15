@@ -175,7 +175,7 @@ same button opens its next page. The page title is at the top; the four columns 
 | **GLO** | DLY → DLY 2 → REVERB → REVERB 2 → CHORUS |
 | **SAVE** | USER → PRESETS → PHRASES → PROJECT → TOOLS |
 | **ARP** | ARP → ARP 2 |
-| **SEQ** | STEP → DETAIL → AUTOMATION → CHORD GEN → CHORD GEN 2 → CHORD GEN 3 |
+| **SEQ** | STEP → (D track: LENGTH) → DETAIL → AUTOMATION → CHORD GEN → CHORD GEN 2 → CHORD GEN 3 |
 
 Pages that do not apply to the engine are skipped (FILTER only for ANALOG, LANES only for kits, OPERATOR only for FM6,
 EDIT 3 / 4 only for engines with more than eight parameters, CHORD GEN not on kits).
@@ -492,7 +492,8 @@ key on a RACK track selects its lane. Knobs, MIDI CC and the editor always move 
 - Each lane plays one voice; all 8 lanes ring together. HAT C chokes HAT O.
 - **DUCK** (KICK, KICK2): pulls the other parts down at each hit of that lane (back in ~290 ms).
 - Lane mutes: hold EDIT, black keys 1–8 (as DRUM).
-- Presets: RACK KIT, DUB KIT, HARD KIT. The lanes are saved in projects (not yet in user presets).
+- Presets: RACK KIT, DUB KIT, HARD KIT, all **dry** (DLY, REV, DIST, CHO at 0); add effects yourself on MIX and FX. A kit
+  changes the sounds only: the lanes' LEN, DIV and CHANCE (SEQ > LENGTH) stay. The lanes are saved in projects (not yet in user presets).
 
 ### Three LFOs **Phreak (LFO 2 and LFO 3)**
 
@@ -631,6 +632,29 @@ four, ENV, LFO, FX, EDIT …). Locked values show bright. **EDIT** tapped while 
 
 **Nudge:** hold steps and turn **PRESETS**: they move by 1/16 of a step (−8 … +7). They play only with QUANTIZE OFF
 (SEQ > AUTOMATION).
+
+### SEQ > LENGTH: a length of its own per drum track **Phreak 2**
+
+On a D track (RACK), tap SEQ again. The eight drum tracks stand below each other, each as long as it plays; its length at
+the right (bright: its own, dim: the pattern's), its own playhead in each row.
+
+| Knob | Function |
+|---|---|
+| KNOB 1 | **LEN** of the selected drum track, 1–64 steps |
+| KNOB 2 | its **DIV** (8T against 1/16, say) |
+| KNOB 3 | **SHIFT**: its hits a step later / earlier, round (hold SAVE: undo) |
+| KNOB 4 | **CHANCE** of the whole drum track, 0–100 % |
+
+- The keys as on the grid: white keys set hits, black 1–8 pick the drum track, 9 = ACC, 10 / 11 = page; PRESETS moves the
+  cursor. 32 steps are shown, on pages 3 and 4 steps 33–64.
+- Example: KICK 16, HAT C 12, RIM 7: kick and hat meet on the one again every 48 steps.
+- With LEN or DIV back at the pattern's value (hold SEQ: LEN, DIV) the drum track runs with the pattern again, also when you
+  change it there.
+- Turned while playing, the track is at once where it would be since PLAY. SWING, GATE, RATCH, NUDGE and conditions
+  apply as ever (1:2 … counts the track's own loops).
+- STEP, DETAIL, EUCLID, the lane tools and live recording work in the selected drum track's own length. Parameter locks and
+  automation still run on the pattern's steps.
+- Saved in the project. Loading a PHRASE puts every drum track back to the pattern's length.
 
 ### SEQ > DETAIL
 

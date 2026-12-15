@@ -181,7 +181,7 @@ Seite; tippst du dieselbe Taste nochmal, kommt die nächste. Der Seitentitel ste
 | **GLO** | DLY → DLY 2 → REVERB → REVERB 2 → CHORUS |
 | **SAVE** | USER → PRESETS → PHRASES → PROJECT → TOOLS |
 | **ARP** | ARP → ARP 2 |
-| **SEQ** | STEP → DETAIL → AUTOMATION → CHORD GEN → CHORD GEN 2 → CHORD GEN 3 |
+| **SEQ** | STEP → (D-Spur: LENGTH) → DETAIL → AUTOMATION → CHORD GEN → CHORD GEN 2 → CHORD GEN 3 |
 
 Seiten, die zur Engine nicht passen, werden übersprungen (FILTER nur bei ANALOG, LANES nur bei Kits, OPERATOR nur bei
 FM6, EDIT 3/4 nur bei Engines mit mehr als acht Parametern, CHORD GEN nicht bei Kits).
@@ -503,7 +503,8 @@ diese Lane.
 - Jede Lane spielt einstimmig; alle 8 Lanes klingen gleichzeitig. HAT C würgt HAT O ab.
 - **DUCK** (KICK, KICK2): drückt die anderen Parts bei jedem Schlag dieser Lane herunter (Rückkehr ~290 ms).
 - Lane-Mutes: EDIT halten, schwarze Tasten 1–8 (wie bei DRUM).
-- Presets: RACK KIT, DUB KIT, HARD KIT. Die Lanes werden in Projekten gespeichert (in User-Presets noch nicht).
+- Presets: RACK KIT, DUB KIT, HARD KIT – alle **trocken** (DLY, REV, DIST, CHO auf 0); Effekte drehst du selbst auf MIX und FX
+  dazu. Ein Kit tauscht nur die Sounds: LEN, DIV und CHANCE der Lanes (SEQ > LENGTH) bleiben. Die Lanes werden in Projekten gespeichert (in User-Presets noch nicht).
 
 ### Drei LFOs **Phreak (LFO 2 und LFO 3)**
 
@@ -644,6 +645,29 @@ der zuletzt gezeigten Sound-Seite bedient (die vier von HOME, ENV, LFO, FX, EDIT
 
 **Nudge:** Steps halten und **PRESETS** drehen: Sie verschieben sich um 1/16 Step (−8 … +7). Sie wirken nur mit
 QUANTIZE OFF (SEQ > AUTOMATION).
+
+### SEQ > LENGTH: eigene Länge je Drum-Spur **Phreak 2**
+
+Auf einer D-Spur (RACK), SEQ noch einmal tippen. Die acht Drum-Spuren stehen untereinander, jede so lang, wie sie spielt;
+rechts ihre Länge (hell: eine eigene, dunkel: die des Patterns), in jeder Zeile ihr eigener Laufpunkt.
+
+| Regler | Funktion |
+|---|---|
+| KNOB 1 | **LEN** der gewählten Drum-Spur, 1–64 Steps |
+| KNOB 2 | **DIV** der Drum-Spur (z. B. 8T gegen 1/16) |
+| KNOB 3 | **SHIFT**: ihre Schläge rücken einen Step später / früher, im Kreis (SAVE halten = Undo) |
+| KNOB 4 | **CHANCE** der ganzen Drum-Spur, 0–100 % |
+
+- Die Tasten wie im Raster: weiße Tasten setzen Schläge, schwarze 1–8 wählen die Drum-Spur, 9 = ACC, 10 / 11 = Seite;
+  PRESETS bewegt den Cursor. Angezeigt werden 32 Steps, auf den Seiten 3 und 4 die Steps 33–64.
+- Beispiel: KICK 16, HAT C 12, RIM 7: Kick und Hat treffen sich alle 48 Steps wieder auf der Eins.
+- Stehen LEN oder DIV wieder auf dem Wert des Patterns (SEQ halten: LEN, DIV), läuft die Drum-Spur wieder mit ihm mit, auch wenn du
+  ihn dort änderst.
+- Beim Drehen im laufenden Betrieb steht die Spur sofort dort, wo sie seit PLAY stünde. SWING, GATE, RATCH, NUDGE und
+  Bedingungen gelten wie sonst (1:2 … zählt die eigenen Durchläufe der Spur).
+- STEP, DETAIL, EUCLID, die Lane-Tools und die Live-Aufnahme arbeiten in der eigenen Länge der gewählten Drum-Spur.
+  Parameter-Locks und Automation laufen noch auf den Steps des Patterns.
+- Gespeichert im Projekt. Eine geladene PHRASE setzt alle Drum-Spuren auf die Pattern-Länge zurück.
 
 ### SEQ > DETAIL
 

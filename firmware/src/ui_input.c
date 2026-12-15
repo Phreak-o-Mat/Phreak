@@ -168,9 +168,9 @@ static uint32_t oct_leds(void)
 static uint32_t grid_leds(void)
 {
     const track_t *t = TSEL;
-    uint32_t k, m = 0, len = (uint32_t)t->p[P_SLEN], b = detail_on() ? 0xFFu : 1u << ui.lane;   /* (DETAIL: any hit) */
+    uint32_t k, m = 0, len = grid_len(t), at = grid_at(t), b = detail_on() ? 0xFFu : 1u << ui.lane;   /* (DETAIL: any hit) */
     uint32_t acc = !detail_on() && black_held(GK_ACC);
-    uint32_t ph = song.playing && t->seq_idx < len && t->seq_idx / 16u == ui.bank ? t->seq_idx % 16u : 0xFFu;
+    uint32_t ph = at < len && at / 16u == ui.bank ? at % 16u : 0xFFu;
     for (k = 0; k < 27u; k++) {
         uint32_t p = key_place(k), on;
         if (!key_black(k)) {
@@ -193,9 +193,9 @@ static uint32_t grid_leds(void)
 static uint32_t grid_beats(void)
 {
     const track_t *t = TSEL;
-    uint32_t k, m = 0, len = (uint32_t)t->p[P_SLEN], b = detail_on() ? 0xFFu : 1u << ui.lane;
+    uint32_t k, m = 0, len = grid_len(t), at = grid_at(t), b = detail_on() ? 0xFFu : 1u << ui.lane;
     uint32_t acc = !detail_on() && black_held(GK_ACC);
-    uint32_t ph = song.playing && t->seq_idx < len && t->seq_idx / 16u == ui.bank ? t->seq_idx % 16u : 0xFFu;
+    uint32_t ph = at < len && at / 16u == ui.bank ? at % 16u : 0xFFu;
     for (k = 0; k < 27u; k++) {
         uint32_t p = key_place(k), i = ui.bank * 16u + p;
         if (key_black(k) || p % 4u || i >= len || p == ph)
@@ -209,7 +209,7 @@ static uint32_t grid_beats(void)
  * within LEN, the lane keys, ACC, the page keys while there is more than one page */
 static uint32_t grid_glow(void)
 {
-    uint32_t k, m = 0, len = (uint32_t)TSEL->p[P_SLEN];
+    uint32_t k, m = 0, len = grid_len(TSEL);
     for (k = 0; k < 27u; k++) {
         uint32_t p = key_place(k);
         m |= (uint32_t)(!key_black(k) ? ui.bank * 16u + p < len : p < NLANE || p == GK_ACC || len > 16u) << k;
@@ -623,14 +623,14 @@ static void cursor_move(int32_t c)
     cursor_set(c);
     follow_hold();                                      /* (1.6, #242: the roll stays where the cursor is) */
     if ((ui_prefs2 & (PREF_PREVIEW >> 16)) && !song.playing && !seq_counting() && transport_req != 1u &&
-        !ui.home && song.seq_mode && cur_page()->graph == GR_ROLL)
+        !ui.home && song.seq_mode && (cur_page()->graph == GR_ROLL || cur_page()->graph == GR_POLY))
         aud_req = (uint16_t)((uint32_t)ui.cursor << 8 | (song.sel + 1u));
 }
 
 /* the grid's page down (-1) / up (+1): the cursor to the same place on it (at most the last step) */
 static void page_go(int32_t d)
 {
-    uint32_t len = (uint32_t)TSEL->p[P_SLEN], pages = (len + 15u) / 16u, b;
+    uint32_t len = grid_len(TSEL), pages = (len + 15u) / 16u, b;
     if (pages < 2u)
         return;
     b = (ui.bank + pages + (uint32_t)d) % pages;
@@ -658,7 +658,7 @@ static void grid_edit(uint32_t slot, int32_t steps)
  * while ACC is held) and puts the cursor there; a lane key selects the lane (seq.c plays it); the page keys */
 static void grid_keys(uint32_t pressed)
 {
-    uint32_t k, len = (uint32_t)TSEL->p[P_SLEN];
+    uint32_t k, len = grid_len(TSEL);
     for (k = 0; k < 27u; k++) {
         uint32_t p = key_place(k);
         if (!((pressed >> k) & 1u))
@@ -816,7 +816,7 @@ static void nudge_turn(uint64_t held, int32_t steps)
  * One undo per knob gesture on a step (SAVE held): walking to the next step starts another */
 static uint64_t sd_held(void)                           /* the grid's step keys held on DETAIL (bit = step), 0 none */
 {
-    uint32_t k, len = (uint32_t)TSEL->p[P_SLEN], keys = fm1_in.notes & ~kb_layer;
+    uint32_t k, len = grid_len(TSEL), keys = fm1_in.notes & ~kb_layer;
     uint64_t m = 0;
     if (!keys || !detail_on() || !grid_on() || ui.layer || name_on())
         return 0;
@@ -935,6 +935,53 @@ static void step_edit(uint32_t slot, int32_t steps)
         motion_undo_done(TSEL);
 }
 
+#if FELUCCA_STAB
+/* (Phreak 2) lane l's hits (with their accents) d steps later inside its LEN, round; nothing else of the steps moves */
+static void lane_shift(track_t *t, uint32_t l, uint32_t d)
+{
+    uint32_t i, len = rk_lane_len(t, l);
+    uint64_t h = 0, a = 0;
+    for (i = 0; i < len; i++) {
+        h |= (uint64_t)((step_lanes(&t->step[i]) >> l) & 1u) << i;
+        a |= (uint64_t)((step_accents(&t->step[i]) >> l) & 1u) << i;
+    }
+    for (i = 0; i < len; i++) {
+        uint32_t f = (i + len - d % len) % len;
+        grid_hit(t, i, l, (uint32_t)(h >> f) & 1u);
+        if ((h >> f) & 1u)
+            grid_acc(t, i, l, (uint32_t)(a >> f) & 1u);
+    }
+}
+/* SEQ > LENGTH, the selected D track: KNOB 1 its LEN 1..64, 2 its DIV (each back on the track's: with the track again, what
+ * SEQ TOOLS' LEN and DIV set), 3 SHIFT: its hits a step later / earlier, round (one undo: SAVE held), 4 its CHANCE */
+static void poly_turn(uint32_t slot, int32_t steps)
+{
+    track_t *t = TSEL;
+    uint32_t l = ui.lane % NLANE, len = rk_lane_len(t, l), v;
+    uint8_t *q = rack_lane[rack_ti(t)][l];
+    if (slot == 0u) {
+        v = (uint32_t)clamp((int32_t)len + accel(EN_K1, steps, NSTEP - 1), 1, NSTEP);
+        if (v != len)
+            q[RK_SHIFT] = 0;                              /* (counted in the LEN it was turned in) */
+        q[RK_LEN] = (uint8_t)(v == (uint32_t)t->p[P_SLEN] ? 0u : v);
+        cursor_fix();
+    } else if (slot == 1u) {
+        v = (uint32_t)param_turn(&TP[P_SDIV], (int32_t)rk_lane_div(t, l), steps);
+        q[RK_DIV] = (uint8_t)(v == (uint32_t)t->p[P_SDIV] ? 0u : v + 1u);
+    } else if (slot == 2u) {
+        uint32_t d = (uint32_t)(steps % (int32_t)len + (int32_t)len) % len;
+        step_undo_take(t, 0x8000u | l);
+        lane_shift(t, l, d);
+        motion_undo_done(t);
+        q[RK_SHIFT] = (uint8_t)((q[RK_SHIFT] + d) % len);
+    } else {
+        v = (uint32_t)clamp((int32_t)rk_lane_chance(t, l) + accel(EN_K4, steps, 100), 0, 100);
+        q[RK_MISS] = (uint8_t)(100u - v);
+    }
+    ui.force = 1;
+}
+#endif
+
 static void edit_param(uint32_t slot, int32_t steps)
 {
     int16_t *vp;
@@ -945,6 +992,12 @@ static void edit_param(uint32_t slot, int32_t steps)
         ev_knob(slot, steps);
         return;
     }
+#if FELUCCA_STAB
+    if (pg->graph == GR_POLY) {                           /* (Phreak 2) LENGTH: the D track's LEN DIV SHIFT CHANCE */
+        poly_turn(slot, steps);
+        return;
+    }
+#endif
     if (pg->scope == SC_STEP) {
         step_edit(slot, steps);
         return;
@@ -1244,7 +1297,7 @@ static void presets_turn(int32_t s)
     const page_t *pg = cur_page();
     uint32_t g = pg->graph;
     uint64_t held = lock_held();
-    if (detail_on()) {                                    /* DETAIL (1.5.1): the cursor (its KNOB 1 is CHANCE) */
+    if (detail_on() || poly_on()) {                       /* DETAIL (1.5.1): the cursor (its KNOB 1 is CHANCE); LENGTH */
         cursor_move(ui.cursor + s);
         return;
     }

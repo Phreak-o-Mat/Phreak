@@ -306,9 +306,10 @@ static void graph_roll(const track_t *t, uint16_t c)
 static void graph_grid(const track_t *t, uint16_t c)
 {
     uint32_t l, i, len = (uint32_t)t->p[P_SLEN], base = ui.bank * 16u, mute = drum_mute[trk_index(t) % NPART];
+    uint32_t top = len > grid_len(t) ? len : grid_len(t);   /* (Phreak 2: a lane's own LEN, seq_lane.c) */
     uint64_t locks = motion_lock_steps(trk_index(t));
     int32_t y0 = 6;
-    for (i = 0; i < 16u && base + i < len; i++) {   /* a parameter lock: a mark over the step; CHANCE / RATCH / */
+    for (i = 0; i < 16u && base + i < top; i++) {   /* a parameter lock: a mark over the step; CHANCE / RATCH / */
         if ((locks >> (base + i)) & 1u)               /* NUDGE set (1.5.1, DETAIL): a dot under it */
             cv_rect(41 + (int32_t)i * 12, 1, 8, 2, T_ACCENT);
         if (step_detailed(&seq_steps(t)[base + i]))
@@ -317,6 +318,7 @@ static void graph_grid(const track_t *t, uint16_t c)
     for (l = 0; l < NLANE; l++) {
         int32_t y = y0 + 4 + (int32_t)l * 14;
         int sel = l == ui.lane, mu = (mute >> l) & 1u;
+        uint32_t ll = rk_lane_len(t, l), at = rk_lane_at(t, l);
         uint16_t row = sel ? T_RAISE : T_SURF, hc = mu ? T_DIM : c, ac = mu ? T_DIM : T_ACCENT;
         if (sel) {
             GFX_HOOK_ALIGN(0, 0, 240, 0, AL_H | AL_CELLS, "drum lane fill centred");
@@ -328,7 +330,7 @@ static void graph_grid(const track_t *t, uint16_t c)
             GFX_HOOK_ALIGN(0, y, 0, y + 14, AL_V, "drum lane mute icon centred up/down");
             cv_icon_in(27, y, 0, 14, 12, ICON_MUTE, T_DIM, row);
         }
-        for (i = 0; i < 16u && base + i < len; i++) {
+        for (i = 0; i < 16u && base + i < ll; i++) {
             const step_t *st = &seq_steps(t)[base + i];
             uint32_t b = 1u << l;
             int32_t x = 40 + (int32_t)i * 12;
@@ -341,6 +343,8 @@ static void graph_grid(const track_t *t, uint16_t c)
             if (sel && base + i == ui.cursor)          /* the cursor: a 1 px frame */
                 cv_frame(x - 1, y + 1, 12, 12, T_TEXT);
         }
+        if (at != t->seq_idx && at < ll && at / 16u == ui.bank)   /* (Phreak 2) a lane elsewhere than the track: its own */
+            cv_rect(40 + (int32_t)(at % 16u) * 12, y + 12, 10, 2, T_TEXT);
     }
     if (song.playing && t->seq_idx < len && t->seq_idx / 16u == ui.bank)
         cv_rect(40 + (int32_t)(t->seq_idx % 16u) * 12, y0 - 1, 10, 3, T_TEXT);
@@ -357,7 +361,8 @@ static void graph_detail(const track_t *t, uint16_t c)
 {
     static const char *const NAME[4] = {"CHN", "RAT", "NDG", "VEL"};
     static const uint8_t LY[4] = {4, 38, 62, 86}, LH[4] = {28, 18, 18, 28};
-    uint32_t i, l, len = (uint32_t)t->p[P_SLEN], base = ui.bank * 16u, ncol;
+    uint32_t i, l, len = drum_track(t) ? grid_len(t) : (uint32_t)t->p[P_SLEN], base = ui.bank * 16u, ncol;
+    uint32_t at = drum_track(t) ? grid_at(t) : song.playing ? t->seq_idx : 0xFFu;
     ncol = base < len ? (len - base < 16u ? len - base : 16u) : 0u;
     for (l = 0; l < 4u; l++) {
         int32_t yb = LY[l] + LH[l];
@@ -371,7 +376,7 @@ static void graph_detail(const track_t *t, uint16_t c)
         uint16_t hi = si == ui.cursor ? T_ACCENT : c;
         if (si == ui.cursor)
             cv_frame(x, 1, 13, 116, T_TEXT);
-        if (song.playing && si == t->seq_idx)
+        if (si == at)
             cv_rect(x + 6, 2, 1, 114, T_ACCENT);
         for (l = 0; l < 4u; l++) {
             uint32_t k = SD_KIND[l];
@@ -412,6 +417,35 @@ static void graph_detail(const track_t *t, uint16_t c)
         }
     }
 }
+#if FELUCCA_STAB
+/* (Phreak 2) SEQ > LENGTH: the eight lanes below each other, each as long as it plays: 32 steps a screen (1 .. 32, with the
+ * cursor past them 33 .. 64), its LEN at the right (its own bright, the track's dim). A hit THEME, accented ACCENT, an
+ * empty step GRID (each fourth RAISE), the step playing there TEXT; the lane selected: a bar in the accent, its name and LEN TEXT,
+ * a line under the cursor's step; muted: DIM */
+static void graph_poly(const track_t *t, uint16_t c)
+{
+    uint32_t l, i, base = ui.bank / 2u * 32u, mute = drum_mute[trk_index(t) % NPART];
+    char b[8];
+    for (l = 0; l < NLANE; l++) {
+        int32_t y = 3 + (int32_t)l * 14;
+        uint32_t len = rk_lane_len(t, l), at = rk_lane_at(t, l), own = rack_lane[rack_ti(t)][l][RK_LEN];
+        int sel = l == ui.lane, mu = (mute >> l) & 1u;
+        if (sel)
+            cv_rrect(3, y + 1, 2, 12, 1, T_ACCENT, T_SURF);
+        cv_text_on(7, y - 1, &AF_S, rack_lane_abbr(t, l), sel ? T_TEXT : mu ? T_DIM : T_MID, T_SURF);
+        for (i = 0; i < 32u && base + i < len; i++) {
+            const step_t *st = &seq_steps(t)[base + i];
+            int32_t x = 27 + (int32_t)i * 6;
+            uint32_t hit = (step_lanes(st) >> l) & 1u, ac = (step_accents(st) >> l) & 1u;
+            cv_rect(x, y + 3, 5, 8, base + i == at ? T_TEXT : hit ? (mu ? T_DIM : ac ? T_ACCENT : c) : i % 4u ? T_GRID : T_RAISE);
+            if (sel && base + i == ui.cursor)
+                cv_rect(x, y + 12, 5, 1, T_TEXT);
+        }
+        fmt_int(b, (int32_t)len);
+        cv_text_r(234, y - 1, &AF_S, b, sel ? T_TEXT : own ? c : T_DIM, T_SURF);
+    }
+}
+#endif
 /* SCL: the 12 keys as rounded bars (black keys high, white keys low): in the scale THEME, the root the
  * accent, out of the scale RAISE */
 static void graph_scale(const track_t *t, uint16_t c)
@@ -951,7 +985,7 @@ static void page_title(char *ti)
             if (i == ui.page)
                 k = n;
         }
-    str_cpy(ti, pt ? pt : grid_on() && !detail_on() ? "GRID" : pg->title, 12);
+    str_cpy(ti, pt ? pt : grid_on() && !detail_on() && !poly_on() ? "GRID" : pg->title, 12);
     if (n > 1) {
         str_cpy(ti + str_len(ti), " ", 4);
         fmt_int(ti + str_len(ti), (int32_t)k);
@@ -1051,6 +1085,15 @@ static uint32_t graph_signature(void)
     if ((pg->scope == SC_ENGINE || fop_page(pg->graph)) && t->eng_req % NENGINES == ENGI_FM6)   /* the patch (PAT's algorithm,
                                                      * levels, FB; the operator pages: the operator, the stage) */
         h ^= (fm6_pgen[(t - trk) % NTRK] + 1u) * 2246822519u + (fop_op + 1u) * 40503u + (fop_stg + 1u) * 7919u;
+#if FELUCCA_STAB
+    if (grid_on() && rack_track(t)) {                /* (Phreak 2) each lane's own length, place and name */
+        for (i = 0; i < NLANE; i++)
+            h = (h ^ (rk_lane_len(t, i) | rk_lane_at(t, i) << 8 | (uint32_t)rack_lane[rack_ti(t)][i][0] << 16 |
+                      (uint32_t)(rack_lane[rack_ti(t)][i][RK_LEN] != 0) << 24)) * 16777619u;
+    }
+    if (pg->graph == GR_POLY)
+        h ^= steps_hash(t) + ui.cursor * 7919u + ui.lane * 104723u + ui.bank * 613u + drum_mute[trk_index(t) % NPART] * 2654435761u;
+#endif
     if (pg->graph == GR_ROLL) {
         uint32_t ph = song.playing ? t->seq_idx : 0xFFFFu;
         if (ph / 16u != ui.bank)
@@ -1868,6 +1911,12 @@ static void draw_graph(void)
             else
                 graph_roll(t, c);
             break;
+#if FELUCCA_STAB
+        case GR_POLY:                                 /* (Phreak 2) SEQ > LENGTH */
+            cv_oy = 0;
+            graph_poly(t, c);
+            break;
+#endif
         case GR_SCALE:
             graph_scale(t, c);
             break;

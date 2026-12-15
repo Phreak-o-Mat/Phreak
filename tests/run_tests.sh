@@ -109,6 +109,9 @@
 #                   CUTOFF RESO ENV +/- DRIVE, its AD-R envelope; STAB's one a part (paraphonic: a chord, SPREAD's sides), CMPLX's a voice.
 # THREE LFOS (tests/lfo3_test.c, Phreak): voice.c lfo_*, mod.c lfo_slot: the waves (EXP+ EXP- SRND), STEP, MODE ONE, SYNC's
 #                   long / dotted / triplet values, TRIG BAR, each LFO's DEST / DEPTH, LFO2 / LFO3 in the matrix, user presets.
+# POLYMETER (tests/poly_test.c, Phreak 2): seq_lane.c, a RACK's lanes with a LEN, DIV, CHANCE of their own (SEQ > LENGTH):
+#                   the same blocks as seq_step when told the track's, LEN / DIV against it (20 minutes, MIDI clock), turned
+#                   while playing, live recording, projects, kits, phrases, UNDO, SEQ TOOLS; the kits without effects.
 # CHORD GEN (tests/cgen_test.c, Phreak): src/cgen.c, each track's chord generator (SEQ: CHORD GEN 1..3): RATE on the grid,
 #                   the track's CHRD, SPREAD / BIAS, DEJA VU / LENGTH, DENSITY, JITTER, VOICE LEADING, kits, stop, the project.
 # KICK (tests/kick_test.c, Phreak): eng_kick.c, the dual-core resonator kick: FREQ / DEPTH / P.DEC, RESO (a short gate
@@ -388,6 +391,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "voice filter (STAB, CMPLX: EDIT 3 FILTER, EDIT 4 F.ENV): slopes, HP / BP, envelope +/-, release, drive, stability" "$OUT/vfilt_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/rack_test" tests/rack_test.c -lm
     run "RACK (Phreak): every machine, a lane's voice, the choke, mutes, the knobs on the selected lane, kits, projects, DUCK" "$OUT/rack_test"
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/poly_test" tests/poly_test.c -lm
+    run "POLYMETER (Phreak 2): a RACK lane's own LEN DIV SHIFT CHANCE, the same blocks as seq_step, MIDI clock, projects, tools; dry kits" "$OUT/poly_test"
     $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/lfo3_test" tests/lfo3_test.c -lm
     run "three LFOs (Phreak): waves, STEP, MODE ONE, SYNC, TRIG BAR, DEST / DEPTH, the matrix's LFO2 / LFO3, user presets" "$OUT/lfo3_test"
     $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/cgen_test" tests/cgen_test.c -lm -lpthread
