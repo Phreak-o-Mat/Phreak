@@ -25,6 +25,8 @@ slicer_track 558
 stab_render 119
 cmplx_render 213
 kick_render_e 191
+rack_render 363
+k2_render 86
 kick_post 123
 vf_run 170
 fm1_alnk0_irq 5549
