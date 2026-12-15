@@ -1315,14 +1315,14 @@ static __attribute__((noinline)) void perf_master(int32_t *out, uint32_t n)
  * shared generator, part by part: voice.c track_lfo_end). tests/dualcore_test.c checks it, under ThreadSanitizer too.
  * Without a second core (the host, the browser, MENU > 2ND CORE OFF, one that did not answer or stopped) C1_RUN takes
  * nothing and this core renders them all */
+#ifndef C1_CLOCK
+#define C1_CLOCK() 0u                                   /* (Phreak) the clock both cores read (felucca.c: fm1_ticks) */
+#endif
 #if FELUCCA_CPU2
 #ifndef C1_RUN
 #define C1_ON() 0                                       /* a second core is answering */
 #define C1_RUN(fn, arg) 0                               /* hand it fn(arg): 1 = taken */
 #define C1_WAIT() 0                                     /* wait for it: 0 = done */
-#endif
-#ifndef C1_CLOCK
-#define C1_CLOCK() 0u                                   /* (Phreak) the clock both cores read (felucca.c: fm1_ticks) */
 #endif
 #ifndef C1_SPLIT
 #define C1_SPLIT() mix_split()
@@ -1368,9 +1368,14 @@ static uint32_t mix_split(void)
 }
 #endif
 
+/* (Phreak) where this core's audio time goes (MENU > INFO CORE 1): 0 the voices (the parts it renders, the notes'
+ * events before them), 1 waiting for the second core, 2 the FX buses (chorus, delay, reverb, their sides), 3 the rest
+ * (master, limiter); in fm1_ticks, added up */
+static volatile uint32_t prf_t[4];
+
 static void mix_block(int32_t *out, uint32_t n)
 {
-    uint32_t i;
+    uint32_t i, tp0 = C1_CLOCK(), tp1, tp2;
     int perf;
     int32_t mg = fx_usb_fixed ? MASTER_FULL : (int32_t)song.master_q12;   /* (USB LEVEL FIXED: MASTER after) */
     for (i = 0; i < n; i++)
@@ -1387,10 +1392,15 @@ static void mix_block(int32_t *out, uint32_t n)
     for (i = 0; i < NPART; i++)
         if (!(m >> i & 1u))
             mix_part(&trk[i], n, &mx[0]);
+    tp1 = C1_CLOCK();
+    prf_t[0] += tp1 - tp0;
     if (m) {
         const mixsum_t *sm = &mx[1];
         if (C1_WAIT())                                  /* it stopped answering (held from now on): its parts here */
             c1_parts(m | n << 8);
+        tp2 = C1_CLOCK();
+        prf_t[1] += tp2 - tp1;
+        tp1 = tp2;
         for (i = 0; i < n; i++) {
             mix_l[i] += sm->l[i];
             mix_r[i] += sm->r[i];
@@ -1404,6 +1414,8 @@ static void mix_block(int32_t *out, uint32_t n)
 #else
     for (i = 0; i < NPART; i++)                         /* (one core: as 1.6) */
         mix_part(&trk[i], n);
+    tp1 = C1_CLOCK();
+    prf_t[0] += tp1 - tp0;
 #endif
     if (perf)
         perf_pre(mix_l, mix_r, send_d, send_r, n);
@@ -1419,10 +1431,13 @@ static void mix_block(int32_t *out, uint32_t n)
         rev_side_mix(mix_l, mix_r, n);                  /* HALL: stereo */
     if (fx.dside)
         dly_side_mix(mix_l, mix_r, n);                  /* (Phreak) the delay's PING */
+    tp2 = C1_CLOCK();
+    prf_t[2] += tp2 - tp1;
     if (scope_mix)
         scope_take_mix(n);
     if (perf) {
         perf_master(out, n);
+        prf_t[3] += C1_CLOCK() - tp2;
         return;
     }
     for (i = 0; i < n; i++) {
@@ -1432,4 +1447,5 @@ static void mix_block(int32_t *out, uint32_t n)
         out[2u * i] = l;
         out[2u * i + 1u] = r;
     }
+    prf_t[3] += C1_CLOCK() - tp2;
 }

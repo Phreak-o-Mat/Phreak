@@ -369,13 +369,13 @@ static void menu_row(uint32_t k, uint32_t row)
  * tabs: from INFO_Y), the selected look on none; OCT- back to the tabs, HOME closes */
 #define INFO_Y 32
 #if FELUCCA_CPU2
-#define INFO_N 5u                                      /* (Phreak: AUDIO, the render time: a check of CPU; CORE 2: does the
+#define INFO_N 6u                                      /* (Phreak: AUDIO, the render time: a check of CPU; CORE 2: does the
                                                         * second core run, and its load) */
 #else
-#define INFO_N 4u                                      /* (Phreak: AUDIO, the render time: a check of CPU) */
+#define INFO_N 5u                                      /* (Phreak: AUDIO, the render time: a check of CPU) */
 #endif
 #define INFO_CPU_MS 500u
-static struct { uint8_t cpu, tmove, c2; uint32_t t, us, max, halves, tk, c1t, c1k; } info;
+static struct { uint8_t cpu, tmove, c2, pv, pw, pf; uint32_t t, us, max, halves, tk, c1t, c1k, pk, pt[4]; } info;
 static uint32_t info_usb(void)                         /* 0 OFF, 1 WAIT, 2 BUS, 3 ENUM, 4 MIDI */
 {
     return !usb.up ? 0u : usb.config ? 4u : usb.setups ? 3u : usb.sof_seen ? 2u : 1u;
@@ -390,6 +390,16 @@ static uint32_t info_sig(void)
         info.halves = audio_stat_n;
         info.tmove = fm1_ticks() != info.tk;            /* (Phreak: TIMER4, the render's clock, counting?) */
         info.tk = fm1_ticks();
+        {   /* (Phreak) CORE 1: where this core's audio time went since the last reading (fx.c prf_t), in % */
+            uint32_t k = fm1_ticks(), span = k - info.pk, d[3], j;
+            for (j = 0; j < 3u; j++) {
+                uint32_t w = prf_t[j];
+                d[j] = span ? (uint32_t)((uint64_t)(w - info.pt[j]) * 100u / span) : 0u;
+                d[j] = d[j] > 99u ? 99u : d[j];
+                info.pt[j] = w;
+            }
+            info.pv = (uint8_t)d[0], info.pw = (uint8_t)d[1], info.pf = (uint8_t)d[2], info.pk = k;
+        }
 #if FELUCCA_CPU2
         {   /* CORE 2: 255 OFF (MENU), 254 set but not running (restart, or it stopped), else its load in %: its time at
              * work over the time since the last reading (as CPU's for this core) */
@@ -400,11 +410,15 @@ static uint32_t info_sig(void)
         }
 #endif
     }
-    return info.c2 * 4099u + info.cpu * 7u + info_usb() * 131u + info.us * 977u + info.max * 31u + info.halves * 13u + info.tmove * 3u + 1u;
+    return info.c2 * 4099u + info.pv * 8191u + info.pw * 1021u + info.pf * 509u + info.cpu * 7u + info_usb() * 131u + info.us * 977u + info.max * 31u + info.halves * 13u + info.tmove * 3u + 1u;
 }
 static void info_rows(void)                            /* (in screen rows: cv_oy set by the caller) */
 {
-    static const char *const LBL[5] = {"FIRMWARE", "USB", "CPU", "AUDIO", "CORE 2"};
+    #if FELUCCA_CPU2
+    static const char *const LBL[INFO_N] = {"FIRMWARE", "USB", "CPU", "AUDIO", "CORE 1", "CORE 2"};
+#else
+    static const char *const LBL[INFO_N] = {"FIRMWARE", "USB", "CPU", "AUDIO", "CORE 1"};
+#endif
     static const char *const USB_N[5] = {"OFF", "WAIT", "BUS", "ENUM", "MIDI"};
     int32_t h = menu_large() ? 28 : 24;
     uint32_t k;
@@ -425,7 +439,16 @@ static void info_rows(void)                            /* (in screen rows: cv_oy
             continue;
         }
 #endif
-        if (k == 4u) {                                 /* (Phreak) CORE 2: OFF / NOT RUNNING / its load */
+        if (k == 4u) {                                 /* (Phreak) CORE 1: its time: voices, waiting, FX (of CPU's) */
+            char a[32];
+            str_cpy(a, "VOX ", sizeof a);
+            fmt_int(a + str_len(a), info.pv);
+            str_cpy(a + str_len(a), " WAIT ", 7);
+            fmt_int(a + str_len(a), info.pw);
+            str_cpy(a + str_len(a), " FX ", 5);
+            fmt_int(a + str_len(a), info.pf);
+            cv_text_r(MR_VR, vy, &AF_S, a, T_THEME, T_SURF);
+        } else if (k == 5u) {                          /* (Phreak) CORE 2: OFF / NOT RUNNING / its load */
             char a[12];
             if (info.c2 >= 254u)
                 str_cpy(a, info.c2 == 255u ? "OFF" : "NOT RUNNING", sizeof a);
