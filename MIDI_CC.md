@@ -96,11 +96,11 @@ Each track listens and sends on its own channel (default: track 1–4 on channel
 | 81 | DELAY FDBK |
 | 82 | DELAY COLOR |
 | 83 | DELAY MIX |
-| 84 | DLY 2 MODE (MONO / PING) |
+| 84 | DLY 2 MODE (MONO / PING / WIDE / RAND) |
 | 85 | DLY 2 LOCUT |
 | 86 | DLY 2 SAT |
 | 87 | DLY 2 WOW |
-| 88 | REVERB TYPE (ROOM / PLATE / HALL / SHIMR / ROOM2) |
+| 88 | REVERB TYPE (ROOM / ROOM2 / PLATE / HALL / SHIMR) |
 | 89 | REVERB SIZE |
 | 90 | REVERB DAMP |
 | 3 | REVERB LEVEL |

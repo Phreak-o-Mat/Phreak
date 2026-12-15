@@ -76,14 +76,15 @@ static const page_t *ly_page(uint32_t l) { return l == LAYER_SCL ? &LY_SCL : l =
 #define LY_OPEN 2u                     /* ui.ly_t0: the map opened (no tap any more) */
 #define LY_COMBO 4u                    /* .. by a combo */
 #define LY_DEAD 8u                     /* .. pressed where there is no layer: does nothing */
-#define LY_ENG_KEYS ((uint32_t)(NENG_SHOWN - 4 * FELUCCA_STAB))   /* EDIT: white keys for the engines before STAB (STAB CMPLX TDRUM KICK: last
+#define LY_ENG_KEYS ((uint32_t)NENG_SHOWN)   /* (Phreak: all, in ENGINE_ORDER from F3: STAB .. NOISE F3 .. F4, INIT G4,
+                                        * CLEAN A4) */   /* EDIT: white keys for the engines before STAB (STAB CMPLX TDRUM KICK: last
                                         * in engines.c ENGINE_ORDER, picked with PRESETS' ENG knob), so INIT and CLEAN INIT
                                         * follow them: 6 engines from F3, INIT E4, CLEAN F4; Phreak's four: G4 .. C5) */
 #define LY_INIT LY_ENG_KEYS            /* .. INIT, the white key after them */
 #define LY_CLEAN (LY_INIT + 1u)         /* .. and CLEAN INIT's, the next (1.5.5, #190: F5) */
 typedef char ly_init_fits[LY_CLEAN < 16u ? 1 : -1];   /* (a white key: F3 .. G5) */
 #define LY_PHR (LY_CLEAN + 1u)          /* (Phreak) STAB CMPLX TDRUM KICK: the white keys after CLEAN INIT (G4 A4 B4 C5) */
-#define LY_NPHR ((uint32_t)(4 * FELUCCA_STAB))
+#define LY_NPHR 0u                     /* (Phreak: none apart any more) */
 typedef char ly_phr_fits[LY_PHR + LY_NPHR <= 16u ? 1 : -1];
 /* EDIT layer: white key p's engine (its PRESETS order index), or -1: INIT, CLEAN INIT or nothing */
 static int32_t ly_eng(uint32_t p)

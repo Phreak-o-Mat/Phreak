@@ -59,7 +59,7 @@ static const struct { const char *title, *hint; } HELP_PAGE[] = {
     {"ARP 2", "[K3]HOLD[K4]ORDER[ARP]ARP"},   /* (1.8: as its card) */
     {"STEP", "[REC]WRITE[K1]STEP[SEQ]DETAIL"},   /* (1.5.1: SEQ to DETAIL; 1.8: the keys write once armed) */
     {"DETAIL", "[PRESETS]STEP[K1]CHANCE, 1:4, FILL"},   /* (1.5.5: the conditions past 100 %) */
-    {"DLY 2", "[K1]PING PONG[K3]SAT: RUNAWAY"},   /* (Phreak: the dub delay) */
+    {"DLY 2", "[K1]PING WIDE RAND[K3]SAT: RUNAWAY"},   /* (Phreak: the dub delay) */
     {"REVERB 2", "[K1]PRE-DELAY[K3]FREEZE: HOLD"},   /* (Phreak: the reverb) */
     {"AUTOMATION", "[K1]ROW[OCT+]DO[EDIT]DELETE"},
     {"CHORD 2", "[K1]DETUNE THE TONES[SCL]PAGES"},   /* (Phreak: the chord tones' detune) */

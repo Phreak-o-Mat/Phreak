@@ -246,10 +246,13 @@ static const uint8_t MIDI_CC_MORE[][3] = {             /* {cc, kind, id} */
 #define MCC_E0 16u                                      /* EDIT 1..16: CC16..31 */
 static int32_t mcc_scale_in(const param_desc_t *d, uint32_t value)
 {
-    return d->min + ((int32_t)value * (d->max - d->min) + 63) / 127;
+    int32_t v = d->min + ((int32_t)value * (d->max - d->min) + 63) / 127;
+    return d->names == N_RTYPE ? RTYPE_ORDER[v - d->min] + d->min : v;   /* (Phreak) the reverbs as the knob steps them */
 }
 static uint32_t mcc_scale_out(const param_desc_t *d, int32_t v)
 {
+    if (d->names == N_RTYPE)
+        v = enum_rank(d, v);
     return d->max > d->min ? (uint32_t)clamp(((v - d->min) * 127 + (d->max - d->min) / 2) / (d->max - d->min), 0, 127) : 0u;
 }
 /* a CC sets parameter id of track t as a knob would: 0..127 over its range */

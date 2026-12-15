@@ -1372,8 +1372,8 @@ static int test_categories(void)
     turn(EN_K4, 1);
     turn(EN_K4, 1);
     pos = preset_pos(&total);
-    for (n = 0, e = 0; e < NENGINES; e++)
-        for (k = 0; eng_ok(e) && k < preset_shown(e); k++)
+    for (n = 0, i = 0; i < NENG_SHOWN; i++)               /* (the engines listed: Phreak hides FM6 PHASE) */
+        for (e = eng_vis(i), k = 0; k < preset_shown(e); k++)
             n += preset_cat(e, k) == CAT_BASS;
     bad += check("  KNOB 4: ALL, FAV, then BASS: the list holds the factory basses only, the sound not loaded",
                  list_mode() == 2u && str_eq(list_name(list_mode()), "BASS") && !favorites.filter && ui_lcat == CAT_BASS &&
@@ -2871,28 +2871,30 @@ static int test_layer(void)
     key_up(white(14)); btn_up(B_FX); frame();
     bad += check("FX + G4 / A4: OCT UP / OCT DN held, silent, no MIDI; KNOB 4 turns; B4 FLANGER, D5 REV THROW, F5 nothing; FX let go: K4 0",
                  ok && !perf_held && !ui.layer && !perf_k[3] && mo_w == mo);
-    /* REVERB > TYPE (FX family, global): ROOM / PLATE / HALL / SHIMR / ROOM2 on KNOB 1 (HALL at power-on since 1.2), kept by a
+    /* REVERB > TYPE (FX family, global): ROOM / ROOM2 / PLATE / HALL / SHIMR on KNOB 1 (HALL at power-on since 1.2), kept by a
      * project */
     ui_power_on();
     go_title("REVERB");
     ok = cur_page()->fam == FAM_GLO && cur_page()->id[0] == G_RTYPE && cur_page()->id[1] == G_RSIZE &&
          cur_page()->id[2] == G_RDAMP && song.g[G_RTYPE] == 2 && str_eq(GP[G_RTYPE].names[2], "HALL");
-    turn(EN_K1, -2);
+    turn(EN_K1, -3);                                    /* (Phreak: shown ROOM ROOM2 PLATE HALL SHIMR, stored 0 4 1 2 3) */
     ok &= song.g[G_RTYPE] == 0 && str_eq(GP[G_RTYPE].names[song.g[G_RTYPE]], "ROOM");
+    turn(EN_K1, 1);
+    ok &= song.g[G_RTYPE] == 4 && str_eq(GP[G_RTYPE].names[4], "ROOM2");
     turn(EN_K1, 1);
     ok &= song.g[G_RTYPE] == 1 && str_eq(GP[G_RTYPE].names[song.g[G_RTYPE]], "PLATE");
     turn(EN_K1, 5);
-    ok &= song.g[G_RTYPE] == 4 && str_eq(GP[G_RTYPE].names[4], "ROOM2") && str_eq(GP[G_RTYPE].names[3], "SHIMR");
-    turn(EN_K1, -2);
+    ok &= song.g[G_RTYPE] == 3 && str_eq(GP[G_RTYPE].names[3], "SHIMR");
+    turn(EN_K1, -1);
     ok &= song.g[G_RTYPE] == 2;
     turn(EN_K1, -1);
     ok &= song.g[G_RTYPE] == 1;
     song.playing = 0;
     project_save(2);
     turn(EN_K1, -1);
-    ok &= song.g[G_RTYPE] == 0;
+    ok &= song.g[G_RTYPE] == 4;
     project_load(2);
-    bad += check("REVERB page: TYPE HALL (power-on) / ROOM / PLATE / SHIMR on KNOB 1 (SIZE, DAMP beside it); a project keeps PLATE",
+    bad += check("REVERB page: TYPE HALL (power-on), the knob ROOM ROOM2 PLATE HALL SHIMR (SIZE, DAMP beside it); a project keeps PLATE",
                  ok && song.g[G_RTYPE] == 1);
     go_title("CHORUS");
     bad += check("  CHORUS page: CRT CDP", cur_page()->fam == FAM_GLO && cur_page()->id[0] == G_CRATE &&
@@ -3424,17 +3426,17 @@ static int test_quick_layers(void)
     my_steps(TSEL); TSEL->p[P_SLCR] = SL_STUT; song.playing = 1;
     before = *TSEL;
     sync_reload = 0;
-    lay_combo(B_EDIT, white(eng_rank(2)));             /* (the keys: the engines one can pick, engines.c eng_vis) */
-    ok = TSEL->eng_req == 2u && TSEL->preset == 0u && ui.layer == LAYER_EDIT && sync_reload && !gates();
-    key_up(white(eng_rank(2))); frame();
+    lay_combo(B_EDIT, white(eng_rank(3)));             /* (the keys: the engines one can pick, engines.c eng_vis) */
+    ok = TSEL->eng_req == 3u && TSEL->preset == 0u && ui.layer == LAYER_EDIT && sync_reload && !gates();
+    key_up(white(eng_rank(3))); frame();
     key_down(white(1)); key_up(white(1)); frame();
-    ok &= TSEL->eng_req == ENGI_FM6;                    /* (G3: FM6, second in ENGINE_ORDER) */
+    ok &= TSEL->eng_req == eng_vis(1);                  /* (G3: the second in ENGINE_ORDER; Phreak: CMPLX) */
     key_down(white(LY_INIT - 1u)); key_up(white(LY_INIT - 1u)); frame();
-    ok &= TSEL->eng_req == ENGI_DRUM;                   /* (the last key: DRUM; ADPCM, after it, has none) */
+    ok &= TSEL->eng_req == 11u;                         /* (the last key: NOISE, Phreak) */
     ok &= !memcmp(TSEL->step, before.step, sizeof before.step) && TSEL->p[P_SLEN] == before.p[P_SLEN] &&
           TSEL->p[P_SLCR] == SL_STUT;
     btn_up(B_EDIT); frame();
-    bad += check("EDIT + white key n: the n-th engine shown (FM6 2nd, DRUM last), while playing; steps, LEN, SLICER stay", ok);
+    bad += check("EDIT + white key n: the n-th engine shown (Phreak: STAB first, NOISE last), while playing; steps, LEN, SLICER stay", ok);
     hold(B_SAVE);
     bad += check("  SAVE held: UNDO back to before the layer's loads, the steps untouched",
                  TSEL->eng_req == 0u && TSEL->preset == before.preset && !memcmp(TSEL->step, before.step, sizeof before.step));
@@ -3447,20 +3449,8 @@ static int test_quick_layers(void)
         ok &= eng_ok(TSEL->eng_req);
     }
     btn_up(B_EDIT); frame();
-    bad += check("  the first 13 engines in PRESETS order have their white keys from F3 (ADPCM, the 14th, only with ENG; never DIGITAL)",
-                 ok && a == LY_INIT && LY_INIT == NENG_SHOWN - 4 * FELUCCA_STAB);
-    {   /* (Phreak) STAB CMPLX TDRUM KICK on the white keys after CLEAN INIT: G4 A4 B4 C5 */
-        static const char *const PHN[4] = {"STAB", "CMPLX", "TDRUM", "KICK"};
-        uint32_t pk = 1;
-        btn_down(B_EDIT); frames(480);
-        for (i = 0; i < 4u; i++) {
-            key_down(white(LY_CLEAN + 1u + i)); key_up(white(LY_CLEAN + 1u + i)); frame();
-            pk &= !strcmp(ENGINES[TSEL->eng_req % NENGINES]->name, PHN[i]) && ui.confirm == 0;
-        }
-        btn_up(B_EDIT); frame();
-        bad += check("  (Phreak) STAB CMPLX TDRUM KICK on G4 A4 B4 C5 in the EDIT layer", pk && LY_CLEAN + 1u == 8u);
-        set_engine_of(TSEL, 0);
-    }
+    bad += check("  every engine in PRESETS order has its white key from F3 (Phreak: STAB .. NOISE on F3 .. C4; never DIGITAL)",
+                 ok && a == LY_INIT && LY_INIT == NENG_SHOWN);
     set_engine_of(TSEL, 0);
     lay_combo(B_EDIT, white(eng_rank(3))); key_up(white(eng_rank(3))); frame();
     turn(EN_K2, 1);
@@ -3532,6 +3522,7 @@ static int test_bughunt_ui(void)
     bad += check("REC in the OVERWRITE? dialog does nothing; OCT+ then opens NAME", ok && name_on());
     {   /* 2: UNDO of a sound load on an FM6 track: the track's own (edited) patch, not PTCH's factory one */
         uint8_t mine[FP_SIZE + 1u], next[FP_SIZE + 1u];
+        uint32_t eb;
         ui_power_on();
         track_select(1); frame();
         undo_depth++; set_engine_of(TSEL, ENGI_FM6); undo_depth--;   /* (no undo copy of this) */
@@ -3540,15 +3531,16 @@ static int test_bughunt_ui(void)
         mine[0] ^= 0x15; mine[5] ^= 0x22; mine[40] ^= 0x07;   /* an edited patch (the editor, a project) */
         fm6_set_patch(1, mine);
         memcpy(mine, fm6_patch[1], FP_SIZE);
-        turn(EN_PRESET, 1);                             /* browse one sound */
+        turn(EN_PRESET, 1);                             /* browse one sound (Phreak: FM6 not listed: another engine's) */
         memcpy(next, fm6_patch[1], FP_SIZE);
+        eb = TSEL->eng_req;
         hold(B_SAVE);                                   /* UNDO */
         frame();
         ok = TSEL->eng_req == ENGI_FM6 && !memcmp(mine, fm6_patch[1], FP_SIZE);
         hold(B_SAVE);                                   /* REDO */
         frame();
         bad += check("UNDO of a sound load on FM6: the track's edited patch back; REDO: the load's",
-                     ok && memcmp(mine, next, FP_SIZE) && !memcmp(next, fm6_patch[1], FP_SIZE));
+                     ok && TSEL->eng_req == eb && (eb != ENGI_FM6 || (memcmp(mine, next, FP_SIZE) && !memcmp(next, fm6_patch[1], FP_SIZE))));
         hold(B_SAVE); frame();                          /* (the edited patch again) */
         btn_down(B_EDIT); frames(500);                  /* EDIT layer: another engine, then OCT- */
         turn(EN_K1, 1);
@@ -4267,7 +4259,7 @@ static int test_bughunt_ui2(void)
         bad += check("piano roll: the C-1 label stays inside the panel (every palette)", !out);
     }
     {   /* 7. EDIT: INIT is drawn in the cell after the engines, and that cell's white key is the one that inits */
-        uint32_t p, ok = LY_INIT == 6u && LY_CLEAN < 16u;   /* (layer_edit: INIT where it was before 1.8) */
+        uint32_t p, ok = LY_INIT == (uint32_t)NENG_SHOWN && LY_CLEAN < 16u;   /* (layer_edit: INIT after the engines; Phreak: G4) */
         for (p = LY_INIT; p < 16u; p++) {
             ui_power_on(); go_home(); frame();
             btn_down(B_EDIT); key_down(white(p)); frame(); frames(50);
@@ -4366,7 +4358,9 @@ static int test_fm4_retired(void)
         if (e < NENGINES)
             seen |= 1u << e;
     }
-    bad += check("PRESETS: the list holds every engine's presets but the removed ones'", seen == all && NENG_SHOWN == NENGINES - 7u);
+    all &= ~(1u << ENGI_FM6) & ~(1u << 2);              /* (Phreak: FM6 and PHASE no longer listed) */
+    bad += check("PRESETS: the list holds every engine's presets but the removed ones' (Phreak: and FM6 PHASE)",
+                 seen == all && NENG_SHOWN == NENGINES - 9u);
     go_page(GR_BROWSE);
     set_engine_of(TSEL, 0);
     for (i = 0, seen = 0; i < NENG_SHOWN; i++) {
@@ -4374,13 +4368,15 @@ static int test_fm4_retired(void)
         seen |= 1u << TSEL->eng_req;
     }
     bad += check("PRESETS KNOB 2: the engines in order, DIGITAL skipped, back to the first",
-                 seen == all && TSEL->eng_req == 0u && eng_step(0, 1) == ENGI_FM6 && eng_step(ENGI_FM6, 1) == 2u &&
-                 eng_step(ENGI_FM6, -1) == 0u &&
-                 eng_step(0, -1) == (FELUCCA_STAB ? ENGI_KICK : ENGI_DRUM));
+                 seen == all && TSEL->eng_req == 0u && eng_step(0, 1) == 3u && eng_step(3u, -1) == 0u &&
+                 eng_step(ENGI_DRUM, 1) == 11u && eng_step(11u, 1) == (FELUCCA_STAB ? ENGI_STAB : 0u) &&
+                 eng_step(0, -1) == (FELUCCA_STAB ? ENGI_STAB + 1u : 11u));
     {   /* the display order (engines.c ENGINE_ORDER): every engine one can pick once; the PRESETS list follows it */
-        static const char *const ORDER[] = {"ANALOG", "FM6", "PHASE", "LOFI", "NOISE", "DRUM",
+        static const char *const ORDER[] = {   /* (Phreak) */
 #if FELUCCA_STAB
-                                            "STAB", "CMPLX", "TDRUM", "KICK",
+                                            "STAB", "CMPLX", "ANALOG", "LOFI", "KICK", "TDRUM", "DRUM", "NOISE",
+#else
+                                            "ANALOG", "LOFI", "DRUM", "NOISE",
 #endif
         };
         uint32_t last = 0xFFu, r = 0, n = 0;
@@ -4397,7 +4393,7 @@ static int test_fm4_retired(void)
             last = e;
             r++;
         }
-        bad += check("engines shown ANALOG FM6 PHASE ... NOISE DRUM STAB CMPLX TDRUM KICK (ENGINE_ORDER); PRESETS lists them so",
+        bad += check("engines shown STAB CMPLX ANALOG LOFI KICK TDRUM DRUM NOISE (ENGINE_ORDER); PRESETS lists them so",
                      ok && r == NENG_SHOWN);
     }
     /* preset numbers of engine 1 */
@@ -6987,7 +6983,7 @@ static int test_div_order(void)
             const param_desc_t *d;
             ui_power_on();
             ui.home = 0; ui.page = (uint8_t)id; page_entered();
-            if (!page_visible(id) || !(d = page_desc(cur_page(), c, &vp)) || !vp || !enum_order(d))
+            if (!page_visible(id) || !(d = page_desc(cur_page(), c, &vp)) || !vp || !enum_order(d) || d->names == N_RTYPE)
                 continue;
             found++;
             *vp = d->names != N_SLDIV ? 2 : 1;      /* 1/16 */
@@ -7177,9 +7173,9 @@ static int test_browse_no_pattern(void)
             }
         }
     }
-    if (!ok || loads < 200u || pat_hints <= 10u) printf("  ok %d loads %u hints %u\n", ok, loads, pat_hints);
+    if (!ok || loads < 150u || pat_hints <= 10u) printf("  ok %d loads %u hints %u\n", ok, loads, pat_hints);
     bad += check("#51 every sound browsed (HOME, PRESETS; stopped, playing): no step, ARP off, nothing held, no start",
-                 ok && loads >= 200u && pat_hints > 10u);
+                 ok && loads >= 150u && pat_hints > 10u);   /* (Phreak: fewer sounds listed) */
     return bad;
 }
 

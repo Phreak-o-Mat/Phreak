@@ -175,15 +175,15 @@ async function editorMock() {
   ok(!prefs.favorites[info.nengines][31] && !E.devicePresetRows(info, names, prefs).some((r) => r.user), "editor: erased slot disappears and loses star");
   {   /* the lists in the device's order (engines.c ENGINE_ORDER): FM6 second, DRUM last, "-" never; the numbers stay */
     const shown = E.engineOrder(info.engines).map((i) => info.engines[i]);
-    ok(shown.join() === "ANALOG,FM6,PHASE,LOFI,NOISE,DRUM,STAB,CMPLX,TDRUM,KICK" &&
-       E.engineOrder(info.engines)[1] === 12 && E.engineOrder(info.engines)[5] === 10,
-       "editor: engines listed FM6 second, DRUM then STAB CMPLX TDRUM KICK (indices kept)");
-    ok(E.engineOrder(["ANALOG", "X", "-", "DRUM", "FM6"]).join() === "0,4,3,1", "editor: an unknown engine follows the known ones");
+    ok(shown.join() === "STAB,CMPLX,ANALOG,LOFI,KICK,TDRUM,DRUM,NOISE" &&
+       E.engineOrder(info.engines)[0] === 13 && E.engineOrder(info.engines)[6] === 10,
+       "editor (Phreak): engines listed STAB CMPLX ANALOG LOFI KICK TDRUM DRUM NOISE, FM6 PHASE not (indices kept)");
+    ok(E.engineOrder(["ANALOG", "X", "-", "DRUM", "FM6"]).join() === "0,3,1", "editor: an unknown engine follows the known ones");
     m.state.favorites[10][0] = m.state.favorites[12][0] = true;
     await rq(E.req.uiSet(3, 0));
     prefs = await E.readDevicePreferences(rq, info, names, prefs);
     const rows = E.devicePresetRows(info, names, prefs).filter((r) => !r.user), eng = [...new Set(rows.map((r) => r.engine))];
-    ok(eng[0] === 0 && eng[1] === 12 && eng[eng.length - 1] === 16, "editor: device presets in the device's engine order");
+    ok(eng[0] === 13 && eng[1] === 14 && eng[eng.length - 1] === 11, "editor: device presets in the device's engine order");
   }
   const none = await E.readDevicePreferences(() => { throw new Error("unexpected request"); }, { uiCaps: 0 }, []);
   ok(none === null, "editor: old firmware receives no unsupported preference requests");
@@ -318,7 +318,7 @@ async function editorMock() {
   {
     /* Phreak: the dub delay, globals 27..30 appended (GLO > DLY 2): MODE MONO / PING, LOCUT, SAT, WOW; all 0 by default */
     const d = await Promise.all([27, 28, 29, 30].map(async (id) => E.parse[E.CMD.DESC](await rq(E.req.desc(1, id)))));
-    ok(d[0].label === "MODE" && eq(d[0].names, ["MONO", "PING"]) && d[1].label === "LOCUT" && d[2].label === "SAT" &&
+    ok(d[0].label === "MODE" && eq(d[0].names, ["MONO", "PING", "WIDE", "RAND"]) && d[1].label === "LOCUT" && d[2].label === "SAT" &&
        d[3].label === "WOW" && d.every((x) => x.def === 0),
       "editor: Phreak's dub delay (MODE LOCUT SAT WOW, global ids 27..30, all 0 by default)");
   }
@@ -380,8 +380,8 @@ function mockTables() {
     m0.stop();
     ok(dr.name === "DRUM" && dr.edit.slice(0, 8).map((d) => d.label).join() === "KIT,TUNE,TONE,DECY,SNAP,ACC,KICK,DRV" &&
        dr.edit.length === 16 && dr.edit.slice(8).every((d) => d.label === "-") &&
-       dr.presets.length === 4 && dr.presets.every((p) => p.pat === 12) && dr.presets[0].name === "DRUM KIT",
-       "editor: DRUM engine 10 (KIT TUNE TONE DECY SNAP ACC KICK DRV), four kits (1.5.6: DEEP TIGHT PERC) suggesting BEAT");
+       dr.presets.length === 1 && dr.presets.every((p) => p.pat === 12) && dr.presets[0].name === "DRUM KIT",
+       "editor: DRUM engine 10 (KIT TUNE TONE DECY SNAP ACC KICK DRV), one preset (Phreak: the kits with KIT) suggesting BEAT");
   }
   const dj = DESC;
   if (!existsSync(dj)) { console.log("editor: mock tables == firmware (no build/host/desc.json)        skip"); return; }
@@ -397,7 +397,7 @@ function mockTables() {
   cmp("GP length", T.GP.length, fw.GP.length);
   fw.GP.forEach((d, i) => cmp(`GP[${i}]`, T.GP[i] && norm(T.GP[i]), d));
   cmp("engines", T.ENG.map((e) => e.name), fw.ENG.map((e) => e.name));
-  cmp("engine order (ENGINE_ORDER)", E.ENGINE_ORDER.filter((n) => fw.ENG.some((e) => e.name === n)), fw.ORDER);
+  cmp("engine order (ENGINE_ORDER)", E.ENGINE_ORDER.filter((n) => fw.ENG.some((e) => e.name === n) && !["FM6", "PHASE"].includes(n)), fw.ORDER);
   fw.ENG.forEach((fe, i) => {
     const me = T.ENG[i];
     if (!me) return;

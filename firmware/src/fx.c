@@ -21,6 +21,8 @@ static struct {
     uint8_t rtype;                       /* the reverb model running (G_RTYPE: 0 ROOM, 1 PLATE, 2 HALL, 3 SHIMR, 4 ROOM2) */
     int32_t dly_hp;                      /* Phreak: the dub delay's low cut state (dly_dub) */
     uint32_t dly_ph;                     /* .. WOW's phase */
+    uint32_t dly_pc, dly_k, dly_rnd;     /* .. WIDE / RAND: samples into the echo, its number, the dice */
+    int32_t dly_pan, dly_pz;             /* .. its pan (Q15, -32767 left .. 32767 right), smoothed */
     uint8_t dside;                       /* .. PING this block: dly_side to mix (dly_side_mix) */
 } fx;
 static int32_t dly_side[CTL];            /* (Phreak) PING: the delay's left minus right, as rev_side */
@@ -146,6 +148,7 @@ static void track_dist(track_t *t, int32_t *b, uint32_t n)
  * get quieter instead of crushed. */
 #define LIM_T 18000
 static int32_t lim_env = LIM_T;
+static volatile uint32_t beat_pos, beat_n;      /* (seq.c's: the song's place in the bar; declared here for dly_dub) */
 static uint8_t lim_hold;          /* (Phreak) DUCK pulling the others down: the limiter holds its gain (fx.c duck_tick) */
 /* MENU > USB LEVEL FIXED (for #42: record over USB with the speaker turned down): the mix goes to master_out at the
  * full MASTER level, USB audio takes that (audio.c uac_tap), and only then does MASTER scale what the DAC gets
@@ -705,7 +708,9 @@ static __attribute__((noinline)) void rev_switch(const int32_t *rev_in, int32_t 
 /* DUB DELAY (Phreak; GLO > DLY 2, after the browser prototype): the tempo delay with
  *   MODE   MONO as before, or PING: the echoes left, right, left, .. (one line, two taps: TIME to the left, 2 x TIME to
  *          the right, the loop fed from the second; the loop's gain FDBK^2, the right tap's FDBK: each echo FDBK of the
- *          one before, as MONO). 2 x TIME past the line (1.49 s): MONO;
+ *          one before, as MONO). 2 x TIME past the line (1.49 s): MONO. WIDE: MONO's loop, each echo panned left /
+ *          right by turns but each time as wide as a slow turn says (40 .. 100 %); RAND: each echo somewhere new
+ *          (Phreak, 0.9.165). Their pan moves smoothly (~3 ms), counted in echoes of TIME from the line's start;
  *   LOCUT  a one-pole low cut in the loop after COLR's low-pass (0: ~20 Hz, no DC .. ~1.2 kHz): the repeats thin out;
  *   SAT    the loop through tanh driven x1 .. x4 (level kept for small signals): the repeats grit up and are held
  *          at full scale, so FDBK past 100 (to x1.12) runs away and stays there (the dub wash), never clips hard;
@@ -714,13 +719,16 @@ static __attribute__((noinline)) void rev_switch(const int32_t *rev_in, int32_t 
 static __attribute__((noinline)) void dly_dub(const int32_t *in, int32_t *wet, uint32_t n, uint32_t dl, int32_t fb,
                                               int32_t dmix)
 {
-    uint32_t i, ping = song.g[G_DMODE] && 2u * dl + 200u < DLY_LEN;
+    uint32_t i, mode = (uint32_t)song.g[G_DMODE], ping = mode == 1u && 2u * dl + 200u < DLY_LEN, pan = mode >= 2u;
     int32_t col = 2000 + song.g[G_DCOLOR] * 240, lc = song.g[G_DLOCUT], hpc = 93 + lc * lc * 22 / 64;   /* ~20 Hz (no DC in the loop) .. ~1.2 kHz */
     int32_t d = 256 + song.g[G_DSAT] * 6, inv = (256 << 15) / d;   /* drive x1 .. x4 (Q8), its inverse (Q15) */
     int32_t loop = ping ? mulq15(fb, fb) : fb, wow = song.g[G_DWOW] * 132 / 127;   /* WOW: up to 132 samples */
     if (wow > (int32_t)(dl >> 1) - 2)
         wow = (int32_t)(dl >> 1) - 2;                  /* (a short TIME: the sweep stays inside it) */
     uint32_t winc = 58435u * CTL / n;                  /* (0.6 Hz at a 32-sample block: 2^32 * 0.6 / 44100) */
+    if (pan && song.playing)                           /* WIDE / RAND: a new place half way between the grid's echoes
+                                                        * (the song's bar position: the pan settles before they land) */
+        fx.dly_pc = (uint32_t)(((uint64_t)beat_n * beat_samples() + beat_pos + dl / 2u) % dl);
     for (i = 0; i < n; i++) {
         int32_t x1, x2 = 0, f, w;
         uint32_t r1;
@@ -754,10 +762,25 @@ static __attribute__((noinline)) void dly_dub(const int32_t *in, int32_t *wet, u
             int32_t r = mulq15(x2, fb);
             wet[i] += mulq15(x1 + r, dmix);
             dly_side[i] = mulq15(x1 - r, dmix);
+        } else if (pan) {                              /* WIDE / RAND: MONO's echo, panned (its mid as MONO's) */
+            if (++fx.dly_pc >= dl) {                   /* the next echo: its place */
+                fx.dly_pc = 0;
+                fx.dly_k++;
+                if (mode == 2u) {
+                    int32_t w = 13107 + mulq15(19660, osc_sine(fx.dly_k * 0x2A3D70A4u) / 2 + 16384);   /* 40 .. 100 % */
+                    fx.dly_pan = fx.dly_k & 1u ? w : -w;
+                } else {
+                    fx.dly_rnd = fx.dly_rnd * 1664525u + 1013904223u;
+                    fx.dly_pan = (int32_t)(fx.dly_rnd >> 16) - 32768;
+                }
+            }
+            fx.dly_pz += (fx.dly_pan - fx.dly_pz) >> 7;   /* (~3 ms) */
+            wet[i] += mulq15(x1 << 1, dmix);
+            dly_side[i] = mulq15(mulq15(x1 << 1, fx.dly_pz), dmix);
         } else
             wet[i] += mulq15(x1 << 1, dmix);
     }
-    fx.dside = (uint8_t)ping;
+    fx.dside = (uint8_t)(ping | pan);
 }
 static __attribute__((noinline)) void dly_side_mix(int32_t *l, int32_t *r, uint32_t n)
 {

@@ -31,7 +31,8 @@ typedef struct {
     uint8_t n, note[CHORD_MAX];  /* the chord sounding */
     uint8_t vel;                 /* (JIT: the waiting chord's) */
     uint32_t ph;                 /* the tick's phase (2^32: a tick; 0xFFFFFFFF: PLAY, the first at once) */
-    uint32_t wait;               /* JIT: samples until the chord comes (0: none waiting) */
+    uint32_t wait;               /* JIT, SWING: samples until the chord comes (0: none waiting) */
+    uint32_t tk;                 /* (Phreak) ticks since PLAY: SWING's place on the track's step grid */
     uint32_t rnd;                /* its xorshift */
     int32_t mean;                /* the last chord's mean pitch x 16 (VLEAD; 0: none) */
     int8_t deg;                  /* (JIT: the waiting chord's degree; -1: none) */
@@ -211,6 +212,7 @@ static void cg_tick(uint32_t k, uint32_t cyc)
         c->deg = -1;
     }
     c->wait = 0;
+    c->tk++;
     cgen_release(k);
     c->at = (uint8_t)((c->at + 1u) % len);
     if (!s[CG_LOCK] && cg_r16(c) >= (uint32_t)clamp(s[CG_DJVU], 0, 127) * 65535u / 127u * 98u / 100u)
@@ -222,6 +224,15 @@ static void cg_tick(uint32_t k, uint32_t cyc)
     c->vel = m[2] * 10u > 255u * 7u ? 127u : 89u;
     if (s[CG_JIT] > 0)
         c->wait = (uint32_t)((uint64_t)(cyc / 2u) * (uint32_t)s[CG_JIT] / 127u * cg_r16(c) >> 16);
+    {   /* (Phreak) SWING: a tick on an odd step of the grid comes as late as the sequencer's odd steps (core.h
+         * swing_step_len); up to 0.9.164 straight: off the swung drums by up to ~14 ms. The grid: 1/16, or the track's
+         * own DIV when finer */
+        uint32_t per = div_samples((uint32_t)trk[k].p[P_SDIV]), q16 = div_samples(2u);
+        per = per < q16 ? per : q16;
+        uint64_t pos = (uint64_t)(c->tk - 1u) * cyc;
+        if (per && track_swing(&trk[k]) && pos % per == 0u && (pos / per) & 1u)
+            c->wait += (uint32_t)(track_swing(&trk[k]) * (int32_t)per / 250);
+    }
     if (!c->wait) {
         cg_play(k, (uint32_t)c->deg, c->vel);
         c->deg = -1;
@@ -236,6 +247,7 @@ static void cgen_start(void)
         cgs[k].ph = 0xFFFFFFFFu;
         cgs[k].at = (uint8_t)(clamp(cg_set[k][CG_LEN], 1, (int32_t)CG_LOOP) - 1);
         cgs[k].wait = 0;
+        cgs[k].tk = 0;
         cgs[k].deg = -1;
         cgs[k].mean = 0;
     }

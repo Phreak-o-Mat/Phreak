@@ -51,6 +51,7 @@ static const engine_t ENG_GONE = {
 #include "eng_stab.c"            /* STAB: PM stabs and dub chords */
 #include "eng_cmplx.c"           /* CMPLX: a raw complex oscillator (MAIN, RATIO, OCT) */
 #include "eng_kick.c"            /* KICK: a dual-core resonator kick (and booms, toms, sub bass) */
+#include "eng_lofix.c"           /* (Phreak) LOFI with STAB's multimode filter */
 #endif
 
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
@@ -58,7 +59,11 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_ANALOG,                 /* 0 */
     &ENG_FM4_GONE,               /* 1: reserved (DIGITAL, retired: its sounds convert to FM6, fm4_convert.c) */
     &ENG_PHASE,                  /* 2 */
+#if FELUCCA_STAB
+    &ENG_LOFIX,                  /* 3: LOFI (Phreak: with the multimode filter, eng_lofix.c) */
+#else
     &ENG_LOFI,                   /* 3 */
+#endif
     &ENG_GONE,                   /* 4: reserved (SAMPLE, removed) */
     &ENG_GONE,                   /* 5: reserved (VOICE) */
     &ENG_GONE,                   /* 6: reserved (TRIO) */
@@ -117,15 +122,16 @@ static const preset_x_t *preset_x(uint32_t ei, uint32_t pi)
     return 0;
 }
 
+/* (Phreak) STAB CMPLX ANALOG LOFI KICK TDRUM DRUM NOISE; FM6 and PHASE no longer picked (a project's still plays them) */
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
-    0,                           /* ANALOG */
-    12,                          /* FM6 */
-    2, 3,                        /* PHASE LOFI */
-    11,                          /* NOISE */
-    10,                          /* DRUM */
 #if FELUCCA_STAB
-    ENGI_STAB, ENGI_STAB + 1, ENGI_TDRUM, ENGI_KICK,   /* STAB CMPLX TDRUM KICK: after the keyed ones too (PRESETS, its ENG knob) */
+    ENGI_STAB, ENGI_STAB + 1,    /* STAB CMPLX */
 #endif
+    0, 3,                        /* ANALOG LOFI */
+#if FELUCCA_STAB
+    ENGI_KICK, ENGI_TDRUM,       /* KICK TDRUM */
+#endif
+    10, 11,                      /* DRUM NOISE */
 };
 
 /* the engines one can pick (engine 1 only with FELUCCA_FM4), in ENGINE_ORDER: eng_ok(e), the n-th of them

@@ -267,8 +267,9 @@ TUNE (Gesamtstimmung ±50 Cent) liegt in MENU > AUDIO.
 - Auf **HOME**: **PRESETS** drehen.
 - **SAVE > PRESETS** (SAVE zweimal tippen): der Browser. KNOB 1 der Sound, KNOB 2 die Engine, KNOB 3 markiert einen
   Favoriten, KNOB 4 die Liste (ALL, FAV, BASS, LEAD, PAD, PLUCK, KEYS, DRUM, FX, OTHER).
-- **EDIT halten** (der EDIT-Layer): Die weißen Tasten wählen eine Engine: F3 ANALOG, G3 FM6, A3 PHASE, B3 LOFI,
-  C4 NOISE, D4 DRUM, dann E4 INIT, F4 CLEAN INIT, danach die von **Phreak**: G4 STAB, A4 CMPLX, B4 TDRUM, C5 KICK.
+- **EDIT halten** (der EDIT-Layer): Die weißen Tasten wählen eine Engine, in der Reihenfolge von PRESETS: F3 STAB,
+  G3 CMPLX, A3 ANALOG, B3 LOFI, C4 KICK, D4 TDRUM, E4 DRUM, F4 NOISE, dann G4 INIT, A4 CLEAN INIT. FM6 und PHASE
+  gibt es in Phreak nicht mehr zur Auswahl (alte Projekte spielen sie noch).
   KNOB 1 ENG, KNOB 2 die Sound-Nummer, KNOB 3 FAV. Auf einer DRUM-/TDRUM-Spur schalten die schwarzen Tasten die Lanes des Kits
   stumm.
 
@@ -323,6 +324,8 @@ sind 0–127, wenn nicht anders angegeben; ± heißt bipolar (−64 … +63).
 |---|---|
 | EDIT 1 (CHIP) | CHIP (4BIT, 4B/2, 8BIT, 1BIT, STEP), WAVE (PLS, TRI, SAW, NOIS, WRAM), DUTY, CRSH |
 | EDIT 2 (MOTN) | SWP (Sweep), VIB, ARP (OFF, OCT, MAJ, MIN), TONE |
+| EDIT 3 (FILTER) **Phreak** | CUTOFF, RESO, ENV, DRIVE: das Multimode-Filter von STAB |
+| EDIT 4 (F.ENV) **Phreak** | ATK, DEC, REL, TYPE (OFF, LP24, LP12, LP6, BP, HP); die LOFI-Presets haben OFF |
 
 ### NOISE – Rauschen und Texturen
 
@@ -668,7 +671,7 @@ nächste Slot. Nicht bei Kits.
 | ROOT, OCT | Grundton und seine Oktave |
 | SEQ | FREE: Slots werden nach DJVU neu gewürfelt; LOCK: Die Schleife bleibt |
 | VLEAD | Voice Leading: die Umkehrung, die am nächsten am vorigen Akkord liegt (weiche Wechsel) |
-| JIT | Akkorde zufällig bis zu einem halben Takt-Tick später (lockeres Timing) |
+| JIT | Akkorde zufällig bis zu einem halben Takt-Tick später (lockeres Timing). SWING der Spur (und der globale) gilt wie beim Sequencer: Akkorde auf den ungeraden 16teln kommen genauso spät wie die geswingten Steps |
 
 **Auf jeder CHORD-GEN-Seite:** **OCT+** = ROLL (alle Slots neu würfeln und sperren), **OCT−** = LOCK / FREE.
 **ROTATE:** In SEQ TOOLS mit G4 / A4 (CHORDS < >, siehe dort) oder auf der CHORD-GEN-Seite: OCT− halten und OCT+ drücken verschiebt die Schleife (die ersten LEN Slots) um einen Schritt nach hinten:
@@ -703,13 +706,13 @@ INS C LEVEL und INSERT 2 MIX.
 | Seite | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 |---|---|---|---|---|
 | DLY | TIME (1/4 … 4BAR, punktiert, Triolen) | FDBK (0–120) | COLR | MIX |
-| DLY 2 **Phreak** | MODE (MONO, PING) | LOCUT | SAT | WOW |
-| REVERB | TYPE (ROOM, PLATE **Phreak**, HALL, SHIMR **Phreak**, ROOM2 **Phreak**) | SIZE | DAMP | LEVEL **Phreak** |
+| DLY 2 **Phreak** | MODE (MONO, PING, WIDE, RAND) | LOCUT | SAT | WOW |
+| REVERB | TYPE (ROOM, ROOM2 **Phreak**, PLATE **Phreak**, HALL, SHIMR **Phreak**) | SIZE | DAMP | LEVEL **Phreak** |
 | REVERB 2 **Phreak** | PRE | MOD | FREEZE (OFF/ON) | – |
 | CHORUS | CRT (Rate) | CDP (Tiefe) | – | – |
 
 **Dub Delay (Phreak):**
-- **PING** springt links / rechts.
+- **PING** springt links / rechts. **WIDE** springt auch abwechselnd, aber jedes Echo unterschiedlich weit außen (wandert). **RAND** setzt jedes Echo an eine zufällige Stelle im Stereobild.
 - **LOCUT** macht jede Wiederholung dünner.
 - **SAT** sättigt das Feedback.
 - **WOW** lässt das Band leiern.
@@ -781,8 +784,8 @@ Jede Taste setzt den Grundton; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
 
 ### EDIT halten
 
-F3 ANALOG · G3 FM6 · A3 PHASE · B3 LOFI · C4 NOISE · D4 DRUM · E4 INIT · F4 CLEAN INIT · G4 STAB · A4 CMPLX ·
-B4 TDRUM · C5 KICK; KNOB 1 ENG, KNOB 2 Sound-Nummer, KNOB 3 FAV. Schwarze Tasten (DRUM / TDRUM): Lane-Mutes.
+F3 STAB · G3 CMPLX · A3 ANALOG · B3 LOFI · C4 KICK · D4 TDRUM · E4 DRUM · F4 NOISE · G4 INIT · A4 CLEAN INIT;
+KNOB 1 ENG, KNOB 2 Sound-Nummer, KNOB 3 FAV. Schwarze Tasten (DRUM / TDRUM): Lane-Mutes.
 
 ### SEQ halten
 

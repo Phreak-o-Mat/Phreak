@@ -259,8 +259,9 @@ TUNE (master tuning ±50 cents) is in MENU > AUDIO.
 - On **HOME**: turn **PRESETS**.
 - **SAVE > PRESETS** (SAVE tapped twice): the browser. KNOB 1 the sound, KNOB 2 the engine, KNOB 3 marks a favourite,
   KNOB 4 the list (ALL, FAV, BASS, LEAD, PAD, PLUCK, KEYS, DRUM, FX, OTHER).
-- **EDIT held** (the EDIT layer): the white keys pick an engine: F3 ANALOG, G3 FM6, A3 PHASE, B3 LOFI, C4 NOISE,
-  D4 DRUM, then E4 INIT, F4 CLEAN INIT, then **Phreak's** G4 STAB, A4 CMPLX, B4 TDRUM, C5 KICK. KNOB 1 ENG, KNOB 2
+- **EDIT held** (the EDIT layer): the white keys pick an engine, in the PRESETS order: F3 STAB, G3 CMPLX, A3 ANALOG,
+  B3 LOFI, C4 KICK, D4 TDRUM, E4 DRUM, F4 NOISE, then G4 INIT, A4 CLEAN INIT (Phreak no longer offers FM6 and PHASE;
+  old projects still play them). KNOB 1 ENG, KNOB 2
   the sound number, KNOB 3 FAV. On a DRUM / TDRUM track the black keys mute the kit's lanes.
 
 A sound change keeps the track's steps. **SAVE held** undoes it.
@@ -314,6 +315,8 @@ unless stated; ± means bipolar (−64 … +63).
 |---|---|
 | EDIT 1 (CHIP) | CHIP (4BIT, 4B/2, 8BIT, 1BIT, STEP), WAVE (PLS, TRI, SAW, NOIS, WRAM), DUTY, CRSH |
 | EDIT 2 (MOTN) | SWP (sweep), VIB, ARP (OFF, OCT, MAJ, MIN), TONE |
+| EDIT 3 (FILTER) **Phreak** | CUTOFF, RESO, ENV, DRIVE: STAB's multimode filter |
+| EDIT 4 (F.ENV) **Phreak** | ATK, DEC, REL, TYPE (OFF, LP24, LP12, LP6, BP, HP); the LOFI presets have OFF |
 
 ### NOISE – noise and texture
 
@@ -652,7 +655,7 @@ slots, each with three random "dice" (trigger, pitch, accent). On every RATE tic
 | ROOT, OCT | The tonic and its octave |
 | SEQ | FREE: slots are thrown again by DJVU; LOCK: the loop stays |
 | VLEAD | Voice leading: the inversion closest to the chord before (smooth changes) |
-| JIT | Chords up to half a tick late, at random (loose timing) |
+| JIT | Chords up to half a tick late, at random (loose timing). The track's SWING (and the global one) applies as in the sequencer: chords on the odd 16ths come as late as the swung steps |
 
 **On any CHORD GEN page:** **OCT+** = ROLL (throw all slots again and lock), **OCT−** = LOCK / FREE.
 **ROTATE:** in SEQ TOOLS with G4 / A4 (CHORDS < >, see there) or on a CHORD GEN page: hold OCT− and press OCT+ to shift the loop (its first LEN slots) one step later: the last chord comes first.
@@ -686,13 +689,13 @@ LEVEL and INSERT 2 MIX.
 | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 |---|---|---|---|---|
 | DLY | TIME (1/4 … 4BAR, dotted, triplets) | FDBK (0–120) | COLR | MIX |
-| DLY 2 **Phreak** | MODE (MONO, PING) | LOCUT | SAT | WOW |
-| REVERB | TYPE (ROOM, PLATE **Phreak**, HALL, SHIMR **Phreak**, ROOM2 **Phreak**) | SIZE | DAMP | LEVEL **Phreak** |
+| DLY 2 **Phreak** | MODE (MONO, PING, WIDE, RAND) | LOCUT | SAT | WOW |
+| REVERB | TYPE (ROOM, ROOM2 **Phreak**, PLATE **Phreak**, HALL, SHIMR **Phreak**) | SIZE | DAMP | LEVEL **Phreak** |
 | REVERB 2 **Phreak** | PRE | MOD | FREEZE (OFF/ON) | – |
 | CHORUS | CRT (rate) | CDP (depth) | – | – |
 
 **Dub delay (Phreak):**
-- **PING** bounces left / right.
+- **PING** bounces left / right. **WIDE** alternates too, but each echo at a different width (it wanders). **RAND** puts each echo somewhere new in the stereo field.
 - **LOCUT** thins each repeat.
 - **SAT** saturates the feedback.
 - **WOW** adds tape pitch drift.
@@ -761,8 +764,8 @@ Any key sets the root; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
 
 ### EDIT held
 
-F3 ANALOG · G3 FM6 · A3 PHASE · B3 LOFI · C4 NOISE · D4 DRUM · E4 INIT · F4 CLEAN INIT · G4 STAB · A4 CMPLX ·
-B4 TDRUM · C5 KICK; KNOB 1 ENG, KNOB 2 sound number, KNOB 3 FAV. Black keys (DRUM / TDRUM): lane mutes.
+F3 STAB · G3 CMPLX · A3 ANALOG · B3 LOFI · C4 KICK · D4 TDRUM · E4 DRUM · F4 NOISE · G4 INIT · A4 CLEAN INIT;
+KNOB 1 ENG, KNOB 2 sound number, KNOB 3 FAV. Black keys (DRUM / TDRUM): lane mutes.
 
 ### SEQ held
 

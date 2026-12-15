@@ -265,6 +265,17 @@ int main(void)
         check("STAB / CMPLX: EDIT 3 FILTER (CUTOFF RESO ENV DRIVE), EDIT 4 F.ENV (ATK DEC REL TYPE); ANALOG none", ok);
     }
 
+    {   /* (Phreak) LOFI with the filter: its sounds TYPE OFF (as before); LP24 low takes the high end; HP the low end */
+        uint32_t lofi = eng_by_name("LOFI"), h0, h1, k, ok;
+        const preset_t *pr = ENGINES[lofi]->presets;
+        for (k = 0, ok = ENGINES[lofi]->edit[15].def == VF_OFF; k < ENGINES[lofi]->npresets; k++) ok &= pr[k].e[15] == 0;
+        play(lofi, VF_OFF, 0, 0, 0, 0); trk[0].p[P_E1] = RW_SAW; n = render(80); h0 = hf_share(640, n);
+        play(lofi, VF_LP24, 30, 60, 0, 0); trk[0].p[P_E1] = RW_SAW; n = render(80); h1 = hf_share(640, n);
+        printf("    LOFI SAW high end: TYPE OFF %u, LP24 CUT 30 RESO 60 %u; 4 pages %s %s\n", h0, h1,
+               ENGINES[lofi]->page_title[2], ENGINES[lofi]->page_title[3]);
+        check("LOFI: its sounds' filter OFF; LP24 takes the high end; pages FILTER and F.ENV",
+              ok && h1 * 4u < h0 && str_eq(ENGINES[lofi]->page_title[2], "FILTER"));
+    }
     {   /* (Phreak) STAB NOISE (EDIT 2, TONE's old place): NOISE 0 draws none (the factory sounds bit for bit: regress),
          * more NOISE more high end; after the release silent (the noise ends with the voice) */
         uint32_t h0, h1, k, act = 0;

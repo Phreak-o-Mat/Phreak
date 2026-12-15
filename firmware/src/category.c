@@ -25,7 +25,7 @@ static const char *const PRESET_CAT[16] = {
     "LKPLUU",                    /* 2 PHASE: BRASS, ORGAN, STRING, RESO, BELL, WIRE */
     "LBLLL",                     /* 3 LOFI: PULSE LD, WAVE BASS, ARP 8BIT, WAVE LEAD, STEP LEAD */
     "", "", "", "", "", "",      /* 4..9: removed in Phreak (SAMPLE VOICE TRIO WHEEL GRAIN PHYS) */
-    "DDDD",                      /* 10 DRUM: DRUM KIT; 1.5.6: DEEP KIT, TIGHT KIT, PERC KIT */
+    "D",                         /* 10 DRUM: DRUM KIT (Phreak: the kits with KIT; 1.5.6 had DEEP TIGHT PERC KIT too) */
     "FFFF",                      /* 11 NOISE: WIND, RAIN, ARCADE, METAL */
     "KUBLPUKU",                  /* 12 FM6: TINE EP, BELL, FM BASS, BRASS, PAD, MARIMBA, ORGAN, PLUCK */
 };

@@ -96,6 +96,29 @@ int main(void)
         printf("    each echo / the one before: %.3f %.3f (FDBK %.3f; COLR's low-pass dulls a little)\n", q1, q2, f);
         ck("  each echo FDBK of the one before (as MONO)", q1 > f * 0.8 && q1 < f * 1.1 && q2 > f * 0.8 && q2 < f * 1.1);
     }
+    {   /* (Phreak) WIDE / RAND: MONO's echoes (the mid as MONO's), each echo panned: WIDE left / right by turns at 40 ..
+         * 100 %, RAND each somewhere new; the pan settles between the echoes (the counter half way: as the song's grid) */
+        int32_t pk[2][4][2];
+        uint32_t md, e;
+        int ok = 1, alt = 1, differ = 0;
+        for (md = 2; md <= 3u; md++) {
+            reset_fx(); song.g[G_DMODE] = (int16_t)md; fx.dly_pc = dl / 2u; fx.dly_k = 0; fx.dly_pan = fx.dly_pz = 0;
+            bus(src, 5u * dl + 2000u);
+            for (e = 0; e < 4u; e++) {
+                pk[md - 2u][e][0] = peak(L_, (e + 1u) * dl - 50, (e + 1u) * dl + 50, 0);
+                pk[md - 2u][e][1] = peak(R_, (e + 1u) * dl - 50, (e + 1u) * dl + 50, 0);
+            }
+            printf("    %s: echoes L/R %d/%d %d/%d %d/%d %d/%d\n", N_DMODE[md], pk[md - 2u][0][0], pk[md - 2u][0][1],
+                   pk[md - 2u][1][0], pk[md - 2u][1][1], pk[md - 2u][2][0], pk[md - 2u][2][1], pk[md - 2u][3][0], pk[md - 2u][3][1]);
+            ok &= fx.dside == 1u;
+        }
+        for (e = 0; e < 4u; e++) {
+            int s0 = pk[0][e][0] > pk[0][e][1], s1 = e ? pk[0][e - 1u][0] > pk[0][e - 1u][1] : !s0;
+            alt &= s0 != s1 && (pk[0][e][0] > 2 * pk[0][e][1] || pk[0][e][1] > 2 * pk[0][e][0]);
+            differ += abs(pk[1][e][0] - pk[1][e][1]) > (pk[1][e][0] + pk[1][e][1]) / 10;
+        }
+        ck("WIDE: each echo to the other side (2 x louder there); RAND: the echoes placed off centre", ok && alt && differ >= 3);
+    }
     reset_fx();
     bus(src, 2u * dl + 2000u);
     l1 = peak(L_, dl - 50, dl + 50, 0); r1 = peak(R_, dl - 50, dl + 50, 0);

@@ -282,6 +282,30 @@ int main(void)
         for (j = 0; j < nn; j++) trk_note_off(&trk[0], out[j]);
     }
 
+    {   /* (Phreak) SWING: the chords on the odd 16ths as late as the sequencer's odd steps (SWING 50 at 120 BPM: 1102
+         * samples); the even ones on the grid. Up to 0.9.164 straight */
+        uint32_t per = div_samples(2u), sw = 50u * per / 250u, b, g, at[9], m = 0, ok = 1;
+        fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_RATE] = 0; all_sound(0); cg_set[0][CG_LOCK] = 1;
+        song.g[G_SWING] = 50;
+        g = chord_last[0].gen;
+        play();                                         /* (its block: the first chord, at 0) */
+        if (chord_last[0].gen != g) { g = chord_last[0].gen; at[m++] = 0; }
+        for (b = 0; b < 2000u && m < 9u; b++) {
+            events_block(CTL);
+            if (chord_last[0].gen != g) { g = chord_last[0].gen; at[m++] = (b + 1u) * CTL; }
+        }
+        for (b = 1; b < m; b++) {
+            uint32_t want = (b & 1u) ? b * per + sw : b * per;
+            int32_t d = (int32_t)(at[b] - at[0]) - (int32_t)want;
+            ok &= d > -(int32_t)CTL * 2 && d < (int32_t)CTL * 2;
+        }
+        printf("    SWING 50: chord 1 at +%u samples (grid %u, swung %u), chord 2 at +%u (%u)\n", at[1] - at[0], per, per + sw,
+               at[2] - at[0], 2u * per);
+        ck("SWING: the chords on the odd 16ths as late as the swung steps, the even ones on the grid", m == 9u && ok);
+        stop();
+        song.g[G_SWING] = 0;
+    }
+
     printf(bad_cg ? "cgen tests FAILED\n" : "cgen tests passed\n");
     return bad_cg != 0;
 }
