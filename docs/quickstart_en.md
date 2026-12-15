@@ -13,7 +13,7 @@ Back up your FM-1 first. Build the package and install it (details in the manual
 
 ```
 cd ~/Phreak && git pull && ./build.sh
-python3 tools/fm1_install.py build/felucca.fwsc
+python3 tools/fm1_install.py build/phreak_*.fwsc
 ```
 
 At power-on the Phreak logo flies in; any button skips it.

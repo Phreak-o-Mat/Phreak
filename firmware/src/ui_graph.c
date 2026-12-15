@@ -894,6 +894,8 @@ static void graph_fenv(const track_t *t, uint16_t c)
 }
 #endif
 
+#include "ui_graph_phr.c"                         /* (Phreak) the pictures in the scope's place */
+
 /* Save-bank validity is expensive (CRC/import). Refresh it once per redraw or
  * twice per second, rather than parsing four projects on every UI frame. */
 static char graph_pname[NPROJ][13];                       /* .. and the slots' names ("" none) */
@@ -981,16 +983,34 @@ static uint32_t graph_signature(void)
     const page_t *pg = cur_page();
     const track_t *t = TSEL;
     uint32_t h = 2166136261u, i;
+#if FELUCCA_STAB
+    if (ui.home || pg->graph == GR_NONE) {           /* (Phreak) the pictures for the scope: the values, the level */
+        h ^= (uint32_t)ui.home * 0x9E37u + (uint32_t)(gp_level() >> 11) * 2654435761u;
+        for (i = 0; i < G_COUNT; i++)
+            h = (h ^ (uint32_t)song.g[i]) * 16777619u;
+        h = fnv(h, rack_lane[rack_ti(t)], sizeof rack_lane[0]) ^ rack_sel[rack_ti(t)] * 977u ^ drum_mute[rack_ti(t) % NPART] * 131u;
+        if (ui.home)
+            h ^= 0x5EEDu;
+    }
+    if (ui.home) {
+        for (i = 0; i < P_COUNT; i++)
+            h = (h ^ (uint32_t)t->p[i]) * 16777619u;
+        return h ^ (uint32_t)t->preset * 7u + TSEL->user * 257u + up_gen * 7919u + (uint32_t)(t - trk) * 31u + t->eng_req * 131u;
+    }
+#else
     if (ui.home)
         return h ^ (ui.frame / 2u);                  /* scope: redraw every other frame */
+#endif
     h ^= (uint32_t)pg->graph * 131u + TSEL->eng_req + song.sel * 7777u + ui.page * 1291u;
     if (strip_kind() == SK_TITLE)                    /* MENU > LARGE: the page's title (its engine, its number) */
         return h ^ 0x5A17u;
     if (pg->graph == GR_LFO && strip_kind() == SK_NONE)   /* Phreak: the LFO's dot moves */
         h ^= (uint32_t)(lfo_of_page(pg) ? t->lx[lfo_of_page(pg) - 1u].ph : t->lfo_ph) >> 25;
-    if ((pg->graph == GR_NONE || pg->graph == GR_ARP)
+    if (
 #if FELUCCA_STAB
-        && !fenv_page(pg, t)                         /* (F.ENV: its curve, redrawn when a value changes) */
+        pg->graph == GR_ARP                          /* (Phreak: the pictures on GR_NONE: their values, above) */
+#else
+        (pg->graph == GR_NONE || pg->graph == GR_ARP)
 #endif
        )
         h ^= ui.frame / 2u;
@@ -1755,14 +1775,22 @@ static void draw_graph(void)
         uint32_t k = strip_kind();
         cv_oy = k == SK_ADSR || k == SK_LFO ? 3 : 0;
         graph_ht = LG_H_GRAPH - 6;
+#if FELUCCA_STAB
+        if (k == SK_SCOPE) { cv_oy = 0; graph_sound_strip(t, c); }   /* (Phreak: the sound, not the scope) */
+#else
         if (k == SK_SCOPE) graph_scope(c);
+#endif
         else if (k == SK_ADSR) graph_adsr(t, c);
         else if (k == SK_LFO) graph_lfo(t, c);
         else graph_title();
         graph_ht = 100;
     } else if (ui.home) {
         cv_oy = 0;
+#if FELUCCA_STAB
+        graph_sound(t, c);                           /* (Phreak) the sound, its envelope, filter and sends */
+#else
         graph_scope(c);
+#endif
     } else {
         switch (pg->graph) {
         case GR_ADSR:
@@ -1840,7 +1868,11 @@ static void draw_graph(void)
 #if FELUCCA_STAB
             else if (fenv_page(pg, t)) graph_fenv(t, c);  /* EDIT 4 F.ENV (STAB, CMPLX): the cutoff's path */
 #endif
+#if FELUCCA_STAB
+            else graph_phreak(pg, t, c);              /* (Phreak) the sound, the filter, the rack, the FX */
+#else
             else { cv_oy = 0; graph_scope(c); }
+#endif
             break;
         }
     }

@@ -7510,7 +7510,7 @@ static uint16_t lg_px(int32_t x, int32_t y) { return swap16(host_screen[y * 240 
 static int lg_value_rows(uint32_t c)                    /* rows of card c's value band holding the value's colour */
 {
     int32_t x, y, n = 0;
-    for (y = Y_LABEL + 40; y < Y_LABEL + 76; y++)
+    for (y = Y_LABEL + 40; y < Y_LABEL + 76 && y < (int32_t)graph_y(); y++)   /* (the cards only: Phreak's pictures below them) */
         for (x = CARD_X(c); x < CARD_X(c) + CARD_W; x++)
             if (lg_px(x, y) == T_THEME) { n++; break; }
     return n;
@@ -8394,7 +8394,7 @@ static int test_home_tracks(void)
     ui_power_on();
     memcpy(before, favorites.prefs, 32);
     ok = ui_home_view == 0u && !home_tracks() && menu_get(MI_HOME) == 0u && menu_n(MI_HOME) == 3u &&
-         str_eq(MI_NAME[MI_HOME], "HOME") && str_eq(menu_vname(MI_HOME, 0), "SCOPE") &&
+         str_eq(MI_NAME[MI_HOME], "HOME") && str_eq(menu_vname(MI_HOME, 0), "SOUND") &&
          str_eq(menu_vname(MI_HOME, 1), "TRACKS") && str_eq(menu_vname(MI_HOME, 2), "LEVELS") &&   /* (1.5: LEVELS) */
          MI_TAB[MI_HOME] == MTAB_DISPLAY && MI_HOME < MI_VALUES;
     menu_put(MI_HOME, 1);

@@ -71,7 +71,7 @@ Original-Firmware und sichere deine Projekte und Sounds (die Web-App von Felucca
 ### Was du brauchst
 
 - Den FM-1, ein USB-C-**Daten**kabel, einen Rechner
-- Das Phreak-Paket `felucca.fwsc` (der Build behält den Dateinamen von Felucca), aus dem Quellcode gebaut wie in
+- Das Phreak-Paket `build/phreak_<Version>.fwsc` (z. B. `phreak_0.9.169.fwsc`; `felucca.fwsc` daneben ist dieselbe Datei), aus dem Quellcode gebaut wie in
   [BUILDING.md](../BUILDING.md) beschrieben:
 
 ```
@@ -83,14 +83,14 @@ cd ~/Phreak && git pull && ./build.sh
 Entweder über die Kommandozeile (braucht `pip3 install mido python-rtmidi`):
 
 ```
-python3 tools/fm1_install.py build/felucca.fwsc
+python3 tools/fm1_install.py build/phreak_*.fwsc
 python3 tools/fm1_install.py --info          # welche Firmware auf dem angeschlossenen FM-1 läuft
 ```
 
 oder mit einer lokalen Kopie des Web-Installers, geöffnet in Chrome oder Edge:
 
 ```
-python3 web/make_site.py build/felucca.fwsc dev /tmp/phreak-site
+python3 web/make_site.py build/phreak_*.fwsc dev /tmp/phreak-site
 cd /tmp/phreak-site && python3 -m http.server 8000
 # http://localhost:8000/webapp/installer/ öffnen
 ```
@@ -225,7 +225,7 @@ MENU > SYSTEM > HELP ON zeigt unten auf dem Display zu jeder Seite und jedem Lay
 
 ### HOME
 
-Die Startseite: gewählte Spur, ihr Sound, Transport und eine Ansicht (MENU > DISPLAY > HOME: SCOPE, TRACKS oder
+Die Startseite: gewählte Spur, ihr Sound, Transport und eine Ansicht (MENU > DISPLAY > HOME: SOUND, TRACKS oder
 LEVELS). **PRESETS** wechselt den Sound der Spur. **KNOB 1–4** sind die vier Hauptparameter der Engine (bei HOME
 LEVELS die Lautstärken von T1–T4):
 
@@ -241,6 +241,14 @@ LEVELS die Lautstärken von T1–T4):
 | **CMPLX** | INDEX | WAVE | FOLD | RING |
 | TDRUM | BD DEC | BD ATK | CH DEC | OH DEC |
 | **KICK** | FREQ | DEPTH | RESO | PUNCH |
+
+**Die Bild-Ansichten (statt Oszilloskop).** HOME SOUND zeigt den Sound der Spur groß: Engine, Kategorie, Name, daneben
+ein Pegelmeter und darunter drei Karten – AMP (die Hüllkurve), FILTER (die Filterkurve) und die vier FX-Sends (DST, CHO,
+DLY, REV). Auch die Seiten ohne eigene Grafik zeigen jetzt, was gerade wichtig ist: EDIT 3 FILTER und ANALOGs FILTER die
+Filterkurve (Typ, Cutoff, Resonanzspitze; dünn: wohin die Hüllkurve den Cutoff schiebt), eine RACK-Spur die acht Lanes
+als Pads (Maschine, Lautstärke als Linie, gewählte Lane hell, stummgeschaltete gedimmt) mit dem Decay der gewählten Lane,
+DLY / DLY 2 die Echos über zwei Takte (FDBK, bei PING / WIDE / RAND links und rechts), REVERB den Hall-Verlauf (PRE,
+SIZE, DAMP, FREEZE), CHORUS die zwei Stimmen. MENU > LARGE zeigt auf HOME den Namen und die Hüllkurve.
 
 **HOME halten** öffnet das MENÜ.
 
@@ -912,7 +920,7 @@ HOME schließt.
 
 | Reiter | Zeilen |
 |---|---|
-| DISPLAY | COLOR (Farbpalette), STYLE (FLAT, LINE), LARGE, ANIM (ON, OFF, IDLE), LEDS, SCREEN OFF, SCOPE (OUT, MIX), HOME (SCOPE, TRACKS, LEVELS) |
+| DISPLAY | COLOR (Farbpalette), STYLE (FLAT, LINE), LARGE, ANIM (ON, OFF, IDLE), LEDS, SCREEN OFF, SCOPE (OUT, MIX), HOME (SOUND, TRACKS, LEVELS) |
 | CONTROL | HOLD (Layer-Haltezeit), KNOB ACCEL, FX LATCH, BPM LOCK, SCALE LEDS, STEP PREVIEW, CHORD ENTRY (HOLD, ADD), SELECT (BPM, PAGE, MODW, VEL) |
 | AUDIO | SPEAKER EQ (FLAT, LOWCUT, BASS+), USB LEVEL (MASTER, FIXED), CLICK, CLICK LEVEL, COUNT-IN, TUNE |
 | MIDI | MIDI IN, T1–T4 CHANNEL, AUTO SELECT, SCREEN WAKE, LEARN CLEAR |

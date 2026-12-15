@@ -67,7 +67,7 @@ official firmware and back up your projects and sounds (Felucca's web app has a 
 ### What you need
 
 - The FM-1, a USB-C **data** cable, a computer
-- The Phreak package `felucca.fwsc` (the build keeps Felucca's file name), built from source as described in
+- The Phreak package `build/phreak_<version>.fwsc` (e.g. `phreak_0.9.169.fwsc`; `felucca.fwsc` beside it is the same file), built from source as described in
   [BUILDING.md](../BUILDING.md):
 
 ```
@@ -79,14 +79,14 @@ cd ~/Phreak && git pull && ./build.sh
 Either from the command line (needs `pip3 install mido python-rtmidi`):
 
 ```
-python3 tools/fm1_install.py build/felucca.fwsc
+python3 tools/fm1_install.py build/phreak_*.fwsc
 python3 tools/fm1_install.py --info          # which firmware the connected FM-1 runs
 ```
 
 or with a local copy of the web installer, opened in Chrome or Edge:
 
 ```
-python3 web/make_site.py build/felucca.fwsc dev /tmp/phreak-site
+python3 web/make_site.py build/phreak_*.fwsc dev /tmp/phreak-site
 cd /tmp/phreak-site && python3 -m http.server 8000
 # open http://localhost:8000/webapp/installer/
 ```
@@ -217,7 +217,7 @@ MENU > SYSTEM > HELP ON shows a short key hint for every page and layer at the b
 
 ### HOME
 
-The start page: the selected track, its sound, the transport and a view (MENU > DISPLAY > HOME: SCOPE, TRACKS or
+The start page: the selected track, its sound, the transport and a view (MENU > DISPLAY > HOME: SOUND, TRACKS or
 LEVELS). **PRESETS** changes the track's sound. **KNOB 1–4** are the engine's four main parameters (with HOME LEVELS
 the levels of T1–T4):
 
@@ -233,6 +233,14 @@ the levels of T1–T4):
 | **CMPLX** | INDEX | WAVE | FOLD | RING |
 | TDRUM | BD DEC | BD ATK | CH DEC | OH DEC |
 | **KICK** | FREQ | DEPTH | RESO | PUNCH |
+
+**The pictures (in place of the oscilloscope).** HOME SOUND shows the track's sound big: engine, category, name, a
+level meter beside it and three cards under it – AMP (the envelope), FILTER (the response) and the four FX sends (DST,
+CHO, DLY, REV). The pages without a chart of their own show what matters there: EDIT 3 FILTER and ANALOG's FILTER the
+response (type, cutoff, the resonance peak; thin: where the envelope takes the cutoff), a RACK track its eight lanes as
+pads (machine, level as a line, the selected lane lit, muted ones dim) with the selected lane's decay, DLY / DLY 2 the
+echoes over two bars (FDBK; PING / WIDE / RAND left and right), REVERB the tail (PRE, SIZE, DAMP, FREEZE), CHORUS its two
+voices. MENU > LARGE shows the name and the envelope on HOME.
 
 **HOME held** opens the MENU.
 
@@ -890,7 +898,7 @@ closes.
 
 | Tab | Rows |
 |---|---|
-| DISPLAY | COLOR (palette), STYLE (FLAT, LINE), LARGE, ANIM (ON, OFF, IDLE), LEDS, SCREEN OFF, SCOPE (OUT, MIX), HOME (SCOPE, TRACKS, LEVELS) |
+| DISPLAY | COLOR (palette), STYLE (FLAT, LINE), LARGE, ANIM (ON, OFF, IDLE), LEDS, SCREEN OFF, SCOPE (OUT, MIX), HOME (SOUND, TRACKS, LEVELS) |
 | CONTROL | HOLD (layer time), KNOB ACCEL, FX LATCH, BPM LOCK, SCALE LEDS, STEP PREVIEW, CHORD ENTRY (HOLD, ADD), SELECT (BPM, PAGE, MODW, VEL) |
 | AUDIO | SPEAKER EQ (FLAT, LOWCUT, BASS+), USB LEVEL (MASTER, FIXED), CLICK, CLICK LEVEL, COUNT-IN, TUNE |
 | MIDI | MIDI IN, T1–T4 CHANNEL, AUTO SELECT, SCREEN WAKE, LEARN CLEAR |
