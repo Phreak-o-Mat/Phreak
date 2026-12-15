@@ -5,7 +5,7 @@ analog_render 614
 phase_render 77
 phase_render_f 107
 lofi_render 129
-drum_render 79
+drum_render 395
 noise_render 259
 fm6_render 364
 fm6_op_run 72
@@ -22,12 +22,12 @@ dv_cym_run 67
 dv_out 35
 dv_metal_mix 16
 slicer_track 558
-stab_render 105
+stab_render 119
 cmplx_render 213
-kick_render 191
+kick_render_e 191
 kick_post 123
-vf_run 140
-fm1_alnk0_irq 4786
+vf_run 170
+fm1_alnk0_irq 5549
 fm1_timer5_irq 15510
 click_render 30
 mod_begin 356
@@ -41,7 +41,7 @@ perf_master 30
 perf_flanger 369
 perf_phaser 440
 perf_throw 50
-dly_dub 137
+dly_dub 214
 dly_side_mix 8
 rev_room 218
 rev_plate 971
