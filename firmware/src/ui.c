@@ -460,6 +460,9 @@ static int page_visible(uint32_t i)
 static uint32_t page_first(uint32_t fam)
 {
     uint32_t i;
+    for (i = 0; i < NPAGES; i++)                       /* (Phreak 2: the first the track shows: a D track's ENV is */
+        if (PAGES[i].fam == fam && page_visible(i))    /* its lane's, not the track's ADSR) */
+            return i;
     for (i = 0; i < NPAGES; i++)
         if (PAGES[i].fam == fam)
             return i;

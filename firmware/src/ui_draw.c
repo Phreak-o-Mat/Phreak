@@ -1790,7 +1790,8 @@ static void ui_draw_page(uint32_t counting)
     }
     if (!ui.home && !page_visible(ui.page)) {          /* an OP page of a track that is not DIGITAL (without
                                                          * FELUCCA_FM4: any track): EDIT 1 */
-        ui.page = (uint8_t)page_first(FAM_EDIT);
+        uint32_t f = PAGES[ui.page % NPAGES].fam, i = page_first(f);   /* (Phreak 2: the family's own first, a D track's ENV */
+        ui.page = (uint8_t)(page_visible(i) ? i : page_first(FAM_EDIT));   /* on switching tracks with ALGORITHM) */
         page_entered();
     }
     cursor_fix();

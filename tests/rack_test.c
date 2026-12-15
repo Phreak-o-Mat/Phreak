@@ -349,6 +349,14 @@ int main(void)
         ok &= trk[0].p[P_E8] == VF_OFF && trk[0].p[P_E1] == 19;
         check_rk("the second window: MORE 2 / ENV knobs move the lane's values 16..31, back to SOUND .. MIX", ok);
     }
+    {   /* the ENV key on a D track opens its lane's envelope (not the hidden track ADSR, not EDIT) */
+        uint32_t i = page_first(FAM_ENV);
+        fresh_rk();
+        set_engine_of(&trk[0], ENGI_RACK);
+        song.sel = 0;
+        i = page_first(FAM_ENV);
+        check_rk("ENV on a D track: the lane's level envelope page", PAGES[i].graph == GR_RKENV && page_visible(i));
+    }
     printf(bad_rk ? "rack tests FAILED\n" : "rack tests passed\n");
     return bad_rk != 0;
 }
