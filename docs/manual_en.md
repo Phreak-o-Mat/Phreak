@@ -238,7 +238,8 @@ the levels of T1–T4):
 RACK's eight lanes, **S1–S3** tracks 2–4. ALGORITHM steps through all eleven (the page stays), the badge top left shows
 D1…D8 / S1…S3. On a D track the EDIT pages are SOUND (MCHN, TUNE, DECAY, TONE), MORE (the machine's four), FILTER
 (TYPE as STAB's, CUTOFF, RESO, ENV: how far each hit opens it) and MIX (LEVEL, PAN, DLY, REV, per track; the picture
-shows all eight on the panorama and their sends). Black key 1–8 plays D1–D8 and selects it; a key played selects its
+shows all eight on the panorama and their sends). Black key 1–8 plays D1–D8 and selects it, 9–11 jump (silently) to S1–S3; FX on a D track shows the
+track's DIST, CHO and the drum track's DLY, REV (MIX's); a D track has no LANES or VOICE pages; a key played selects its
 lane. **Hold GLO + black key 1–11** to mute / unmute D1–D8 / S1–S3 (latched; the key is lit while
 the track sounds); GLO + C4 clears all mutes. **HOME** shows the eight drums as pads (short name, Dn, a dot
 while sounding, muted framed red) and S1–S3 as tiles (engine, sound, CHD = CHORD GEN on). **MIXER** shows eleven narrow

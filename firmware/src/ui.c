@@ -426,6 +426,18 @@ static uint32_t layer_btn(void);
  * track's (its patch's operators, ui_fm6op.c) */
 static int page_visible(uint32_t i)
 {
+#if FELUCCA_STAB
+    if (TSEL->eng_req % NENGINES == ENGI_RACK) {       /* (Phreak 2) a D track: no LANES (MIX's LEVEL), no VOICE pages,
+                                                        * FX's DLY REV the lane's (no second pair of sends) */
+        if (PAGES[i].scope == SC_TRACK && ((PAGES[i].id[0] >= P_LN0 && PAGES[i].id[0] <= P_LN7) ||
+                                           PAGES[i].id[0] == P_VOICE || PAGES[i].id[0] == P_ALLOC || PAGES[i].id[0] == P_SPRD))
+            return 0;
+        if (PAGES[i].graph == GR_FX)
+            return PAGES[i].id[2] == P_E14;
+    } else if (PAGES[i].graph == GR_FX && PAGES[i].id[2] == P_E14) {
+        return 0;
+    }
+#endif
     if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_LN0 && PAGES[i].id[0] <= P_LN7)
         return TSEL->eng_req % NENGINES == ENGI_DRUM ||
                (FELUCCA_STAB && (TSEL->eng_req % NENGINES == ENGI_TDRUM || TSEL->eng_req % NENGINES == ENGI_RACK));

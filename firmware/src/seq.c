@@ -90,6 +90,9 @@ static int drum_track(const track_t *t)
 
 /* the 27 keys from F: black or white, and the key's place among the keys of its colour (white 0..15, black
  * 0..10). The DRUM grid: white keys are steps, black keys 1..8 lanes, 9 ACC, 10 / 11 the page */
+#if FELUCCA_STAB
+static volatile uint8_t vt_jump;                 /* (Phreak 2) a black key 9..11 on a D track: 0x80 | its place */
+#endif
 static int key_black(uint32_t k) { return (int)((0x54Au >> ((k + 5u) % 12u)) & 1u); }
 static uint32_t key_place(uint32_t k)
 {
@@ -862,6 +865,11 @@ static void keyboard_block(void)
             if (kb_trk[k] == 0u && trk[0].eng_req % NENGINES == ENGI_RACK && key_black(k) && key_place(k) < NLANE &&
                 kb_note[k] != KB_SILENT && song.grid != 1u)   /* (Phreak 2) a D track: black key n plays (and selects) Dn */
                 kb_note[k] = DRUM_LANE_NOTE[key_place(k)];
+            else if (kb_trk[k] == 0u && trk[0].eng_req % NENGINES == ENGI_RACK && key_black(k) &&
+                     key_place(k) >= NLANE && key_place(k) < NLANE + NTRK - 1u && song.grid != 1u) {
+                vt_jump = (uint8_t)(0x80u | key_place(k));   /* .. black keys 9..11: S1..S3, silent (ui_vtrk.c) */
+                kb_note[k] = KB_SILENT;
+            }
 #endif
             if (kb_note[k] == KB_SILENT)
                 continue;

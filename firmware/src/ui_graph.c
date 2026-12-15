@@ -513,7 +513,7 @@ static void graph_fx(const track_t *t, uint16_t c)
 {
     uint32_t i;
     for (i = 0; i < 4u; i++) {
-        int32_t h = t->p[P_DIST + i] * 76 / 127, x = CARD_X(i) + 26;
+        int32_t v = cur_page()->id[i] < P_COUNT ? t->p[cur_page()->id[i]] : 0, h = clamp(v, 0, 127) * 76 / 127, x = CARD_X(i) + 26;
         cv_rrect(x, 6, 4, 82, 2, T_RAISE, T_SURF);
         if (h > 3)
             cv_rrect(x, 88 - h, 4, h, 2, c, T_RAISE);

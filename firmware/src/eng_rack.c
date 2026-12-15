@@ -25,7 +25,9 @@ enum { RM_KICK, RM_KICK2, RM_808, RM_SNARE, RM_CLAP, RM_TOM, RM_HATC, RM_HATO, R
 /* (Phreak 2) a lane's values 8..15: its FILTER page (8 TYPE as vfilt.c's, 9 CUT, 10 RES, 11 ENV + 64) and MIX page (12
  * LEVEL: not stored here, the part's P_LN0 + lane; 13 PAN + 64, 14 DLY, 15 REV) */
 enum { RK_FTYPE = 8, RK_CUT, RK_RES, RK_FENV, RK_LEVEL, RK_PAN, RK_DLY, RK_REV };
-#define RKX , VF_OFF, 127, 0, 64, 0, 64, 0, 0        /* (the kits' lanes: filter open, centre, no sends) */
+#define RKX , VF_OFF, 127, 0, 64, 0, 64, 0, 16       /* (the kits' lanes: filter open, centre; their sends: */
+#define RKX_DUB , VF_OFF, 127, 0, 64, 0, 64, 30, 30  /* the kit's own, the track's DLY / REV were before) */
+#define RKX_HARD , VF_OFF, 127, 0, 64, 0, 64, 0, 10
 static const char *const N_RACK_M[RM_COUNT] = {"KICK", "KICK2", "808", "SNARE", "CLAP", "TOM", "HAT C", "HAT O",
                                                "CYM", "BELL", "RIM", "CONGA", "CLAVE"};
 static const char *const RACK_ABBR[RM_COUNT] = {"BD", "B2", "88", "SD", "CP", "TM", "CH", "OH", "CY", "CB", "RS",
@@ -55,12 +57,12 @@ static const rack_kit_t RACK_KITS[] = {
     {{{RM_KICK, 64, 72, 70, 62, 56, 24, 0 RKX}, {RM_SNARE, 64, 64, 64, 64, 0, 100, 0 RKX}, {RM_CLAP, 64, 64, 64, 64, 0, 100, 0 RKX},
       {RM_HATC, 64, 48, 70, 64, 0, 100, 0 RKX}, {RM_HATO, 64, 70, 70, 64, 0, 100, 0 RKX}, {RM_TOM, 58, 64, 64, 40, 0, 100, 0 RKX},
       {RM_KICK2, 64, 64, 60, 40, 30, 40, 0 RKX}, {RM_CYM, 64, 64, 64, 64, 0, 100, 0 RKX}}},           /* RACK KIT */
-    {{{RM_KICK, 60, 88, 44, 30, 32, 6, 0 RKX}, {RM_SNARE, 60, 80, 52, 48, 0, 100, 0 RKX}, {RM_RIM, 64, 64, 64, 64, 0, 100, 0 RKX},
-      {RM_HATC, 60, 52, 54, 64, 0, 100, 0 RKX}, {RM_HATO, 60, 96, 54, 64, 0, 100, 0 RKX}, {RM_CONGA, 60, 70, 64, 40, 0, 100, 0 RKX},
-      {RM_808, 52, 90, 64, 56, 0, 100, 0 RKX}, {RM_BELL, 64, 80, 60, 64, 0, 100, 0 RKX}}},           /* DUB KIT */
-    {{{RM_KICK2, 66, 56, 84, 30, 90, 70, 0 RKX}, {RM_SNARE, 66, 52, 80, 84, 40, 110, 0 RKX}, {RM_CLAP, 66, 52, 76, 72, 30, 110, 0 RKX},
-      {RM_HATC, 66, 30, 84, 80, 20, 110, 0 RKX}, {RM_HATO, 66, 56, 84, 80, 20, 110, 0 RKX}, {RM_TOM, 66, 52, 70, 60, 40, 110, 0 RKX},
-      {RM_KICK, 62, 60, 78, 96, 72, 50, 0 RKX}, {RM_CYM, 66, 56, 76, 64, 20, 110, 0 RKX}}},          /* HARD KIT */
+    {{{RM_KICK, 60, 88, 44, 30, 32, 6, 0 RKX_DUB}, {RM_SNARE, 60, 80, 52, 48, 0, 100, 0 RKX_DUB}, {RM_RIM, 64, 64, 64, 64, 0, 100, 0 RKX_DUB},
+      {RM_HATC, 60, 52, 54, 64, 0, 100, 0 RKX_DUB}, {RM_HATO, 60, 96, 54, 64, 0, 100, 0 RKX_DUB}, {RM_CONGA, 60, 70, 64, 40, 0, 100, 0 RKX_DUB},
+      {RM_808, 52, 90, 64, 56, 0, 100, 0 RKX_DUB}, {RM_BELL, 64, 80, 60, 64, 0, 100, 0 RKX_DUB}}},           /* DUB KIT */
+    {{{RM_KICK2, 66, 56, 84, 30, 90, 70, 0 RKX_HARD}, {RM_SNARE, 66, 52, 80, 84, 40, 110, 0 RKX_HARD}, {RM_CLAP, 66, 52, 76, 72, 30, 110, 0 RKX_HARD},
+      {RM_HATC, 66, 30, 84, 80, 20, 110, 0 RKX_HARD}, {RM_HATO, 66, 56, 84, 80, 20, 110, 0 RKX_HARD}, {RM_TOM, 66, 52, 70, 60, 40, 110, 0 RKX_HARD},
+      {RM_KICK, 62, 60, 78, 96, 72, 50, 0 RKX_HARD}, {RM_CYM, 66, 56, 76, 64, 20, 110, 0 RKX_HARD}}},          /* HARD KIT */
 };
 #define RACK_NKIT (sizeof RACK_KITS / sizeof RACK_KITS[0])
 
@@ -452,9 +454,9 @@ static __attribute__((noinline)) void rack_render(track_t *t, voice_t *v, int32_
 
 /* the kits; e: the first lane's values (rack_kit_load puts the kit's, then mirrors the selected lane) */
 static const preset_t RACK_PRESETS[] = {
-    {"RACK KIT", {RM_KICK, 64, 72, 70, 62, 56, 24, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 16), PAT(12)},
-    {"DUB KIT", {RM_KICK, 60, 88, 44, 30, 32, 6, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 30, 30), PAT(12)},
-    {"HARD KIT", {RM_KICK2, 66, 56, 84, 30, 90, 70, 0}, {0, 100, 127, 100}, 0, 0, FX(16, 0, 0, 10), PAT(12)},
+    {"RACK KIT", {RM_KICK, 64, 72, 70, 62, 56, 24, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0), PAT(12)},   /* (the */
+    {"DUB KIT", {RM_KICK, 60, 88, 44, 30, 32, 6, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0), PAT(12)},    /* sends: */
+    {"HARD KIT", {RM_KICK2, 66, 56, 84, 30, 90, 70, 0}, {0, 100, 127, 100}, 0, 0, FX(16, 0, 0, 0), PAT(12)},  /* the lanes') */
 };
 _Static_assert(sizeof RACK_PRESETS / sizeof RACK_PRESETS[0] == RACK_NKIT, "a kit a preset");
 

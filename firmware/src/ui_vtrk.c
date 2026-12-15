@@ -60,6 +60,15 @@ static void vt_mute_toggle(uint32_t v)
     }
     ui.force = 1;
 }
+static void vt_poll(void)                        /* (the main loop) a black key 9..11 pressed on a D track */
+{
+    uint32_t j = vt_jump;
+    if (j & 0x80u) {
+        vt_jump = 0;
+        if (vt_on())
+            vt_select(j & 0x7Fu);
+    }
+}
 static uint32_t vt_sig(void)                     /* what the header and the strip show */
 {
     uint32_t h = vt_cur() * 131u + drum_mute[0] * 7u, i;

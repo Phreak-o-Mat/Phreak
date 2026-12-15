@@ -50,6 +50,8 @@ static void fresh_rk(void)                                 /* track 1: RACK KIT,
     for (k = 1; k < NPART; k++)
         trk[k].p[P_LEVEL] = 0;
     trk[0].p[P_DIST] = trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
+    for (k = 0; k < NLANE; k++)                         /* (Phreak 2: the kits' sends are the lanes': dry here too) */
+        rack_lane[0][k][RK_DLY] = rack_lane[0][k][RK_REV] = 0;
     memset(drum_mute, 0, sizeof drum_mute);
     song.sel = 0;
 }
