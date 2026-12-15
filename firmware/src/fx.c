@@ -1325,6 +1325,7 @@ static __attribute__((noinline)) void perf_master(int32_t *out, uint32_t n)
 #define C1_SPLIT() mix_split()
 #endif
 static uint32_t c1_blocks;                              /* blocks the second core took parts of (console) */
+static uint32_t c1_all;                                 /* (Phreak) blocks rendered: MENU > INFO CORE 2's share */
 
 static void c1_parts(uint32_t arg)                      /* arg: the parts (bit k = part k) | n << 8 */
 {
@@ -1376,6 +1377,7 @@ static void mix_block(int32_t *out, uint32_t n)
     if (m && !C1_RUN(c1_parts, m | n << 8))
         m = 0;
     c1_blocks += m != 0;
+    c1_all++;
     for (i = 0; i < NPART; i++)
         if (!(m >> i & 1u))
             mix_part(&trk[i], n, &mx[0]);

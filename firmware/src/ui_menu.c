@@ -368,9 +368,14 @@ static void menu_row(uint32_t k, uint32_t row)
  * of the audio (its SYSTEM card; the shown value follows every INFO_CPU_MS, not every frame). The rows as the menu's (no
  * tabs: from INFO_Y), the selected look on none; OCT- back to the tabs, HOME closes */
 #define INFO_Y 32
+#if FELUCCA_CPU2
+#define INFO_N 5u                                      /* (Phreak: AUDIO, the render time: a check of CPU; CORE 2: does the
+                                                        * second core run, and in how many of the blocks it takes parts) */
+#else
 #define INFO_N 4u                                      /* (Phreak: AUDIO, the render time: a check of CPU) */
+#endif
 #define INFO_CPU_MS 500u
-static struct { uint8_t cpu, tmove; uint32_t t, us, max, halves, tk; } info;
+static struct { uint8_t cpu, tmove, c2; uint32_t t, us, max, halves, tk, c1b, c1a; } info;
 static uint32_t info_usb(void)                         /* 0 OFF, 1 WAIT, 2 BUS, 3 ENUM, 4 MIDI */
 {
     return !usb.up ? 0u : usb.config ? 4u : usb.setups ? 3u : usb.sof_seen ? 2u : 1u;
@@ -385,12 +390,20 @@ static uint32_t info_sig(void)
         info.halves = audio_stat_n;
         info.tmove = fm1_ticks() != info.tk;            /* (Phreak: TIMER4, the render's clock, counting?) */
         info.tk = fm1_ticks();
+#if FELUCCA_CPU2
+        {   /* CORE 2: 255 OFF (MENU), 254 set but not running (restart, or it stopped), else the share of the blocks
+             * it took parts of, in % */
+            uint32_t b = c1_blocks - info.c1b, a = c1_all - info.c1a;
+            info.c2 = !(ui_prefs2 & (PREF_CPU2_ON >> 16)) ? 255u : !C1_ON() ? 254u : (uint8_t)(a ? b * 100u / a : 0u);
+            info.c1b = c1_blocks, info.c1a = c1_all;
+        }
+#endif
     }
-    return info.cpu * 7u + info_usb() * 131u + info.us * 977u + info.max * 31u + info.halves * 13u + info.tmove * 3u + 1u;
+    return info.c2 * 4099u + info.cpu * 7u + info_usb() * 131u + info.us * 977u + info.max * 31u + info.halves * 13u + info.tmove * 3u + 1u;
 }
 static void info_rows(void)                            /* (in screen rows: cv_oy set by the caller) */
 {
-    static const char *const LBL[INFO_N] = {"FIRMWARE", "USB", "CPU", "AUDIO"};
+    static const char *const LBL[5] = {"FIRMWARE", "USB", "CPU", "AUDIO", "CORE 2"};
     static const char *const USB_N[5] = {"OFF", "WAIT", "BUS", "ENUM", "MIDI"};
     int32_t h = menu_large() ? 28 : 24;
     uint32_t k;
@@ -411,7 +424,16 @@ static void info_rows(void)                            /* (in screen rows: cv_oy
             continue;
         }
 #endif
-        if (k == 2u) {                                 /* CPU: the value and its unit, as HOLD's */
+        if (k == 4u) {                                 /* (Phreak) CORE 2: OFF / RESTART / its share of the blocks */
+            char a[12];
+            if (info.c2 >= 254u)
+                str_cpy(a, info.c2 == 255u ? "OFF" : "NOT RUNNING", sizeof a);
+            else {
+                fmt_int(a, info.c2);
+                str_cpy(a + str_len(a), "%", 2);
+            }
+            cv_text_r(MR_VR, vy, &AF_M, a, T_THEME, T_SURF);
+        } else if (k == 2u) {                          /* CPU: the value and its unit, as HOLD's */
             GFX_HOOK_ALIGN(0, 0, 0, vy + AF_M.asc, AL_B, "info row unit on its value's baseline");
             cv_text_r(cv_text_r(MR_VR, vy + AF_M.asc - AF_S.asc, &AF_S, "%", T_MID, T_SURF) - 3, vy, &AF_M, cpu, T_THEME, T_SURF);
         } else if (k == 3u) {                          /* (Phreak) AUDIO: a half's render now / at most, in us (of 2902); */
