@@ -1279,7 +1279,37 @@ static int param_kept(uint32_t i)
 static uint32_t preset_orig(const engine_t *e, uint32_t k) { (void)e; return k; }
 /* the presets of engine e that browsing shows before preset k (k = npresets: all of them) */
 static uint32_t preset_rank(const engine_t *e, uint32_t k) { (void)e; return k; }
-#define preset_shown(e) (ENGINES[e]->npresets)
+/* (Phreak 2) the engines a track may load: with a RACK on track 1 (the eleven tracks) track 1 keeps RACK, S1..S3 none of
+ * RACK, DRUM, TDRUM (KICK stays: a sound machine); else all */
+static uint8_t eng_lock_test;                          /* (host tests: the lock without Phreak's power-on, TRK_DEF_NEW) */
+static int eng_allowed(uint32_t e)
+{
+#if FELUCCA_STAB
+    if ((TRK_DEF_NEW || eng_lock_test) && trk[0].eng_req % NENGINES == ENGI_RACK) {
+        e %= NENGINES;
+        return song.sel == 0u ? e == ENGI_RACK : e != ENGI_RACK && e != ENGI_DRUM && e != ENGI_TDRUM;
+    }
+#endif
+    (void)e;
+    return 1;
+}
+static int up_allowed(void)                              /* user presets in the list: not on a D track (their engine) */
+{
+#if FELUCCA_STAB
+    return !((TRK_DEF_NEW || eng_lock_test) && trk[0].eng_req % NENGINES == ENGI_RACK && song.sel == 0u);
+#else
+    return 1;
+#endif
+}
+#define preset_shown(e) (eng_allowed(e) ? ENGINES[e]->npresets : 0u)
+static uint32_t eng_step_ok(uint32_t e, int32_t dir)    /* eng_step past the engines the track may not load */
+{
+    uint32_t n, f = e;
+    for (n = 0; n < NENG_SHOWN; n++)
+        if (eng_allowed(f = eng_step(f, dir)))
+            return f;
+    return e;
+}
 
 /* DIGITAL (engine 1, retired): t's sound = p, values as DIGITAL has them, converted to FM6 with a patch of its own
  * (fm4_convert.c). Every path that brings a DIGITAL sound into a track ends here: a track never keeps engine 1 */
@@ -1518,9 +1548,9 @@ static uint32_t preset_all_pos(uint32_t *total)          /* list index of the se
             cur = n + preset_rank(en, preset_orig(en, TSEL->preset % (en->npresets ? en->npresets : 1u)));
         n += preset_shown(e);
     }
-    if (user_of(TSEL) < UP_SLOTS)
+    if (user_of(TSEL) < UP_SLOTS && up_allowed())
         cur = n + up_rank(user_of(TSEL));
-    *total = n + up_count();
+    *total = n + (up_allowed() ? up_count() : 0u);
     return cur;
 }
 

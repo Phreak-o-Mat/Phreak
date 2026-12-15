@@ -357,6 +357,29 @@ int main(void)
         i = page_first(FAM_ENV);
         check_rk("ENV on a D track: the lane's level envelope page", PAGES[i].graph == GR_RKENV && page_visible(i));
     }
+    {   /* PRESETS: a D track lists RACK's kits only; S1..S3 no RACK, DRUM, TDRUM (KICK stays) */
+        uint32_t tot, i, k, e, ok = 1, kick = 0;
+        fresh_rk();
+        eng_lock_test = 1;                                      /* (Phreak's layout: the host's power-on is Felucca's) */
+        set_engine_of(&trk[0], ENGI_RACK);
+        song.sel = 0;
+        preset_all_pos(&tot);
+        for (i = 0; i < tot; i++)
+            ok &= preset_all_at(i, &k) == ENGI_RACK;
+        ok &= tot == ENG_RACK.npresets && eng_step_ok(ENGI_RACK, 1) == ENGI_RACK;
+        song.sel = 1;
+        preset_all_pos(&tot);
+        for (i = 0; i < tot; i++) {
+            e = preset_all_at(i, &k);
+            ok &= e != ENGI_RACK && e != ENGI_DRUM && e != ENGI_TDRUM;
+            kick |= e == ENGI_KICK;
+        }
+        for (i = 0, e = ENGI_STAB; i < 20u; i++)
+            ok &= (e = eng_step_ok(e, 1)) != ENGI_RACK;
+        song.sel = 0;
+        eng_lock_test = 0;
+        check_rk("PRESETS / ENG: a D track RACK only, S1..S3 no RACK DRUM TDRUM (KICK stays)", ok && kick);
+    }
     printf(bad_rk ? "rack tests FAILED\n" : "rack tests passed\n");
     return bad_rk != 0;
 }

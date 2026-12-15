@@ -687,7 +687,9 @@ static void layer_key(uint32_t l, uint32_t k)
     } else if (l == LAYER_SCL) {
         TSEL->p[P_ROOT] = (int16_t)((k + 5u) % 12u);    /* the key's note name (F3 = F) */
     } else if (l == LAYER_EDIT && !key_black(k)) {
-        if (ly_eng(p) >= 0)
+        if (ly_eng(p) >= 0 && !eng_allowed(eng_vis((uint32_t)ly_eng(p))))
+            ui_message(song.sel ? "NOT ON A SYNTH TRACK" : "D TRACKS: RACK ONLY");   /* (Phreak 2) */
+        else if (ly_eng(p) >= 0)
             edit_load(eng_vis((uint32_t)ly_eng(p)), 0);
         else if (p == LY_INIT)
             confirm_open(CF_INIT_SOUND, song.sel);      /* (the dialog closes the layer) */
@@ -744,7 +746,7 @@ static void layer_knob(uint32_t k, int32_t s)
         ml_knob(&trk[k], P_LEVEL);                      /* (MIDI LEARN: Tk LEVEL picked) */
     } else if (l == LAYER_EDIT) {                       /* ENG, No., FAV */
         if (k == 0u)
-            edit_load(eng_step(TSEL->eng_req, s), 0);
+            edit_load(eng_step_ok(TSEL->eng_req, s), 0);
         else if (k == 1u)
             edit_load(NENGINES, s);
         else if (k == 2u)

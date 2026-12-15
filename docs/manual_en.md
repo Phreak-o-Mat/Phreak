@@ -242,7 +242,8 @@ TRACK DUCK D.REL), **ENV** on a D track is that sound's level envelope (ATK 0–
 the top: no decay of its own), FILTER
 (TYPE as STAB's, CUTOFF, RESO, ENV: how far each hit opens it) and MIX (LEVEL, PAN, DLY, REV, per track; the picture
 shows all eight on the panorama and their sends). Black key 1–8 plays D1–D8 and selects it, 9–11 jump (silently) to S1–S3; FX on a D track shows the
-track's DIST, CHO and the drum track's DLY, REV (MIX's); a D track has no LANES or VOICE pages; a key played selects its
+track's DIST, CHO and the drum track's DLY, REV (MIX's); a D track has no LANES or VOICE pages; on D1–D8 PRESETS loads RACK kits only, S1–S3 cannot load RACK,
+DRUM or TDRUM (KICK stays); a key played selects its
 lane. **Hold GLO + black key 1–11** to mute / unmute D1–D8 / S1–S3 (latched; the key is lit while
 the track sounds); GLO + C4 clears all mutes. **HOME** shows the eight drums as pads (short name, Dn, a dot
 while sounding, muted framed red) and S1–S3 as tiles (engine, sound, CHD = CHORD GEN on). **MIXER** shows eleven narrow
