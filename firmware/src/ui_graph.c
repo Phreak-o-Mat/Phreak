@@ -1516,7 +1516,7 @@ static void draw_tracks_vt(void)
     for (v = 0; v < VT_N; v++) {
         int32_t x = 5 + (int32_t)v * 20 + (v >= NLANE ? 4 : 0), lv, pan, h;
         int mu = vt_muted(v), sel = v == cur;
-        uint16_t f = sel ? T_THEME : T_RAISE, ink = sel ? T_INK : mu ? T_DIM : T_TEXT;
+        uint16_t f = T_RAISE, ink = sel ? T_THEME : mu ? T_DIM : T_TEXT;   /* (the selected: framed, its fader readable) */
         char lb[3];
         if (v < NLANE) {
             lv = trk[0].p[P_LN0 + v] & 127;
@@ -1528,16 +1528,18 @@ static void draw_tracks_vt(void)
         cv_rrect(x, 3, 18, H_GRAPH - 6, 4, f, T_SURF);
         if (mu)
             cv_frame(x, 3, 18, H_GRAPH - 6, T_REC);
+        else if (sel)
+            cv_frame(x, 3, 18, H_GRAPH - 6, T_THEME);
         cv_text_in(x, 6, 18, &AF_S, vt_abbr(v), ink, f);
         vt_label(v, lb);
         if (v < NLANE)                                           /* (S1..S3: their name is their label already) */
-            cv_text_in(x, 18, 18, &AF_S, lb, sel ? T_INK : T_DIM, f);
-        cv_rrect(x + 6, 32, 6, 62, 2, sel ? T_INK : T_SURF, f);   /* the fader's track */
+            cv_text_in(x, 18, 18, &AF_S, lb, sel ? T_THEME : T_DIM, f);
+        cv_rrect(x + 6, 32, 6, 62, 2, T_SURF, f);   /* the fader's track */
         h = lv * 60 / 127;
         if (h > 1)
-            cv_rrect(x + 7, 93 - h, 4, h, 2, sel ? T_SURF : mu ? T_DIM : T_THEME, sel ? T_INK : T_SURF);
-        cv_rect(x + 3, 102, 12, 1, sel ? T_INK : T_DIM);          /* PAN: a dot on a line */
-        cv_rrect(x + 8 + pan * 6 / 64, 100, 3, 5, 1, sel ? T_INK : T_MID, f);
+            cv_rrect(x + 7, 93 - h, 4, h, 2, mu ? T_DIM : sel ? T_ACCENT : T_THEME, T_SURF);
+        cv_rect(x + 3, 102, 12, 1, T_DIM);          /* PAN: a dot on a line */
+        cv_rrect(x + 8 + pan * 6 / 64, 100, 3, 5, 1, sel ? T_THEME : T_MID, f);
         if (mu)
             cv_text_in(x, 106, 18, &AF_S, "M", T_REC, f);
     }
