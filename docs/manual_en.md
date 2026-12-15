@@ -236,7 +236,10 @@ the levels of T1–T4):
 
 **Phreak 2: eleven tracks (in progress).** With a RACK on track 1 Phreak shows eleven tracks: **D1–D8** are the
 RACK's eight lanes, **S1–S3** tracks 2–4. ALGORITHM steps through all eleven (the page stays), the badge top left shows
-D1…D8 / S1…S3. On a D track the EDIT pages are SOUND (MCHN, TUNE, DECAY, TONE), MORE (the machine's four), FILTER
+D1…D8 / S1…S3. On a D track the EDIT pages are SOUND (MCHN, TUNE, DECAY, TONE), MORE (the machine's four; KICK has
+all of the KICK engine: SOUND MCHN FREQ DEPTH P.DEC, MORE RESO PUNCH CHAR RIPPLE, MORE 2 CLICK DYN BASS GAIN, MORE 3 VEL
+TRACK DUCK D.REL), **ENV** on a D track is that sound's level envelope (ATK 0–1 s, HOLD 0–2 s, DEC 10 ms–3 s; DEC at
+the top: no decay of its own), FILTER
 (TYPE as STAB's, CUTOFF, RESO, ENV: how far each hit opens it) and MIX (LEVEL, PAN, DLY, REV, per track; the picture
 shows all eight on the panorama and their sends). Black key 1–8 plays D1–D8 and selects it, 9–11 jump (silently) to S1–S3; FX on a D track shows the
 track's DIST, CHO and the drum track's DLY, REV (MIX's); a D track has no LANES or VOICE pages; a key played selects its

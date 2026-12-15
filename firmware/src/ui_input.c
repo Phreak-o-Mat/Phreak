@@ -1427,8 +1427,8 @@ static void ui_input(void)
     vt_poll();                                          /* (Phreak 2) black keys 9..11 on a D track: S1..S3 */
 #endif
     {   /* (Phreak) RACK: the EDIT pages show ui.lane's lane, the knobs move it */
-        uint32_t ln = ui.lane;
-        rack_ui_sync(&ln);
+        uint32_t ln = ui.lane, g = cur_page()->graph;
+        rack_ui_sync(&ln, !ui.home && (g == GR_RKB || g == GR_RKENV));   /* (Phreak 2: MORE 2 / 3, ENV: the 2nd window) */
         ui.lane = (uint8_t)ln;
     }
 #endif

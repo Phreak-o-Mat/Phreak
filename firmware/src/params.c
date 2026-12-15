@@ -513,7 +513,7 @@ enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_CGEN };   /* SC_TRK: 
                                                      * SC_CGEN: the selected track's CHORD GEN settings (cg_set) */
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
        GR_SLCR, GR_MOD, GR_PATS, GR_TOOLS, GR_CHORD, GR_EVENTS,
-       GR_FMOP, GR_FMOP2, GR_FMENV, GR_INS, GR_CGEN };   /* (GR_CGEN: CHORD GEN, Phreak) */   /* (GR_STEPS: SEQ TOOLS' knobs; GR_FMOP..: FM6's operator pages, ui_fm6op.c) */
+       GR_FMOP, GR_FMOP2, GR_FMENV, GR_INS, GR_CGEN, GR_RKB, GR_RKENV };   /* (GR_CGEN: CHORD GEN, Phreak) */   /* (GR_STEPS: SEQ TOOLS' knobs; GR_FMOP..: FM6's operator pages, ui_fm6op.c) */
 
 typedef struct {
     const char *title;
@@ -556,6 +556,10 @@ static const page_t PAGES[] = {
                                                                              * setting's array: the track's, the project's) */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
+#if FELUCCA_STAB
+    {"MORE 2", FAM_EDIT, SC_ENGINE, GR_RKB, {P_E0, P_E1, P_E2, P_E3}},   /* (Phreak 2) a D track's machine with more */
+    {"MORE 3", FAM_EDIT, SC_ENGINE, GR_RKB, {P_E4, P_E5, P_E6, P_E7}},   /* (KICK): the second window, values 16..23 */
+#endif
     {"EDIT 3", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E8, P_E9, P_E10, P_E11}},     /* Phreak: an engine with EDIT 9..12 */
     {"EDIT 4", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E12, P_E13, P_E14, P_E15}},   /* (ui.c page_visible) */
     {"FILTER", FAM_EDIT, SC_TRACK, GR_NONE, {P_FTYPE, P_E4, P_E5, P_E7}},   /* ANALOG only (1.5, #104): TYPE CUT RES KTR */
@@ -591,6 +595,10 @@ static const page_t PAGES[] = {
      * GLO > GLOBAL; its TUNE is MENU > AUDIO's now), again HOME (ui.c home_tap) */
     {"MIXER", FAM_TRK, SC_TRK, GR_TRK, {0, 1, 2, 3}},
     {"CLOCK", FAM_TRK, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_CLOCK, 0xFF}},
+#if FELUCCA_STAB   /* (Phreak 2: last, PAGES[]'s places as they were; its family: ENV) */
+    {"ENV", FAM_ENV, SC_ENGINE, GR_RKENV, {P_E8, P_E9, P_E10, 0xFF}},   /* (Phreak 2) a D track: its lane's level envelope
+                                                                     * (eng_rack.c: the second window, values 24..26) */
+#endif
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
 static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..3) KNOB 2..4 edit */

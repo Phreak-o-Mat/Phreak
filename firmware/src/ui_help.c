@@ -38,6 +38,8 @@ static const struct { const char *title, *hint; } HELP_PAGE[] = {
     {"CHORD", "[K1]CHORD[KEYS]ONE FINGER[SCL]SCL"},
     {"EDIT 1", H_EDIT},
     {"EDIT 2", H_EDIT},
+    {"MORE 2", H_EDIT},                                  /* (Phreak 2: a D track's machine with more) */
+    {"MORE 3", H_EDIT},
     {"EDIT 3", H_EDIT},
     {"EDIT 4", H_EDIT},
     {"FILTER", "[K1]LP BP HP[K2]CUTOFF[EDIT]VOICE"},

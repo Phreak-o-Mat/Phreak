@@ -434,7 +434,12 @@ static int page_visible(uint32_t i)
             return 0;
         if (PAGES[i].graph == GR_FX)
             return PAGES[i].id[2] == P_E14;
-    } else if (PAGES[i].graph == GR_FX && PAGES[i].id[2] == P_E14) {
+        if (PAGES[i].fam == FAM_ENV)                   /* ENV: the lane's level envelope, not the track's ADSR / DEST */
+            return PAGES[i].graph == GR_RKENV;
+        if (PAGES[i].graph == GR_RKB)                  /* MORE 2 / 3: the machines that have them */
+            return rack_has_more2(rack_m(rack_lane[rack_ti(TSEL)][rack_sel[rack_ti(TSEL)] % NLANE]));
+    } else if ((PAGES[i].graph == GR_FX && PAGES[i].id[2] == P_E14) || PAGES[i].graph == GR_RKB ||
+               PAGES[i].graph == GR_RKENV) {
         return 0;
     }
 #endif

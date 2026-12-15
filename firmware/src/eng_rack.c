@@ -21,13 +21,21 @@
  * A closed hat chokes every lane playing an open hat. */
 enum { RM_KICK, RM_KICK2, RM_808, RM_SNARE, RM_CLAP, RM_TOM, RM_HATC, RM_HATO, RM_CYM, RM_BELL, RM_RIM, RM_CONGA,
        RM_CLAVE, RM_COUNT };
-#define RK_NV 16u
+#define RK_NV 32u
 /* (Phreak 2) a lane's values 8..15: its FILTER page (8 TYPE as vfilt.c's, 9 CUT, 10 RES, 11 ENV + 64) and MIX page (12
  * LEVEL: not stored here, the part's P_LN0 + lane; 13 PAN + 64, 14 DLY, 15 REV) */
-enum { RK_FTYPE = 8, RK_CUT, RK_RES, RK_FENV, RK_LEVEL, RK_PAN, RK_DLY, RK_REV };
+enum { RK_FTYPE = 8, RK_CUT, RK_RES, RK_FENV, RK_LEVEL, RK_PAN, RK_DLY, RK_REV,
+       RK_B1 = 16,                                    /* (Phreak 2) the second window: MORE 2 (16..19), MORE 3 (20..23) */
+       RK_ATK = 24, RK_HOLD, RK_ADEC };               /* .. the ENV key's page: a lane's level envelope (rack_amp_env) */
+/* KICK's lane: 1 FREQ 2 DEPTH 3 P.DEC 4 RESO 5 PUNCH 6 CHAR 7 RIPPLE, 16 CLICK 17 DYN 18 BASS 19 GAIN 20 VEL 21 TRACK
+ * 22 DUCK 23 D.REL (KICK's sixteen, eng_kick.c, in its order) */
+enum { RKK_CLICK = 16, RKK_DUCK = 22 };
+static uint8_t rk_bank;                               /* the window the knobs show: 0 lane 0..15, 1 lane 16..31 (ui) */
 #define RKX , VF_OFF, 127, 0, 64, 0, 64, 0, 16       /* (the kits' lanes: filter open, centre; their sends: */
 #define RKX_DUB , VF_OFF, 127, 0, 64, 0, 64, 30, 30  /* the kit's own, the track's DLY / REV were before) */
 #define RKX_HARD , VF_OFF, 127, 0, 64, 0, 64, 0, 10
+#define RKB , 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 127, 0, 0, 0, 0, 0   /* (16..31: no MORE 2 / 3; ENV: no attack, no decay) */
+#define RKB_K(click) , click, 85, 55, 44, 64, 0, 0, 64, 0, 0, 127, 0, 0, 0, 0, 0   /* KICK's: TECHNO's rest */
 static const char *const N_RACK_M[RM_COUNT] = {"KICK", "KICK2", "808", "SNARE", "CLAP", "TOM", "HAT C", "HAT O",
                                                "CYM", "BELL", "RIM", "CONGA", "CLAVE"};
 static const char *const RACK_ABBR[RM_COUNT] = {"BD", "B2", "88", "SD", "CP", "TM", "CH", "OH", "CY", "CB", "RS",
@@ -45,6 +53,7 @@ static int32_t rk_fenv[NTRK][NLANE];                /* their filter envelopes (Q
 static int16_t rk_vfp[NTRK][P_E15 + 1];             /* vf_run's parameters (VF_TYPE .. VF_REL), the lane's */
 static uint8_t rk_used[NTRK];                       /* something went into rk_side / rk_dly / rk_rev this block */
 static int16_t rk_lastlv[NTRK];                     /* MIX's LEVEL as last mirrored (rack_ui_sync) */
+static uint32_t rk_at[NTRK][NLANE];                 /* samples since the lane's hit (its ENV, rack_amp_env) */
 
 static int rack_track(const track_t *t) { return t->engine == ENGI_RACK || t->eng_req == ENGI_RACK; }
 static uint32_t rack_ti(const track_t *t) { return (uint32_t)(t - trk) % NTRK; }
@@ -54,15 +63,15 @@ static int rm_drum(uint32_t m) { return m >= RM_808; }
 /* the kits (RACK's presets): 8 lanes of {MACHINE, TUNE, DECAY, TONE, 4..7} */
 typedef struct { uint8_t l[NLANE][RK_NV]; } rack_kit_t;
 static const rack_kit_t RACK_KITS[] = {
-    {{{RM_KICK, 64, 72, 70, 62, 56, 24, 0 RKX}, {RM_SNARE, 64, 64, 64, 64, 0, 100, 0 RKX}, {RM_CLAP, 64, 64, 64, 64, 0, 100, 0 RKX},
-      {RM_HATC, 64, 48, 70, 64, 0, 100, 0 RKX}, {RM_HATO, 64, 70, 70, 64, 0, 100, 0 RKX}, {RM_TOM, 58, 64, 64, 40, 0, 100, 0 RKX},
-      {RM_KICK2, 64, 64, 60, 40, 30, 40, 0 RKX}, {RM_CYM, 64, 64, 64, 64, 0, 100, 0 RKX}}},           /* RACK KIT */
-    {{{RM_KICK, 60, 88, 44, 30, 32, 6, 0 RKX_DUB}, {RM_SNARE, 60, 80, 52, 48, 0, 100, 0 RKX_DUB}, {RM_RIM, 64, 64, 64, 64, 0, 100, 0 RKX_DUB},
-      {RM_HATC, 60, 52, 54, 64, 0, 100, 0 RKX_DUB}, {RM_HATO, 60, 96, 54, 64, 0, 100, 0 RKX_DUB}, {RM_CONGA, 60, 70, 64, 40, 0, 100, 0 RKX_DUB},
-      {RM_808, 52, 90, 64, 56, 0, 100, 0 RKX_DUB}, {RM_BELL, 64, 80, 60, 64, 0, 100, 0 RKX_DUB}}},           /* DUB KIT */
-    {{{RM_KICK2, 66, 56, 84, 30, 90, 70, 0 RKX_HARD}, {RM_SNARE, 66, 52, 80, 84, 40, 110, 0 RKX_HARD}, {RM_CLAP, 66, 52, 76, 72, 30, 110, 0 RKX_HARD},
-      {RM_HATC, 66, 30, 84, 80, 20, 110, 0 RKX_HARD}, {RM_HATO, 66, 56, 84, 80, 20, 110, 0 RKX_HARD}, {RM_TOM, 66, 52, 70, 60, 40, 110, 0 RKX_HARD},
-      {RM_KICK, 62, 60, 78, 96, 72, 50, 0 RKX_HARD}, {RM_CYM, 66, 56, 76, 64, 20, 110, 0 RKX_HARD}}},          /* HARD KIT */
+    {{{RM_KICK, 19, 76, 28, 64, 62, 56, 0 RKX RKB_K(24)}, {RM_SNARE, 64, 64, 64, 64, 0, 100, 0 RKX RKB}, {RM_CLAP, 64, 64, 64, 64, 0, 100, 0 RKX RKB},
+      {RM_HATC, 64, 48, 70, 64, 0, 100, 0 RKX RKB}, {RM_HATO, 64, 70, 70, 64, 0, 100, 0 RKX RKB}, {RM_TOM, 58, 64, 64, 40, 0, 100, 0 RKX RKB},
+      {RM_KICK2, 64, 64, 60, 40, 30, 40, 0 RKX RKB}, {RM_CYM, 64, 64, 64, 64, 0, 100, 0 RKX RKB}}},           /* RACK KIT */
+    {{{RM_KICK, 19, 50, 28, 80, 30, 32, 0 RKX_DUB RKB_K(6)}, {RM_SNARE, 60, 80, 52, 48, 0, 100, 0 RKX_DUB RKB}, {RM_RIM, 64, 64, 64, 64, 0, 100, 0 RKX_DUB RKB},
+      {RM_HATC, 60, 52, 54, 64, 0, 100, 0 RKX_DUB RKB}, {RM_HATO, 60, 96, 54, 64, 0, 100, 0 RKX_DUB RKB}, {RM_CONGA, 60, 70, 64, 40, 0, 100, 0 RKX_DUB RKB},
+      {RM_808, 52, 90, 64, 56, 0, 100, 0 RKX_DUB RKB}, {RM_BELL, 64, 80, 60, 64, 0, 100, 0 RKX_DUB RKB}}},           /* DUB KIT */
+    {{{RM_KICK2, 66, 56, 84, 30, 90, 70, 0 RKX_HARD RKB}, {RM_SNARE, 66, 52, 80, 84, 40, 110, 0 RKX_HARD RKB}, {RM_CLAP, 66, 52, 76, 72, 30, 110, 0 RKX_HARD RKB},
+      {RM_HATC, 66, 30, 84, 80, 20, 110, 0 RKX_HARD RKB}, {RM_HATO, 66, 56, 84, 80, 20, 110, 0 RKX_HARD RKB}, {RM_TOM, 66, 52, 70, 60, 40, 110, 0 RKX_HARD RKB},
+      {RM_KICK, 19, 84, 28, 52, 96, 72, 0 RKX_HARD RKB_K(50)}, {RM_CYM, 66, 56, 76, 64, 20, 110, 0 RKX_HARD RKB}}},          /* HARD KIT */
 };
 #define RACK_NKIT (sizeof RACK_KITS / sizeof RACK_KITS[0])
 
@@ -78,7 +87,7 @@ static void rack_init(void)                     /* power-on: every track the fir
         rack_sel[k] = 0;
     }
 }
-/* a lane's stored value (0..127) <-> what its knob shows (ENV and PAN -64..63) */
+/* a lane's stored value (0..127) <-> what its knob shows (ENV and PAN -64..63); i: the lane's value */
 static int16_t rk_shown(uint32_t i, uint32_t v)
 {
     return (int16_t)(i == RK_FENV || i == RK_PAN ? (int32_t)v - 64 : (int32_t)v);
@@ -89,13 +98,15 @@ static uint8_t rk_stored(uint32_t i, int32_t v)
         return (uint8_t)clamp(v + 64, 0, 127);
     return (uint8_t)clamp(v, 0, !i ? RM_COUNT - 1 : i == RK_FTYPE ? VF_NTYPE - 1 : i == RK_LEVEL ? 0 : 127);
 }
-/* P_E0..P_E15 <- the selected lane */
+#define RK_WIN(k) ((uint32_t)(k) + (rk_bank ? RK_B1 : 0u))   /* the lane's value knob slot k shows */
+/* P_E0..P_E15 <- the selected lane's window */
 static void rack_mirror(track_t *t)
 {
     uint32_t ti = rack_ti(t), i, ln = rack_sel[ti] % NLANE;
-    for (i = 0; i < RK_NV; i++)
-        t->p[P_E0 + i] = rk_shown(i, rack_lane[ti][ln][i]);
-    t->p[P_E0 + RK_LEVEL] = t->p[P_LN0 + ln];         /* (MIX's LEVEL: the lane's level, P_LN) */
+    for (i = 0; i < 16u; i++)
+        t->p[P_E0 + i] = rk_shown(RK_WIN(i), rack_lane[ti][ln][RK_WIN(i)]);
+    if (!rk_bank)
+        t->p[P_E0 + RK_LEVEL] = t->p[P_LN0 + ln];     /* (MIX's LEVEL: the lane's level, P_LN) */
     rk_lastlv[ti] = t->p[P_E0 + RK_LEVEL];
 }
 /* a RACK preset: its kit into the track's lanes (ui.c apply_preset_to) */
@@ -106,9 +117,15 @@ static void rack_kit_load(track_t *t, uint32_t kit)
 }
 /* the main loop, every frame: the selected track's lane follows ui.lane (and a key played on it); the knobs' values
  * (P_E0..P_E7) go to the lane they show */
-static void rack_ui_sync(uint32_t *lane)
+static void rack_ui_sync(uint32_t *lane, uint32_t bank)
 {
     uint32_t k, pk = rack_pick;
+    if (bank != rk_bank) {                              /* (Phreak 2) another window: its values on the knobs first */
+        rk_bank = (uint8_t)bank;
+        for (k = 0; k < NTRK; k++)
+            if (rack_track(&trk[k]))
+                rack_mirror(&trk[k]);
+    }
     if (pk & 0x80u) {
         rack_pick = 0;
         if (rack_track(&trk[song.sel % NTRK]))
@@ -119,9 +136,9 @@ static void rack_ui_sync(uint32_t *lane)
         uint32_t i;
         if (!rack_track(t))
             continue;
-        for (i = 0; i < RK_NV; i++)                     /* the knobs -> the lane they show */
-            rack_lane[k][rack_sel[k] % NLANE][i] = rk_stored(i, t->p[P_E0 + i]);
-        {   /* MIX's LEVEL <-> the lane's P_LN: whichever moved since the last frame (the LANES pages move P_LN) */
+        for (i = 0; i < 16u; i++)                       /* the knobs -> the lane's values they show */
+            rack_lane[k][rack_sel[k] % NLANE][RK_WIN(i)] = rk_stored(RK_WIN(i), t->p[P_E0 + i]);
+        if (!rk_bank) {   /* MIX's LEVEL <-> the lane's P_LN: whichever moved since the last frame (the LANES pages move P_LN) */
             int16_t *ln = &t->p[P_LN0 + rack_sel[k] % NLANE], *e = &t->p[P_E0 + RK_LEVEL];
             if (*e != rk_lastlv[k])
                 *ln = (int16_t)clamp(*e, 0, 127);
@@ -148,21 +165,35 @@ static const char *rack_lane_abbr(const track_t *t, uint32_t l)
 
 /* the labels of the selected lane's machine (engine_t.desc) */
 #define RD_(l) {l, F_PCT, 0, 127, 64, 0, 0}
-static const param_desc_t RD_KICK[4] = {RD_("PUNCH"), RD_("CHAR"), RD_("CLICK"), RD_("DUCK")};
+static const param_desc_t RD_KICK[7] = {{"FREQ", F_ENUM, 0, 47, 19, N_KICK_FREQ, 0}, RD_("DEPTH"), RD_("P.DEC"),
+                                        RD_("RESO"), RD_("PUNCH"), RD_("CHAR"), RD_("RIPPLE")};   /* (Phreak 2) all of */
+static const param_desc_t RD_KICKB[8] = {RD_("CLICK"), RD_("DYN"), RD_("BASS"), RD_("GAIN"), RD_("VEL"), RD_("TRACK"),
+                                         RD_("DUCK"), RD_("D.REL")};                        /* KICK's, RKK's order */
 static const param_desc_t RD_KICK2[4] = {RD_("P.DEC"), RD_("DRIVE"), RD_("CLICK"), RD_("DUCK")};
 static const param_desc_t RD_SWEEP = RD_("SWEEP");
 static const param_desc_t RD_X[7] = {RD_("SNAP"), RD_("SPRD"), RD_("BEND"), RD_("NOISE"), RD_("STRIKE"), RD_("GRIT"),
                                      RD_("XTRA")};
 static const param_desc_t RD_DRUM[3] = {RD_("DRIVE"), RD_("ACC"), {"-", F_PCT, 0, 127, 0, 0, 0}};
+static const param_desc_t RD_ENV[4] = {{"ATK", F_PCT, 0, 127, 0, 0, 0}, {"HOLD", F_PCT, 0, 127, 0, 0, 0},
+                                       {"DEC", F_PCT, 0, 127, 127, 0, 0}, {"-", F_PCT, 0, 127, 0, 0, 0}};
+static const param_desc_t RD_NONE = {"-", F_PCT, 0, 127, 0, 0, 0};
+static int rack_has_more2(uint32_t m) { return m == RM_KICK; }   /* (machines with MORE 2 / MORE 3) */
 static const param_desc_t *rack_desc(const track_t *t, uint32_t k)
 {
     uint32_t m = rack_m(rack_lane[rack_ti(t)][rack_sel[rack_ti(t)] % NLANE]);
+    if (rk_bank) {                                      /* (Phreak 2) the second window: MORE 2 / 3, ENV */
+        if (k >= 8u)
+            return k < 12u ? &RD_ENV[k - 8u] : &RD_NONE;
+        return m == RM_KICK ? &RD_KICKB[k] : &RD_NONE;
+    }
+    if (m == RM_KICK && k >= 1u && k < 8u)
+        return &RD_KICK[k - 1u];
     if (k < 3u || k >= 8u)
         return 0;
-    if (m == RM_KICK || m == RM_KICK2) {
+    if (m == RM_KICK2) {
         if (k == 3u)
             return &RD_SWEEP;
-        return m == RM_KICK ? &RD_KICK[k - 4u] : &RD_KICK2[k - 4u];
+        return &RD_KICK2[k - 4u];
     }
     if (k == 3u)
         return 0;                                       /* (TONE) */
@@ -199,17 +230,16 @@ static voice_t *rack_reuse(track_t *t, uint32_t note)
     return v->active && (v->ph[2] & (NLANE - 1u)) == lane ? v : 0;
 }
 
-/* KICK's 16 values from a lane's (the rest: KICK's TECHNO) */
+/* KICK's 16 values from a lane's (Phreak 2: all of them, RKK's layout); st: the key's semitones from the lane's */
 static void rack_kick_e(const uint8_t *l, int32_t st, int16_t *e)
 {
-    static const int16_t TECHNO[16] = {19, 70, 28, 56, 62, 56, 0, 24, 85, 55, 44, 64, 0, 0, 64, 0};
-    memcpy(e, TECHNO, sizeof TECHNO);
-    e[0] = (int16_t)clamp(19 + (l[1] - 64) * 12 / 64 + st, 0, 47);   /* TUNE: FREQ +-12 semitones around G1 */
-    e[3] = (int16_t)clamp(l[2] - 8, 0, 127);                         /* DECAY: RESO */
-    e[1] = (int16_t)clamp(l[3] + 6, 0, 127);                         /* SWEEP: DEPTH */
-    e[4] = l[4];                                                     /* PUNCH */
-    e[5] = l[5];                                                     /* CHAR */
-    e[7] = l[6];                                                     /* CLICK */
+    uint32_t i;
+    e[0] = (int16_t)clamp(l[1] + st, 0, 47);                          /* FREQ (+ the key) */
+    for (i = 1; i < 7u; i++)
+        e[i] = l[i + 1u];                                            /* DEPTH P.DEC RESO PUNCH CHAR RIPPLE */
+    for (i = 0; i < 8u; i++)
+        e[7u + i] = l[RKK_CLICK + i];                                /* CLICK DYN BASS GAIN VEL TRACK DUCK D.REL */
+    e[15] = 0;
 }
 
 /* KICK2: a sine, its pitch sweeping down from SWEEP (up to 4 octaves) in P.DEC (5 .. 200 ms), DECAY (60 .. 1500 ms to
@@ -273,6 +303,7 @@ static void rack_note_on(track_t *t, voice_t *v)
     L->owner = (uint8_t)(i + 1u);
     v->ph[2] = lane | m << 8;
     rk_fenv[ti % NTRK][lane] = 1 << 24;               /* (Phreak 2) its filter's envelope from the top */
+    rk_at[ti % NTRK][lane] = 0;                       /* .. its level envelope from the start */
     v->env_out = v->vel * 258;
     v->env = 1 << 24;
     if (rm_drum(m)) {
@@ -294,7 +325,7 @@ static void rack_note_on(track_t *t, voice_t *v)
             t->p[P_ATK] = 0;                             /* (the ring's ADSR: none, kick_adsr) */
             kick_note_on(t, v);
             t->p[P_ATK] = (int16_t)a;
-            if (!l[7])                                   /* (kick_note_on's DUCK: the lane's) */
+            if (!l[RKK_DUCK])                            /* (kick_note_on's DUCK: the lane's) */
                 kick_duck_hit &= (uint8_t)~(1u << (t - trk));
         } else {
             k2_note_on(v);
@@ -302,7 +333,7 @@ static void rack_note_on(track_t *t, voice_t *v)
                 kick_duck_hit |= (uint8_t)(1u << (t - trk));
         }
         if (t < &trk[NPART])
-            rack_duck[t - trk] = l[7];
+            rack_duck[t - trk] = m == RM_KICK ? l[RKK_DUCK] : l[7];
     }
 }
 
@@ -394,8 +425,11 @@ static __attribute__((noinline)) void rack_voice(track_t *t, voice_t *v, int32_t
     }
     if (mc == RM_KICK) {
         int16_t e[16];
+        int16_t sus = t->p[P_SUS];
         rack_kick_e(l, L->st, e);
+        t->p[P_SUS] = 127;                               /* (the track's ADSR: none on a lane, its ENV is its own) */
         kick_render_e(t, v, out, n, &ml, e, 100);
+        t->p[P_SUS] = sus;
         return;
     }
     if (mc == RM_KICK2) {
@@ -434,8 +468,31 @@ static __attribute__((noinline)) void rack_voice(track_t *t, voice_t *v, int32_t
     }
 }
 
-/* a lane's voice: straight into the part's buffer when its FILTER is OFF, its PAN centre and its sends 0 (no cost);
- * else through rack_post */
+/* (Phreak 2) a lane's level envelope (the ENV key on a D track): ATK 0 .. 1 s up, HOLD 0 .. 2 s at the top, then DEC
+ * 10 ms .. 3 s to -60 dB (127: no decay, the machine's own); Q15 at t samples after the hit */
+static int32_t rack_amp_env(const uint8_t *l, uint32_t t)
+{
+    uint32_t a = l[RK_ATK], h = l[RK_HOLD], d = l[RK_ADEC];
+    uint32_t as = a * a * 4410u / 16129u * 10u, hs = h * h * 8820u / 16129u * 10u, ts, z;
+    int32_t g;
+    if (t < as)
+        return (int32_t)((uint64_t)t * 32767u / as);
+    if (d >= 127u || t < as + hs)
+        return 32767;
+    ts = (441u + d * d * 132300u / 16129u) / 7u;          /* tau (samples): DEC to -60 dB in ~6.9 tau */
+    z = (uint32_t)((uint64_t)(t - as - hs) * 369u / (ts ? ts : 1u));   /* log2 of the fall, Q8 */
+    if (z >= 15u << 8)
+        return 0;
+    g = 32767 >> (z >> 8);
+    {   /* 2^-f ~ 1 - 0.6564 f + 0.1564 f^2 (exact at 0 and 1: no step from octave to octave) */
+        int32_t q = (int32_t)(z & 255u), m = 65536 - ((43017 * q) >> 8) + ((10250 * q * q) >> 16);
+        return (g * m) >> 16;
+    }
+}
+static int rack_amp_on(const uint8_t *l) { return l[RK_ATK] || l[RK_ADEC] < 127u; }
+
+/* a lane's voice: straight into the part's buffer when its FILTER is OFF, its PAN centre, its sends 0 and its ENV
+ * none (no cost); else through rack_post (its ENV first) */
 static __attribute__((noinline)) void rack_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     uint32_t ti = rack_ti(t), lane = v->ph[2] & (NLANE - 1u);
@@ -443,12 +500,21 @@ static __attribute__((noinline)) void rack_render(track_t *t, voice_t *v, int32_
     int32_t tb[CTL];
     if (n > CTL)
         n = CTL;
-    if ((l[RK_FTYPE] == VF_OFF || l[RK_FTYPE] >= VF_NTYPE) && l[RK_PAN] == 64u && !l[RK_DLY] && !l[RK_REV]) {
+    if ((l[RK_FTYPE] == VF_OFF || l[RK_FTYPE] >= VF_NTYPE) && l[RK_PAN] == 64u && !l[RK_DLY] && !l[RK_REV] &&
+        !rack_amp_on(l)) {
         rack_voice(t, v, out, n, m);
+        rk_at[ti][lane] += n;
         return;
     }
     memset(tb, 0, n * sizeof tb[0]);
     rack_voice(t, v, tb, n, m);
+    if (rack_amp_on(l)) {                                /* ENV: the level over the block, a straight line */
+        uint32_t i, t0 = rk_at[ti][lane];
+        int32_t g0 = rack_amp_env(l, t0), g1 = rack_amp_env(l, t0 + n);
+        for (i = 0; i < n; i++)
+            tb[i] = (int32_t)(((int64_t)tb[i] * (g0 + (g1 - g0) * (int32_t)i / (int32_t)n)) >> 15);
+    }
+    rk_at[ti][lane] += n;
     rack_post(ti, lane, l, tb, out, n);
 }
 

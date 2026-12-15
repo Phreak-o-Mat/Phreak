@@ -176,16 +176,16 @@ int main(void)
         fresh_rk();
         rack_sel[0] = 0;
         rack_mirror(&trk[0]);
-        rack_ui_sync(&ln);
+        rack_ui_sync(&ln, 0);
         ok = rack_sel[0] == 3u && trk[0].p[P_E0] == RM_HATC && trk[0].p[P_E2] == rack_lane[0][3][2];
         trk[0].p[P_E2] = 11;
-        rack_ui_sync(&ln);
+        rack_ui_sync(&ln, 0);
         ok &= rack_lane[0][3][2] == 11u && rack_lane[0][2][2] != 11u;
         ln = 0;
-        rack_ui_sync(&ln);
+        rack_ui_sync(&ln, 0);
         ok &= trk[0].p[P_E0] == RM_KICK && trk[0].p[P_E2] == rack_lane[0][0][2] && rack_lane[0][3][2] == 11u;
         rack_pick = 0x80u | 5u;
-        rack_ui_sync(&ln);
+        rack_ui_sync(&ln, 0);
         ok &= ln == 5u && trk[0].p[P_E0] == RM_TOM;
         ok &= !strcmp(drum_lane_name(&trk[0], 3), "HAT C") && !strcmp(drum_lane_abbr(&trk[0], 6), "B2") &&
               !strcmp(ENGINES[ENGI_RACK]->desc(&trk[0], 4)->label, "BEND");
@@ -246,7 +246,7 @@ int main(void)
             host_preset(&trk[1], ENGI_STAB, 2);          /* a held chord on track 2 */
             trk[1].p[P_LEVEL] = 100; trk[1].p[P_SUS] = 127; trk[1].p[P_DLY] = trk[1].p[P_REV] = 0;
             trk[0].p[P_LEVEL] = 0;                       /* (the kick unheard: only its DUCK) */
-            rack_lane[0][0][7] = d ? 100 : 0;
+            rack_lane[0][0][RKK_DUCK] = d ? 100 : 0;     /* (Phreak 2: KICK's DUCK, its own place) */
             trk_note_on(&trk[1], 60, 100);
             render_rk(300);
             hit_rk(0, 120);
@@ -305,17 +305,49 @@ int main(void)
             fresh_rk();
             rack_sel[0] = 2; rack_mirror(&trk[0]);
             trk[0].p[P_E0 + RK_LEVEL] = 33; trk[0].p[P_E0 + RK_PAN] = -20; trk[0].p[P_E0 + RK_FENV] = 10;
-            rack_ui_sync(&lane);
+            rack_ui_sync(&lane, 0);
             lane = 2;
-            rack_ui_sync(&lane);
+            rack_ui_sync(&lane, 0);
             {
                 int ok = trk[0].p[P_LN0 + 2] == 33 && rack_lane[0][2][RK_PAN] == 44 && rack_lane[0][2][RK_FENV] == 74;
                 trk[0].p[P_LN0 + 2] = 90;                /* (the LANES page moves it: MIX follows) */
-                rack_ui_sync(&lane);
+                rack_ui_sync(&lane, 0);
                 ok &= trk[0].p[P_E0 + RK_LEVEL] == 90 && trk[0].p[P_LN0 + 2] == 90;
                 check_rk("MIX's LEVEL goes to the lane's P_LN (and follows the LANES page), PAN and ENV stored + 64", ok);
             }
         }
+    }
+    {   /* (Phreak 2) a lane's level envelope: a slow ATK starts it quiet, a short DEC ends it early; neutral: as before */
+        double early[3], late[3];
+        uint32_t k, n;
+        for (k = 0; k < 3u; k++) {
+            fresh_rk();
+            if (k == 1u) rack_lane[0][1][RK_ATK] = 90;          /* ~500 ms up */
+            if (k == 2u) rack_lane[0][1][RK_ADEC] = 10;         /* ~30 ms down */
+            hit_rk(1, 110);
+            n = render_rk(30);                                  /* the first ~22 ms */
+            early[k] = rms_rk(0, n);
+            n = render_rk(80);                                  /* ~22 .. 80 ms */
+            late[k] = rms_rk(0, n);
+        }
+        snprintf(what, sizeof what, "lane ENV: ATK 90 starts quiet (%.0f vs %.0f), DEC 10 ends early (%.0f vs %.0f)",
+                 early[1], early[0], late[2], late[0]);
+        check_rk(what, early[1] * 4 < early[0] && late[2] * 4 < late[0]);
+    }
+    {   /* the second window: MORE 2 / ENV show the lane's values 16..31; KICK's FREQ on SOUND */
+        uint32_t lane = 0;
+        int ok;
+        fresh_rk();
+        rack_sel[0] = 0; rack_mirror(&trk[0]);
+        ok = rack_desc(&trk[0], 1) && str_eq(rack_desc(&trk[0], 1)->label, "FREQ") && trk[0].p[P_E1] == 19;
+        rack_ui_sync(&lane, 1);                                 /* the window moves: the knobs show 16..31 */
+        ok &= trk[0].p[P_E0] == rack_lane[0][0][RKK_CLICK] && trk[0].p[P_E10] == 127 && str_eq(rack_desc(&trk[0], 0)->label, "CLICK");
+        trk[0].p[P_E8] = 40;                                    /* ENV's ATK */
+        rack_ui_sync(&lane, 1);
+        ok &= rack_lane[0][0][RK_ATK] == 40 && rack_lane[0][0][8] == VF_OFF;   /* (and FILTER's TYPE untouched) */
+        rack_ui_sync(&lane, 0);
+        ok &= trk[0].p[P_E8] == VF_OFF && trk[0].p[P_E1] == 19;
+        check_rk("the second window: MORE 2 / ENV knobs move the lane's values 16..31, back to SOUND .. MIX", ok);
     }
     printf(bad_rk ? "rack tests FAILED\n" : "rack tests passed\n");
     return bad_rk != 0;

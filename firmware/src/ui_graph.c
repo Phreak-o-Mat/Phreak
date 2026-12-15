@@ -837,7 +837,7 @@ static int fenv_page(const page_t *pg, const track_t *t)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
     const char *ti;
-    if (pg->scope != SC_ENGINE || pg->id[0] < P_E0)
+    if (pg->scope != SC_ENGINE || pg->id[0] < P_E0 || pg->graph != GR_NONE)
         return 0;
     ti = e->page_title[(pg->id[0] - P_E0) / 4u % 4u];
     return ti && str_eq(ti, "F.ENV");
@@ -943,7 +943,7 @@ static void page_title(char *ti)
     const track_t *t = TSEL;
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
     uint32_t i, n = 0, k = 0;
-    const char *pt = pg->scope == SC_ENGINE ? e->page_title[(pg->id[0] - P_E0) / 4u % 4u] : 0;   /* EDIT n: the
+    const char *pt = pg->scope == SC_ENGINE && pg->graph == GR_NONE ? e->page_title[(pg->id[0] - P_E0) / 4u % 4u] : 0;   /* EDIT n: the
                                                                                                    * engine's */
     for (i = 0; i < NPAGES; i++)
         if (PAGES[i].fam == pg->fam && page_visible(i)) {
@@ -1920,6 +1920,12 @@ static void draw_graph(void)
         case GR_FMOP2:
             if (fop_ok()) graph_fm6(t, c, fop_op % 6u);   /* the chart, the operator picked */
             break;
+#if FELUCCA_STAB
+        case GR_RKENV:
+            cv_oy = 0;
+            graph_rack_env(t, c);                    /* (Phreak 2) a D track's level envelope */
+            break;
+#endif
         case GR_FMENV:
             if (fop_ok()) graph_fm6env(t, c);
             break;

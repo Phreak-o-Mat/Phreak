@@ -332,6 +332,39 @@ static void graph_home_vt(uint16_t c)
     }
 }
 
+/* (Phreak 2) a D track's ENV: its level over time (rack_amp_env) from the hit, the attack, the hold, the decay to -60 dB;
+ * DEC 127: no decay of its own, the machine's (a dim line on); ATK HOLD DEC in ms top right */
+static void graph_rack_env(const track_t *t, uint16_t c)
+{
+    uint32_t ti = rack_ti(t), sel = rack_sel[ti] % NLANE, a, h, d, as, hs, ds, span, x;
+    const uint8_t *l = rack_lane[ti][sel];
+    int32_t top = 24, bot = 112, px = 0, py = bot;
+    char b[32];
+    a = l[RK_ATK], h = l[RK_HOLD], d = l[RK_ADEC];
+    as = a * a * 4410u / 16129u * 10u, hs = h * h * 8820u / 16129u * 10u;
+    ds = d >= 127u ? 0u : 441u + d * d * 132300u / 16129u;
+    span = as + hs + (ds ? ds : 22050u);
+    span = span < 8820u ? 8820u : span;
+    cv_rect(PANEL_X0, bot + 1, PANEL_W, 1, T_RAISE);
+    for (x = 0; x < (uint32_t)PANEL_W; x++) {
+        uint32_t tt = (uint32_t)((uint64_t)x * span / PANEL_W);
+        int32_t g = rack_amp_env(l, tt), y = bot - g * (bot - top) / 32767;
+        if (x)
+            cv_line_t(PANEL_X0 + (int32_t)x - 1, py, PANEL_X0 + (int32_t)x, y, d >= 127u && tt > as + hs ? T_DIM : c, 2);
+        px = (int32_t)x, py = y;
+    }
+    (void)px;
+    cv_text(PANEL_X0, 4, &AF_S, N_RACK_M[rack_m(l)], T_MID);
+    str_cpy(b, "ATK ", sizeof b);
+    fmt_int(b + str_len(b), (int32_t)(as / 44u));
+    str_cpy(b + str_len(b), " HLD ", 6);
+    fmt_int(b + str_len(b), (int32_t)(hs / 44u));
+    str_cpy(b + str_len(b), d >= 127u ? " DEC -" : " DEC ", 7);
+    if (d < 127u)
+        fmt_int(b + str_len(b), (int32_t)(ds / 44u));
+    cv_text_r(228, 4, &AF_S, b, T_TEXT, T_SURF);
+}
+
 /* DELAY: the echoes over two bars */
 static void graph_delay(uint16_t c)
 {
@@ -430,7 +463,7 @@ static int gp_page_is(const page_t *pg, const char *t0) { return str_eq(pg->titl
 static void graph_phreak(const page_t *pg, const track_t *t, uint16_t c)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
-    const char *ti = pg->scope == SC_ENGINE && pg->id[0] >= P_E0 ? e->page_title[(pg->id[0] - P_E0) / 4u % 4u] : 0;
+    const char *ti = pg->scope == SC_ENGINE && pg->id[0] >= P_E0 && pg->graph == GR_NONE ? e->page_title[(pg->id[0] - P_E0) / 4u % 4u] : 0;
     cv_oy = 0;
     if (pg->scope == SC_GLOBAL) {
         if (gp_page_is(pg, "DLY") || gp_page_is(pg, "DLY 2"))
