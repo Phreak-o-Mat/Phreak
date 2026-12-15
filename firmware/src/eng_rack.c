@@ -334,7 +334,8 @@ static void rack_bus_clear(uint32_t ti)             /* (mix_part: before the par
         rk_used[ti] = 0;
     }
 }
-static void rack_post(uint32_t ti, uint32_t lane, const uint8_t *l, int32_t *tb, int32_t *out, uint32_t n)
+static __attribute__((noinline)) void rack_post(uint32_t ti, uint32_t lane, const uint8_t *l, int32_t *tb, int32_t *out,
+                                                uint32_t n)
 {
     uint32_t i;
     int32_t pan = (int32_t)l[RK_PAN] - 64, d = l[RK_DLY] * 258, r = l[RK_REV] * 258;
@@ -368,7 +369,7 @@ static void rack_post(uint32_t ti, uint32_t lane, const uint8_t *l, int32_t *tb,
     }
 }
 
-static void rack_voice(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+static __attribute__((noinline)) void rack_voice(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     drum_lane_t *L = rack_lane_of(t, v);
     uint32_t lane = v->ph[2] & (NLANE - 1u), mc = (v->ph[2] >> 8) % RM_COUNT, i;

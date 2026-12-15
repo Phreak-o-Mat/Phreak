@@ -21,7 +21,8 @@ FUNCS = ["analog_render", "phase_render", "phase_render_f", "lofi_render",
          "slicer_track",
          "stab_render", "cmplx_render",                     # STAB, CMPLX (eng_stab.c, eng_cmplx.c); TDRUM is drum_render
          "kick_render_e", "kick_post",                      # KICK (eng_kick.c): its voice (Phreak: kick_render_e, RACK's KICK lanes too), its part's dynamics
-         "rack_render", "k2_render",                        # Phreak: RACK (eng_rack.c): a lane's voice (the drums' dv_*_run apart), KICK2
+         "rack_render", "rack_voice", "rack_post", "k2_render",   # Phreak: RACK (eng_rack.c): a lane (rack_render: straight or
+                                                            # through rack_post's FILTER / PAN / sends), its voice (the drums' dv_*_run apart), KICK2
          "vf_run",                                          # the filter's samples (vfilt.c): CMPLX a voice, STAB a part (+ its side)
          "fm1_alnk0_irq", "fm1_timer5_irq",               # the audio ISR; TIMER5: the key / LED scan (bsp/boards/fm1/fm1_input.h)
          "mix_part",                                        # a part's block (fx.c), on either core since the second
@@ -39,7 +40,8 @@ FUNCS = ["analog_render", "phase_render", "phase_render_f", "lofi_render",
 # absent from some builds: skipped then; present, checked against these
 OPTIONAL = {"uac_tap48": 642,           # (absent from a FELUCCA_UAC_48K=0 or FELUCCA_UAC=0 build; 507 until felucca-bsp
                                         # 14610bd (#16) put each multiply-accumulate out of line, a call a tap)
-            "mix_part": 2127}           # (Phreak 7b/7c: LFO 2 / 3 a part, STAB's part filter: was 1754)
+            "mix_part": 2488}           # (Phreak 7b/7c: LFO 2 / 3 a part, STAB's part filter: was 1754; Phreak 2: RACK's
+                                        # lanes' PAN and sends, a second loop: was 2127)
                                         # (bsp/chip/libc.c: the word-wise memset / memcpy, longer loops, faster; FELUCCA_CPU2=1, the default since 1.6.1: out of line, either core may run it)
 # a FELUCCA_CPU2=0 build (no mix_part: inlined into the audio ISR, as 1.6) has the one-core ISR, checked against this
 ONE_CORE = {"fm1_alnk0_irq": 13782}
