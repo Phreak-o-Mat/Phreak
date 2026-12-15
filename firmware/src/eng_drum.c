@@ -127,11 +127,20 @@ static uint32_t drum_swaps(const track_t *t)
     return kit >= DK_80 ? DK_SWAP[kit - DK_80] : 0u;
 }
 
+#if FELUCCA_STAB
+static const char *rack_lane_name(const track_t *t, uint32_t l);   /* (Phreak: RACK's lanes, its machines: eng_rack.c) */
+static const char *rack_lane_abbr(const track_t *t, uint32_t l);
+#define RACK_NAMES(t, f) do { if ((t)->eng_req == ENGI_RACK) return f(t, l); } while (0)
+#else
+#define RACK_NAMES(t, f) do { } while (0)
+#endif
 /* the lane's name as the track's KIT plays it (5 characters at most) */
 static const char *drum_lane_name(const track_t *t, uint32_t l)
 {
     static const char *const N[NLANE] = {"KICK", "SNARE", "CLAP", "HATCL", "HATOP", "TOM", "RIM", "BELL"};
-    uint32_t kit = drum_swaps(t);
+    uint32_t kit;
+    RACK_NAMES(t, rack_lane_name);
+    kit = drum_swaps(t);
     l &= NLANE - 1u;
     if (l == DV_TOM && (kit & 1u))
         return "CONGA";
@@ -143,7 +152,9 @@ static const char *drum_lane_name(const track_t *t, uint32_t l)
 static const char *drum_lane_abbr(const track_t *t, uint32_t l)
 {
     static const char *const N[NLANE] = {"BD", "SD", "CP", "CH", "OH", "TM", "RS", "CB"};
-    uint32_t kit = drum_swaps(t);
+    uint32_t kit;
+    RACK_NAMES(t, rack_lane_abbr);
+    kit = drum_swaps(t);
     l &= NLANE - 1u;
     if (l == DV_TOM && (kit & 1u))
         return "CG";

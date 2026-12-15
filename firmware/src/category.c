@@ -30,12 +30,13 @@ static const char *const PRESET_CAT[16] = {
     "KUBLPUKU",                  /* 12 FM6: TINE EP, BELL, FM BASS, BRASS, PAD, MARIMBA, ORGAN, PLUCK */
 };
 #if FELUCCA_STAB
-/* STAB, CMPLX, TDRUM, KICK: engines 13..16 (core.h ENGI_STAB) */
-static const char *const PRESET_CAT_STAB[4] = {
+/* STAB, CMPLX, TDRUM, KICK, RACK: engines 13..17 (core.h ENGI_STAB) */
+static const char *const PRESET_CAT_STAB[5] = {
     "KKPKF",                     /* STAB: PHREAK, FACHWERK, DUB CHRD, METAL, KAPUTT */
     "LBBKUP",                    /* CMPLX: RAW FM, SQR BASS, WEST FOLD, CHEBY, RING BELL, DETUNE */
     "DDDD",                      /* TDRUM: TECHNO, HARD, DUB, TIGHT */
     "DDDDDDDD",                  /* KICK: BOOM, PUNCH, SUB, CLUB, DRIVE, TECHNO, RUMBLE, DUB */
+    "DDD",                       /* RACK: RACK KIT, DUB KIT, HARD KIT */
 };
 #endif
 static uint32_t preset_cat(uint32_t e, uint32_t k)    /* factory preset k of engine e */
@@ -43,7 +44,7 @@ static uint32_t preset_cat(uint32_t e, uint32_t k)    /* factory preset k of eng
     static const char L[] = "?BLPUKDFO";               /* (a letter's index is its CAT_*) */
     const char *s = e < NELEM(PRESET_CAT) && PRESET_CAT[e] ? PRESET_CAT[e] : "";
 #if FELUCCA_STAB
-    if (e >= ENGI_STAB && e < ENGI_STAB + 4u)
+    if (e >= ENGI_STAB && e < ENGI_STAB + 5u)   /* (Phreak: RACK the fifth) */
         s = PRESET_CAT_STAB[e - ENGI_STAB];
 #endif
     uint32_t i, c;

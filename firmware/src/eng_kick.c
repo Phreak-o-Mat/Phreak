@@ -112,19 +112,20 @@ static int32_t kick_adsr(const track_t *t, voice_t *v)
     v->s[2] = g;
     return g0;
 }
-static __attribute__((noinline)) void kick_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+/* (Phreak) e: the 16 EDIT values (t->p + P_E0, or a RACK lane's, eng_rack.c), rel: the release (P_REL) */
+static __attribute__((noinline)) void kick_render_e(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m,
+                                                    const int16_t *e, int32_t rel)
 {
-    const int16_t *p = t->p;
-    int32_t vel = v->vel ? v->vel : 100, vs = p[P_E11], i;
+    int32_t vel = v->vel ? v->vel : 100, vs = e[11], i;
     int32_t acc = 127 * 127 - vs * (127 - vel);         /* VEL: the velocity's share, x 127^2 at full */
-    int32_t base = clamp((12 + p[P_E0]) * 16 + (v->pitch_cur - 36 * 16) * p[P_E12] / 127 + (m->pitch16 - v->pitch_cur),
+    int32_t base = clamp((12 + e[0]) * 16 + (v->pitch_cur - 36 * 16) * e[12] / 127 + (m->pitch16 - v->pitch_cur),
                          0, 2047);                       /* FREQ, TRACK of the note, the modulation */
-    int32_t depth = p[P_E1] * 960 / 127 * acc / (127 * 127);          /* 1/16 semitones at the top: up to 5 oct */
-    int32_t pd = p[P_E2], ms = 2 + pd * pd * 1198 / (127 * 127);    /* P.DEC: 2 .. 1200 ms to -40 dB */
-    int32_t r = p[P_E3], e0 = v->s[0], e1, a0 = v->s[1], a1, tau;
-    int32_t punch = p[P_E4] * acc / (127 * 127);
+    int32_t depth = e[1] * 960 / 127 * acc / (127 * 127);          /* 1/16 semitones at the top: up to 5 oct */
+    int32_t pd = e[2], ms = 2 + pd * pd * 1198 / (127 * 127);    /* P.DEC: 2 .. 1200 ms to -40 dB */
+    int32_t r = e[3], e0 = v->s[0], e1, a0 = v->s[1], a1, tau;
+    int32_t punch = e[4] * acc / (127 * 127);
     int32_t pg = 230 + punch * punch * 1300 / (127 * 127);   /* PUNCH's gain, Q8: 0.9 .. 6x (a square curve) */
-    int32_t cr = p[P_E5], rip = p[P_E6] * 2 * 258, ck = p[P_E7] * 258;
+    int32_t cr = e[5], rip = e[6] * 2 * 258, ck = e[7] * 258;
     int32_t velamp = vel * 258;
     uint32_t inc0, inc1, inc, ph = v->ph[0], crq, clim;
     int32_t dinc, lo = v->s[4], bd = v->s[5], ce = v->s[6], q0, q1;
@@ -134,7 +135,7 @@ static __attribute__((noinline)) void kick_render(track_t *t, voice_t *v, int32_
     v->s[0] = e1;
     tau = r >= 127 ? 0 : kick_tau(10 + r * r * r / 520);   /* 10 ms .. ~3.9 s (127^3 / 520 = 3938) */
     if (!v->gate) {                                      /* let go: REL, when it is the shorter (RESO 127: always) */
-        int32_t rt = kick_tau((int32_t)(TIME_MS_X10[p[P_REL] & 127] / 10u) + 5);
+        int32_t rt = kick_tau((int32_t)(TIME_MS_X10[rel & 127] / 10u) + 5);
         if (!tau || rt < tau)
             tau = rt;
     }
@@ -195,6 +196,10 @@ static __attribute__((noinline)) void kick_render(track_t *t, voice_t *v, int32_
     v->s[4] = lo;
     v->s[5] = bd;
     v->s[6] = ce;
+}
+static void kick_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    kick_render_e(t, v, out, n, m, t->p + P_E0, t->p[P_REL]);
 }
 
 /* DYN: the part's compressor (a peak detector behind BASS's high-pass, ratio 4:1 above ~-10 dB of a voice's level,

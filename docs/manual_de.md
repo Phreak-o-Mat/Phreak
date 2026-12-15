@@ -267,8 +267,8 @@ TUNE (Gesamtstimmung ±50 Cent) liegt in MENU > AUDIO.
 - Auf **HOME**: **PRESETS** drehen.
 - **SAVE > PRESETS** (SAVE zweimal tippen): der Browser. KNOB 1 der Sound, KNOB 2 die Engine, KNOB 3 markiert einen
   Favoriten, KNOB 4 die Liste (ALL, FAV, BASS, LEAD, PAD, PLUCK, KEYS, DRUM, FX, OTHER).
-- **EDIT halten** (der EDIT-Layer): Die weißen Tasten wählen eine Engine, in der Reihenfolge von PRESETS: F3 STAB,
-  G3 CMPLX, A3 ANALOG, B3 LOFI, C4 KICK, D4 TDRUM, E4 DRUM, F4 NOISE, dann G4 INIT, A4 CLEAN INIT. FM6 und PHASE
+- **EDIT halten** (der EDIT-Layer): Die weißen Tasten wählen eine Engine, in der Reihenfolge von PRESETS: F3 RACK,
+  G3 STAB, A3 CMPLX, B3 ANALOG, C4 LOFI, D4 KICK, E4 TDRUM, F4 DRUM, G4 NOISE, dann A4 INIT, B4 CLEAN INIT. FM6 und PHASE
   gibt es in Phreak nicht mehr zur Auswahl (alte Projekte spielen sie noch).
   KNOB 1 ENG, KNOB 2 die Sound-Nummer, KNOB 3 FAV. Auf einer DRUM-/TDRUM-Spur schalten die schwarzen Tasten die Lanes des Kits
   stumm.
@@ -457,6 +457,29 @@ Bei KICK formt die ADSR den eigenen Ausklang der Kick (siehe KICK).
 ---
 
 ## 9. LFOs und Modulationsmatrix (LFO)
+
+### RACK – Drum-Rack, 8 Lanes **Phreak**
+
+Ein Drum-Part mit 8 Lanes im Drum-Raster. Jede Lane hat ihre eigene **MACHINE** und eigene Werte. Nach dem Einschalten
+ist Part 1 ein RACK (RACK KIT), dann STAB, CMPLX und ANALOG.
+
+**Machines:** KICK (die Resonator-Kick von KICK), KICK2 (moderne Sinus-Kick mit Pitch-Sweep, Klick und Drive), 808,
+SNARE, CLAP, TOM, HAT C, HAT O, CYM, BELL, RIM, CONGA, CLAVE.
+
+**Welche Lane die Regler zeigen:** die ausgewählte Lane, wie im Raster (schwarze Tasten 1–8 in SEQ TOOLS oder auf dem
+Raster). Spielst du auf einer RACK-Spur eine Taste, wird ihre Lane ausgewählt. Regler, MIDI-CC und Editor ändern immer
+diese Lane.
+
+| Seite | Regler | |
+|---|---|---|
+| EDIT 1 (LANE) | MACH, TUNE, DECAY, TONE | TUNE 64 = wie gebaut (±12 Halbtöne); bei KICK/KICK2 ist TONE der SWEEP |
+| EDIT 2 (LANE 2) | je nach Machine | KICK: PUNCH, CHAR, CLICK, DUCK · KICK2: P.DEC, DRIVE, CLICK, DUCK · Drums: SNAP/SPRD/BEND/NOISE/STRIKE/GRIT, DRIVE, ACC |
+| LANES / LANES 2 | LEVEL je Lane | wie bei DRUM |
+
+- Jede Lane spielt einstimmig; alle 8 Lanes klingen gleichzeitig. HAT C würgt HAT O ab.
+- **DUCK** (KICK, KICK2): drückt die anderen Parts bei jedem Schlag dieser Lane herunter (Rückkehr ~290 ms).
+- Lane-Mutes: EDIT halten, schwarze Tasten 1–8 (wie bei DRUM).
+- Presets: RACK KIT, DUB KIT, HARD KIT. Die Lanes werden in Projekten gespeichert (in User-Presets noch nicht).
 
 ### Drei LFOs **Phreak (LFO 2 und LFO 3)**
 
@@ -784,7 +807,7 @@ Jede Taste setzt den Grundton; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
 
 ### EDIT halten
 
-F3 STAB · G3 CMPLX · A3 ANALOG · B3 LOFI · C4 KICK · D4 TDRUM · E4 DRUM · F4 NOISE · G4 INIT · A4 CLEAN INIT;
+F3 RACK · G3 STAB · A3 CMPLX · B3 ANALOG · C4 LOFI · D4 KICK · E4 TDRUM · F4 DRUM · G4 NOISE · A4 INIT · B4 CLEAN INIT;
 KNOB 1 ENG, KNOB 2 Sound-Nummer, KNOB 3 FAV. Schwarze Tasten (DRUM / TDRUM): Lane-Mutes.
 
 ### SEQ halten

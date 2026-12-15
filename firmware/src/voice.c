@@ -298,7 +298,7 @@ static uint32_t lowest_held(const track_t *t)           /* index of the lowest h
 static uint32_t drum_newest(const track_t *t)
 {
     uint32_t i, k = NVOICE, e = t->engine;
-    if (e != ENGI_DRUM && !(FELUCCA_STAB && (e == ENGI_TDRUM || e == ENGI_KICK)))
+    if (e != ENGI_DRUM && !(FELUCCA_STAB && (e == ENGI_TDRUM || e == ENGI_KICK || e == ENGI_RACK)))
         return NVOICE;
     for (i = 0; i < NVOICE; i++)
         if (t->v[i].active && t->v[i].stage != 4u && (k == NVOICE || t->v[i].age > t->v[k].age))
@@ -388,6 +388,13 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
         if (v)
             return voice_reuse(t, v);
     }
+#if FELUCCA_STAB
+    if (t->engine == ENGI_RACK) {                       /* (Phreak) RACK: a lane plays one voice at a time */
+        voice_t *v = rack_reuse(t, note);
+        if (v)
+            return voice_reuse(t, v);
+    }
+#endif
     for (i = 0; i < np; i++) {
         if (t->v[i].active && t->v[i].note == note)
             return voice_reuse(t, &t->v[i]);

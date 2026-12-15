@@ -386,6 +386,8 @@ if [ -f build/gen/felucca_tables.h ]; then
         "$OUT/insert_test" build/insert_demo
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/vfilt_test" tests/vfilt_test.c -lm
     run "voice filter (STAB, CMPLX: EDIT 3 FILTER, EDIT 4 F.ENV): slopes, HP / BP, envelope +/-, release, drive, stability" "$OUT/vfilt_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/rack_test" tests/rack_test.c -lm
+    run "RACK (Phreak): every machine, a lane's voice, the choke, mutes, the knobs on the selected lane, kits, projects, DUCK" "$OUT/rack_test"
     $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/lfo3_test" tests/lfo3_test.c -lm
     run "three LFOs (Phreak): waves, STEP, MODE ONE, SYNC, TRIG BAR, DEST / DEPTH, the matrix's LFO2 / LFO3, user presets" "$OUT/lfo3_test"
     $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/cgen_test" tests/cgen_test.c -lm -lpthread

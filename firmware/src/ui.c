@@ -427,7 +427,8 @@ static uint32_t layer_btn(void);
 static int page_visible(uint32_t i)
 {
     if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_LN0 && PAGES[i].id[0] <= P_LN7)
-        return TSEL->eng_req % NENGINES == ENGI_DRUM || (FELUCCA_STAB && TSEL->eng_req % NENGINES == ENGI_TDRUM);
+        return TSEL->eng_req % NENGINES == ENGI_DRUM ||
+               (FELUCCA_STAB && (TSEL->eng_req % NENGINES == ENGI_TDRUM || TSEL->eng_req % NENGINES == ENGI_RACK));
     if (PAGES[i].scope == SC_CGEN)                    /* CHORD GEN (Phreak): not on a kit (DRUM, TDRUM: no chords) */
         return !chord_kit(TSEL) && !drum_track(TSEL);
     if (PAGES[i].id[0] == P_FTYPE)                    /* FILTER (1.5, #104): ANALOG's */
@@ -1352,6 +1353,10 @@ static void apply_preset_to(track_t *t, uint32_t pi)
             t->p[P_SPRD] = (int16_t)(x->sprd - 1);
     }
     fm6_track_loaded(t);                              /* FM6: the preset's patch (its SLOT) */
+#if FELUCCA_STAB
+    if (t->eng_req % NENGINES == ENGI_RACK)           /* (Phreak) RACK: the preset's kit into the lanes */
+        rack_kit_load(t, pi);
+#endif
     load_end(t);
 }
 
@@ -1403,7 +1408,7 @@ static void clean_engine_of(track_t *t)
             t->p[i] = TP[i].def;
     for (i = 0; i < 16u; i++)
         t->p[P_E0 + i] = eng_edit(e, i)->def;
-    if ((ei == ENGI_DRUM || (FELUCCA_STAB && ei == ENGI_TDRUM)) && e->npresets) {
+    if ((ei == ENGI_DRUM || (FELUCCA_STAB && (ei == ENGI_TDRUM || ei == ENGI_RACK))) && e->npresets) {
         t->p[P_ATK] = e->presets[0].env[0];
         t->p[P_DEC] = e->presets[0].env[1];
         t->p[P_SUS] = e->presets[0].env[2];

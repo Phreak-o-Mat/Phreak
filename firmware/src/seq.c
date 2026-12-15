@@ -81,8 +81,9 @@ static uint32_t trk_midi_ch(uint32_t i)
 static int drum_track(const track_t *t)
 {
 #if FELUCCA_STAB
-    if (ENGINES[eng_idx(t->eng_req)] == &ENG_TDRUM || ENGINES[eng_idx(t->eng_req)] == &ENG_KICK)
-        return 1;                                   /* (Phreak: KICK too: the grid, its lanes all the kick) */
+    if (ENGINES[eng_idx(t->eng_req)] == &ENG_TDRUM || ENGINES[eng_idx(t->eng_req)] == &ENG_KICK ||
+        ENGINES[eng_idx(t->eng_req)] == &ENG_RACK)
+        return 1;                                   /* (Phreak: KICK too: the grid, its lanes all the kick; RACK) */
 #endif
     return ENGINES[eng_idx(t->eng_req)] == &ENG_DRUM;
 }
@@ -859,6 +860,10 @@ static void keyboard_block(void)
                 kb_note[k] = (uint8_t)kb_map(&trk[kb_trk[k]], k);
             if (kb_note[k] == KB_SILENT)
                 continue;
+#if FELUCCA_STAB
+            if (rack_track(&trk[kb_trk[k] % NTRK]))  /* (Phreak) RACK: the key's lane on the EDIT pages */
+                rack_pick = (uint8_t)(0x80u | drum_lane(kb_note[k]));
+#endif
             key_on(k, &trk[kb_trk[k]]);
 #ifdef FM1_INPUT_LAT
             kb_lat(k);

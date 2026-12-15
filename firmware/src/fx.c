@@ -1163,6 +1163,11 @@ static void duck_tick(void)
     for (k = 0; k < NPART; k++) {
         const track_t *t = &trk[k];
         int32_t d = t->p[P_E13], r = t->p[P_E14];
+#if FELUCCA_STAB
+        if (t->engine == ENGI_RACK)                     /* (RACK: its kick lanes' DUCK, D.REL ~290 ms) */
+            d = rack_duck[k], r = 64;
+        else
+#endif
         if (ENGINES[t->engine % NENGINES] != &ENG_KICK || d <= 0) {
             duck_env[k] = 0;
             continue;

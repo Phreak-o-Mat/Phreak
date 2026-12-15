@@ -45,7 +45,9 @@ static uint32_t cur_fam(void) { return ui.home ? FAM_HOME : cur_page()->fam; }
 static void at_turn_on(track_t *t)
 {
     if (!t->p[P_ATDST]) {
-        t->p[P_ATDST] = (int16_t)((t->eng_req % NENGINES == ENGI_DRUM || (FELUCCA_STAB && t->eng_req % NENGINES == ENGI_TDRUM)) ? MD_DIST : MD_CUT);
+        t->p[P_ATDST] = (int16_t)((t->eng_req % NENGINES == ENGI_DRUM ||
+                                   (FELUCCA_STAB && (t->eng_req % NENGINES == ENGI_TDRUM || t->eng_req % NENGINES == ENGI_RACK)))
+                                  ? MD_DIST : MD_CUT);
         t->p[P_ATAMT] = 32;
     }
     ui_message("AT: F3-C5 KEYS ONLY");
@@ -1405,6 +1407,13 @@ static void ui_input(void)
 {
     uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
     uint32_t home, rec, save;
+#if FELUCCA_STAB
+    {   /* (Phreak) RACK: the EDIT pages show ui.lane's lane, the knobs move it */
+        uint32_t ln = ui.lane;
+        rack_ui_sync(&ln);
+        ui.lane = (uint8_t)ln;
+    }
+#endif
     uint32_t oct;
     uint32_t lay, combo = 0, lytap, lkeys, glo, kq = 0;
     int32_t s, sel = 0, ks[4] = {0, 0, 0, 0};

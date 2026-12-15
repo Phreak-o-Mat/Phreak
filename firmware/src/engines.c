@@ -52,6 +52,7 @@ static const engine_t ENG_GONE = {
 #include "eng_cmplx.c"           /* CMPLX: a raw complex oscillator (MAIN, RATIO, OCT) */
 #include "eng_kick.c"            /* KICK: a dual-core resonator kick (and booms, toms, sub bass) */
 #include "eng_lofix.c"           /* (Phreak) LOFI with STAB's multimode filter */
+#include "eng_rack.c"            /* (Phreak) RACK: 8 lanes, each its own machine */
 #endif
 
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
@@ -78,6 +79,7 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_CMPLX,                  /* ENGI_STAB + 1 */
     &ENG_TDRUM,                  /* ENGI_TDRUM (ENGI_STAB + 2) */
     &ENG_KICK,                   /* ENGI_KICK (ENGI_STAB + 3) */
+    &ENG_RACK,                   /* ENGI_RACK (ENGI_STAB + 4) */
 #endif
 };
 
@@ -122,10 +124,11 @@ static const preset_x_t *preset_x(uint32_t ei, uint32_t pi)
     return 0;
 }
 
-/* (Phreak) STAB CMPLX ANALOG LOFI KICK TDRUM DRUM NOISE; FM6 and PHASE no longer picked (a project's still plays them) */
+/* (Phreak) RACK STAB CMPLX ANALOG LOFI KICK TDRUM DRUM NOISE; FM6 and PHASE no longer picked (a project's still plays
+ * them) */
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #if FELUCCA_STAB
-    ENGI_STAB, ENGI_STAB + 1,    /* STAB CMPLX */
+    ENGI_RACK, ENGI_STAB, ENGI_STAB + 1,   /* RACK STAB CMPLX */
 #endif
     0, 3,                        /* ANALOG LOFI */
 #if FELUCCA_STAB
@@ -196,6 +199,19 @@ static const struct {
 #define NPATTERNS (sizeof PATTERNS / sizeof PATTERNS[0])
 
 /* the parts at power-on (engine, preset, PATTERNS[n - 1] in the sequencer, 0 = empty: all are): bass, pad, lead, drums */
+#if FELUCCA_STAB
+/* (Phreak, 0.9.166) RACK KIT, STAB PHREAK, CMPLX, ANALOG ACID. The host tests (version "t") keep Felucca's parts below
+ * (their goldens and expectations are built on them; tests/rack_test.c checks these) */
+static const uint8_t TRK_DEF_PHR[NPART][3] = {{ENGI_RACK, 0, 0}, {ENGI_STAB, 0, 0}, {ENGI_STAB + 1u, 0, 0}, {0, 4, 0}};
+#ifdef FELUCCA_VERSION
+#define TRK_DEF_NEW ((FELUCCA_VERSION[0] | 0x20) != 't')   /* ("t", "TEST": the host tests) */
+#else
+#define TRK_DEF_NEW 0                  /* (a host test built without a version) */
+#endif
+#define TRK_DEF_AT(i, k) (TRK_DEF_NEW ? TRK_DEF_PHR[(i) % NPART][k] : TRK_DEF[(i) % NPART][k])
+#else
+#define TRK_DEF_AT(i, k) (TRK_DEF[(i) % NPART][k])
+#endif
 static const uint8_t TRK_DEF[NPART][3] = {{0, 4, 0}, {ENGI_FM6, 4, 0}, {3, 0, 0}, {ENGI_DRUM, 0, 0}}; /* ANALOG ACID,
                                                                        * FM6 PAD (was DIGITAL PAD), LOFI PULSE LD, DRUM KIT */
-static uint32_t trk_def_engine(uint32_t i) { return TRK_DEF[i % NPART][0]; }
+static uint32_t trk_def_engine(uint32_t i) { return TRK_DEF_AT(i, 0); }

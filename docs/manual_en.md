@@ -259,8 +259,8 @@ TUNE (master tuning ±50 cents) is in MENU > AUDIO.
 - On **HOME**: turn **PRESETS**.
 - **SAVE > PRESETS** (SAVE tapped twice): the browser. KNOB 1 the sound, KNOB 2 the engine, KNOB 3 marks a favourite,
   KNOB 4 the list (ALL, FAV, BASS, LEAD, PAD, PLUCK, KEYS, DRUM, FX, OTHER).
-- **EDIT held** (the EDIT layer): the white keys pick an engine, in the PRESETS order: F3 STAB, G3 CMPLX, A3 ANALOG,
-  B3 LOFI, C4 KICK, D4 TDRUM, E4 DRUM, F4 NOISE, then G4 INIT, A4 CLEAN INIT (Phreak no longer offers FM6 and PHASE;
+- **EDIT held** (the EDIT layer): the white keys pick an engine, in the PRESETS order: F3 RACK, G3 STAB, A3 CMPLX,
+  B3 ANALOG, C4 LOFI, D4 KICK, E4 TDRUM, F4 DRUM, G4 NOISE, then A4 INIT, B4 CLEAN INIT (Phreak no longer offers FM6 and PHASE;
   old projects still play them). KNOB 1 ENG, KNOB 2
   the sound number, KNOB 3 FAV. On a DRUM / TDRUM track the black keys mute the kit's lanes.
 
@@ -446,6 +446,28 @@ On KICK the ADSR shapes the kick's own ring (see KICK).
 ---
 
 ## 9. LFOs and the modulation matrix (LFO)
+
+### RACK – drum rack, 8 lanes **Phreak**
+
+A drum part of 8 lanes on the drum grid. Each lane has its own **MACHINE** and its own values. At power-on part 1 is a
+RACK (RACK KIT), then STAB, CMPLX and ANALOG.
+
+**Machines:** KICK (KICK's resonator kick), KICK2 (a modern sine kick with pitch sweep, click and drive), 808, SNARE,
+CLAP, TOM, HAT C, HAT O, CYM, BELL, RIM, CONGA, CLAVE.
+
+**Which lane the knobs show:** the selected lane, as on the grid (black keys 1–8 in SEQ TOOLS or on the grid). Playing a
+key on a RACK track selects its lane. Knobs, MIDI CC and the editor always move that lane.
+
+| Page | Knobs | |
+|---|---|---|
+| EDIT 1 (LANE) | MACH, TUNE, DECAY, TONE | TUNE 64 = as designed (±12 semitones); on KICK/KICK2 TONE is the SWEEP |
+| EDIT 2 (LANE 2) | per machine | KICK: PUNCH, CHAR, CLICK, DUCK · KICK2: P.DEC, DRIVE, CLICK, DUCK · drums: SNAP/SPRD/BEND/NOISE/STRIKE/GRIT, DRIVE, ACC |
+| LANES / LANES 2 | LEVEL per lane | as DRUM |
+
+- Each lane plays one voice; all 8 lanes ring together. HAT C chokes HAT O.
+- **DUCK** (KICK, KICK2): pulls the other parts down at each hit of that lane (back in ~290 ms).
+- Lane mutes: hold EDIT, black keys 1–8 (as DRUM).
+- Presets: RACK KIT, DUB KIT, HARD KIT. The lanes are saved in projects (not yet in user presets).
 
 ### Three LFOs **Phreak (LFO 2 and LFO 3)**
 
@@ -764,7 +786,7 @@ Any key sets the root; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
 
 ### EDIT held
 
-F3 STAB · G3 CMPLX · A3 ANALOG · B3 LOFI · C4 KICK · D4 TDRUM · E4 DRUM · F4 NOISE · G4 INIT · A4 CLEAN INIT;
+F3 RACK · G3 STAB · A3 CMPLX · B3 ANALOG · C4 LOFI · D4 KICK · E4 TDRUM · F4 DRUM · G4 NOISE · A4 INIT · B4 CLEAN INIT;
 KNOB 1 ENG, KNOB 2 sound number, KNOB 3 FAV. Black keys (DRUM / TDRUM): lane mutes.
 
 ### SEQ held

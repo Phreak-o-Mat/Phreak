@@ -22,6 +22,8 @@
  *                record (more fields at its end) reads its first PROJ_STEP_REC bytes
  *   PB_MOTION     u8 on, u8 reserved, then (u8 place, u8 flags (bit 0: a lock), u8 stable id, i8 value) a record
  *   PB_FM6 + k    the track's FM6 patch, packed (FM6_PACKED bytes)
+ *   PB_RACK       (Phreak, 0.9.166) RACK's lanes: u8 lanes, u8 values a lane, then a track: u8 the lane its knobs show,
+ *                the lanes' values (eng_rack.c rack_lane); a project without it: every track the first kit
  * No checksum of its own: storage.c keeps a CRC over the whole object, the editor's backup its own. */
 #define PROJ_MAGIC 0x31524850u                 /* "PHR1" */
 #define PROJ_VERSION 1u
@@ -29,7 +31,11 @@
 #define PROJ_NAME_LEN 12u
 #define PROJ_STORE_MAX 12032u                  /* a storage object of three sectors (storage.c) */
 #define PROJ_STEP_REC 13u
-enum { PB_NAME = 1, PB_SONG = 2, PB_MIDI = 3, PB_CGEN = 4, PB_TRACK = 16, PB_STEPS = 32, PB_MOTION = 48, PB_FM6 = 64 };
+enum { PB_NAME = 1, PB_SONG = 2, PB_MIDI = 3, PB_CGEN = 4, PB_RACK = 5, PB_TRACK = 16, PB_STEPS = 32, PB_MOTION = 48,
+       PB_FM6 = 64 };
+#if !FELUCCA_STAB
+#define RK_NV 8u
+#endif
 typedef struct {                               /* one track */
     int16_t p[P_COUNT];
     uint8_t engine, preset;
@@ -45,6 +51,8 @@ typedef struct {                               /* a project decoded (the main lo
     motion_store_t motion;
     uint8_t fm6[NTRK][FM6_PACKED];             /* each track's FM6 patch, packed (eng_fm6.c) */
     uint8_t mch[NTRK];                         /* MIDI IN TRACK's channels, as song.mch */
+    uint8_t rack[NTRK][NLANE][RK_NV];          /* Phreak: RACK's lanes (eng_rack.c rack_lane) */
+    uint8_t rack_sel[NTRK];                    /* .. the lane each track's knobs show */
     char name[PROJ_NAME_LEN];                  /* upper-case ASCII 32..126, 0-padded; "" = none */
     uint32_t sum;
 } project_t;
@@ -63,6 +71,18 @@ static uint32_t proj_sum(const project_t *p) { return proj_hash(p, sizeof *p - 4
 static int proj_ok(const project_t *q) { return q->magic == PROJ_MAGIC && q->size == sizeof *q &&
     q->sum == proj_sum(q) && motion_valid(&q->motion); }
 
+static void proj_rack_default(project_t *q)    /* (Phreak) RACK: the first kit on every track */
+{
+#if FELUCCA_STAB
+    uint32_t t;
+    for (t = 0; t < NTRK; t++) {
+        memcpy(q->rack[t], RACK_KITS[0].l, sizeof q->rack[t]);
+        q->rack_sel[t] = 0;
+    }
+#else
+    (void)q;
+#endif
+}
 static void proj_fm6_init(project_t *q)        /* the init patch on every track */
 {
     uint32_t t;
@@ -161,6 +181,15 @@ static uint32_t proj_pack(uint8_t *out, uint32_t max, const project_t *q)
             pw_u8(&w, q->t[t].cgloop[i]);
     }
     pw_end(&w);
+    pw_begin(&w, PB_RACK);                     /* Phreak: RACK's lanes */
+    pw_u8(&w, NLANE); pw_u8(&w, RK_NV);
+    for (t = 0; t < NTRK; t++) {
+        pw_u8(&w, q->rack_sel[t] % NLANE);
+        for (i = 0; i < NLANE; i++)
+            for (j = 0; j < RK_NV; j++)
+                pw_u8(&w, q->rack[t][i][j]);
+    }
+    pw_end(&w);
     pw_begin(&w, PB_MOTION);
     pw_u8(&w, q->motion.on); pw_u8(&w, 0);
     for (i = 0; i < q->motion.count && i < MOTION_MAX; i++) {
@@ -243,6 +272,7 @@ static int proj_import(project_t *q, const void *buf, int n)
         proj_trk_default(&q->t[t], t);
     for (t = 0; t < NTRK; t++)
         memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);
+    proj_rack_default(q);
     for (k = 0; k < nb; k++) {
         uint32_t type, len;
         const uint8_t *d;
@@ -273,6 +303,18 @@ static int proj_import(project_t *q, const void *buf, int n)
                     q->t[t].cg[i] = (int16_t)clamp((int16_t)pr_u16(r + 2u * i), CGP[i].min, CGP[i].max);
                 for (i = 0; i < nl && i < CG_MEM; i++)
                     q->t[t].cgloop[i] = r[2u * nc + i];
+            }
+        } else if (type == PB_RACK) {           /* (a later firmware's more lanes / values: their first) */
+            uint32_t nl, nv;
+            if (len < 2u) return 0;
+            nl = d[0]; nv = d[1];
+            if (2u + (1u + nl * nv) * NTRK != len) return 0;
+            for (t = 0; t < NTRK; t++) {
+                const uint8_t *r = d + 2u + (1u + nl * nv) * t;
+                q->rack_sel[t] = r[0] % NLANE;
+                for (i = 0; i < nl && i < NLANE; i++)
+                    for (j = 0; j < nv && j < RK_NV; j++)
+                        q->rack[t][i][j] = r[1u + i * nv + j] & 127u;
             }
         } else if (type == PB_MIDI) {
             for (t = 0; t < NTRK && t < len; t++)
@@ -483,6 +525,10 @@ static void project_capture(project_t *p)
         memcpy(p->t[i].cg, cg_set[i], sizeof p->t[i].cg);
         memcpy(p->t[i].cgloop, cgs[i].mem, CG_MEM);
         fm6_pack(fm6_patch[i], p->fm6[i]);
+#if FELUCCA_STAB
+        memcpy(p->rack[i], rack_lane[i], sizeof p->rack[i]);   /* (Phreak: RACK's lanes) */
+        p->rack_sel[i] = rack_sel[i];
+#endif
     }
     p->motion = motion;
     for (i = p->motion.count; i < MOTION_MAX; i++)      /* (no stale events past the count: a round trip is exact) */
@@ -637,6 +683,12 @@ static int project_restore_runtime(const project_t *input)
         memcpy(t->step, s->step, sizeof t->step);
         memcpy(cg_set[k], s->cg, sizeof cg_set[k]);    /* Phreak: CHORD GEN */
         memcpy(cgs[k].mem, s->cgloop, CG_MEM);
+#if FELUCCA_STAB
+        memcpy(rack_lane[k], p->rack[k], sizeof rack_lane[k]);   /* (Phreak: RACK's lanes; its knobs P_E0..P_E7 as saved) */
+        rack_sel[k] = p->rack_sel[k] % NLANE;
+        if (e == ENGI_RACK && p->sel == k)
+            ui.lane = rack_sel[k];
+#endif
         proj_steps(t->step);
         {   /* the project's own FM6 patch, never reloaded from SLOT: F n if it is that factory patch, else OWN */
             uint8_t v[FP_SIZE + 1u];
@@ -655,7 +707,7 @@ static int project_restore_runtime(const project_t *input)
     for (k = 0; k < NTRK; k++) {                        /* the power-on sounds (project_new) */
         track_t *t = &trk[k];
         if (p->t[k].preset == PROJ_DEF_SOUND) {
-            apply_preset_to(t, TRK_DEF[k][1]);
+            apply_preset_to(t, TRK_DEF_AT(k, 1));
             track_defaults_steps(t);
         }
         pat_sig[k] = ~steps_sig(t);                     /* a project's steps are the user's */
@@ -682,6 +734,7 @@ static int project_new(void)
         q->g[i] = GP[i].def;
     for (i = 0; i < NTRK; i++)
         proj_trk_default(&q->t[i], i);                  /* (project_restore_runtime: the power-on sound, no steps) */
+    proj_rack_default(q);
     proj_fm6_init(q);                                   /* (and the sum) */
     if (project_restore_runtime(q))
         return 1;

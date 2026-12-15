@@ -1355,7 +1355,7 @@ static int test_categories(void)
     for (e = 0; e < NENGINES; e++) {
         const char *c = e < NELEM(PRESET_CAT) ? PRESET_CAT[e] : 0;
 #if FELUCCA_STAB
-        if (e >= ENGI_STAB && e < ENGI_STAB + 4u)
+        if (e >= ENGI_STAB && e < ENGI_STAB + 5u)   /* (Phreak: RACK the fifth) */
             c = PRESET_CAT_STAB[e - ENGI_STAB];
 #endif
         if (!eng_ok(e) || e == ENGI_DIGITAL) continue;    /* (DIGITAL: FELUCCA_FM4 builds only, its sounds no category) */
@@ -4369,12 +4369,12 @@ static int test_fm4_retired(void)
     }
     bad += check("PRESETS KNOB 2: the engines in order, DIGITAL skipped, back to the first",
                  seen == all && TSEL->eng_req == 0u && eng_step(0, 1) == 3u && eng_step(3u, -1) == 0u &&
-                 eng_step(ENGI_DRUM, 1) == 11u && eng_step(11u, 1) == (FELUCCA_STAB ? ENGI_STAB : 0u) &&
+                 eng_step(ENGI_DRUM, 1) == 11u && eng_step(11u, 1) == (FELUCCA_STAB ? ENGI_RACK : 0u) &&
                  eng_step(0, -1) == (FELUCCA_STAB ? ENGI_STAB + 1u : 11u));
     {   /* the display order (engines.c ENGINE_ORDER): every engine one can pick once; the PRESETS list follows it */
         static const char *const ORDER[] = {   /* (Phreak) */
 #if FELUCCA_STAB
-                                            "STAB", "CMPLX", "ANALOG", "LOFI", "KICK", "TDRUM", "DRUM", "NOISE",
+                                            "RACK", "STAB", "CMPLX", "ANALOG", "LOFI", "KICK", "TDRUM", "DRUM", "NOISE",
 #else
                                             "ANALOG", "LOFI", "DRUM", "NOISE",
 #endif
@@ -4393,7 +4393,7 @@ static int test_fm4_retired(void)
             last = e;
             r++;
         }
-        bad += check("engines shown STAB CMPLX ANALOG LOFI KICK TDRUM DRUM NOISE (ENGINE_ORDER); PRESETS lists them so",
+        bad += check("engines shown RACK STAB CMPLX ANALOG LOFI KICK TDRUM DRUM NOISE (ENGINE_ORDER); PRESETS lists them so",
                      ok && r == NENG_SHOWN);
     }
     /* preset numbers of engine 1 */
@@ -8708,7 +8708,7 @@ static int test_edit_quick_actions(void)
         trk[0].eng_req = (uint8_t)i;
         n = eqa_count(&trk[0]);
         {
-            int dr = i == ENGI_DRUM || (FELUCCA_STAB && i == ENGI_TDRUM);   /* (TDRUM: DRUM's lanes) */
+            int dr = i == ENGI_DRUM || (FELUCCA_STAB && (i == ENGI_TDRUM || i == ENGI_RACK));   /* (TDRUM, RACK: DRUM's lanes) */
             ok &= dr ? n == NLANE : n == 0u;
             ok &= !eqa_of(&trk[0], dr ? NLANE : 0u);
         }
@@ -8739,8 +8739,8 @@ static int test_edit_quick_actions(void)
 
     /* the white keys as before (an engine pick from DRUM: the sound load clears the mutes) */
     btn_down(B_EDIT); frames(500);
-    key_down(white(0)); frame(); key_up(white(0)); frame();
-    ok = TSEL->eng_req == eng_vis(0) && !drum_mute[3] && eqa_count(TSEL) == 0u;
+    key_down(white(1)); frame(); key_up(white(1)); frame();   /* (Phreak: F3 RACK has the lanes; G3 STAB none) */
+    ok = TSEL->eng_req == eng_vis(1) && !drum_mute[3] && eqa_count(TSEL) == 0u;
     a = leds_at(0); b2 = leds_at(250);
     for (i = 0; i < 11u; i++)                         /* (ANALOG: no actions, the black keys dark and inert) */
         ok &= !(((a | b2) >> black(i)) & 1u);
