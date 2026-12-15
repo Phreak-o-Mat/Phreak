@@ -447,7 +447,7 @@ static void info_rows(void)                            /* (in screen rows: cv_oy
             fmt_int(a + str_len(a), info.pw);
             str_cpy(a + str_len(a), " FX ", 5);
             fmt_int(a + str_len(a), info.pf);
-            cv_text_r(MR_VR, vy, &AF_S, a, T_THEME, T_SURF);
+            cv_text_r(MR_VR, y + CAP_IN(S, h), &AF_S, a, T_THEME, T_SURF);   /* (S: centred as S) */
         } else if (k == 5u) {                          /* (Phreak) CORE 2: OFF / NOT RUNNING / its load */
             char a[12];
             if (info.c2 >= 254u)

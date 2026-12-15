@@ -660,6 +660,12 @@ static void layer_key(uint32_t l, uint32_t k)
             lys.fxk = (uint8_t)(k + 1u);                /* (PRESETS assigns it while held) */
     } else if (l == LAYER_GLO) {
         if (key_black(k)) {
+#if FELUCCA_STAB
+            if (vt_on()) {                              /* (Phreak 2) black keys 1..11: D1..D8, S1..S3 */
+                if (p < VT_N)
+                    vt_mute_toggle(p);
+            } else
+#endif
             if (p < NTRK)
                 trk[p].p[P_MUTE] = (int16_t)!trk[p].p[P_MUTE];
         } else if (p < NTRK) {
@@ -667,6 +673,10 @@ static void layer_key(uint32_t l, uint32_t k)
         } else if (p == 4u) {
             for (i = 0; i < NTRK; i++)
                 trk[i].p[P_MUTE] = 0;
+#if FELUCCA_STAB
+            if (vt_on())                                /* (Phreak 2: the D tracks too) */
+                drum_mute[0] = 0;
+#endif
         } else if (p == 7u) {
             glo_tap();
         } else if (p == 5u) {
@@ -851,6 +861,14 @@ static uint32_t layer_oct(uint32_t pressed, uint32_t oct)
 /* lit = in effect now (held, the value, a track sounding), breathing = can be pressed (*br: dark .. ~60 % and
  * back, ~1.1 s, bsp/boards/fm1/fm1_input.h fm1_led_breath; was a hard 250 ms blink, #119), dark = nothing there */
 static int glo_sounding(uint32_t t) { return !trk[t].p[P_MUTE] && (!perf_solo || ((perf_solo >> t) & 1u)); }
+#if FELUCCA_STAB
+static int glo_vt_sounding(uint32_t v)                  /* (Phreak 2) black key v: D1..D8, S1..S3 */
+{
+    return v < VT_N && !vt_muted(v) && (v < NLANE ? glo_sounding(0) : glo_sounding(v - NLANE + 1u));
+}
+#else
+#define glo_vt_sounding(v) 0
+#endif
 static int rec_clearable(void) { return !seq_is_empty(TSEL) || motion_count(TSEL) != 0u; }
 static uint32_t layer_leds(uint32_t *br)
 {
@@ -864,7 +882,7 @@ static uint32_t layer_leds(uint32_t *br)
             can = e < PF_N && ((ok >> e) & 1u);
             on = can && ((held >> e) & 1u);
         } else if (l == LAYER_GLO) {                    /* sounding lit; SOLO held lit, the others, C4, F4 breathe */
-            on = b ? p < NTRK && glo_sounding(p) : (p < NTRK && ((lys.solo >> k) & 1u)) || (p == 5u && ui.ml.on) ||
+            on = b ? (FELUCCA_STAB && vt_on() ? glo_vt_sounding(p) : p < NTRK && glo_sounding(p)) : (p < NTRK && ((lys.solo >> k) & 1u)) || (p == 5u && ui.ml.on) ||
                  (p == 6u && seq_fill);
             can = !b && (p < NTRK || p == 4u || p == 5u || p == 6u || (p == 7u && !song.g[G_CLOCK]));
         } else if (l == LAYER_SCL) {                    /* the root lit, the scale's notes breathe */
@@ -1031,6 +1049,18 @@ static void layer_glo(void)
     lcell(LC_X(2), 50, LC_H, n, ICON_STEPS, 0, "FILL", seq_fill ? LS_HELD : LS_OFF, 1);   /* (FILL while held, 1.5.5) */
     n[0] = 'F';
     lcell(LC_X(3), 50, LC_H, n, ICON_TEMPO, 0, "TAP", song.g[G_CLOCK] ? LS_DIM : LS_OFF, 0);
+#if FELUCCA_STAB
+    if (vt_on()) {                                      /* (Phreak 2) black keys 1..11: D1..D8, S1..S3, a narrow cell each */
+        uint32_t w = (228u - 2u * (VT_N - 1u)) / VT_N;
+        for (e = 0; e < VT_N; e++) {
+            int32_t x = 6 + (int32_t)((w + 2u) * e);
+            uint16_t ink, fill = lc_box(x, LM_Y, (int32_t)w, LM_H, lc_fill(vt_muted(e) ? LS_MUTE : LS_OFF, &ink));
+            GFX_HOOK_ALIGN(x, LM_Y, x + (int32_t)w, LM_Y + LM_H, AL_HV, "glo mute cell name centred");
+            cv_text_in(x, LM_Y + CAP_IN(S, LM_H), (int32_t)w, &AF_S, vt_abbr(e), ink, fill);
+        }
+        return;
+    }
+#endif
     for (e = 0; e < NTRK; e++) {                        /* the black keys 1..4: MUTE, latched */
         bnote(n, e);
         lcell(LC_X(e), LM_Y, LM_H, n, ICON_MUTE, trk_icon(e, 0), 0, trk[e].p[P_MUTE] ? LS_MUTE : LS_OFF, 0);

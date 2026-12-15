@@ -1812,3 +1812,5 @@ static int act_ready(void)
         return !seq_is_empty(TSEL);
     return 1;
 }
+
+#include "ui_vtrk.c"                              /* (Phreak 2) the eleven tracks: D1..D8 (the RACK's lanes), S1..S3 */

@@ -1787,7 +1787,10 @@ static void draw_graph(void)
     } else if (ui.home) {
         cv_oy = 0;
 #if FELUCCA_STAB
-        graph_sound(t, c);                           /* (Phreak) the sound, its envelope, filter and sends */
+        if (vt_on() && song.sel == 0u)
+            graph_rack(t, c);                        /* (Phreak 2) a D track: the eight pads */
+        else
+            graph_sound(t, c);                       /* (Phreak) the sound, its envelope, filter and sends */
 #else
         graph_scope(c);
 #endif

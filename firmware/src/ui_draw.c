@@ -325,7 +325,11 @@ static void draw_head(void)
                    (ui.msg_t ? str_hash(7u, ui.msg) : ui.layer * 7919u + (uint32_t)layer_locked() * 3u) + (uint32_t)song.g[G_BPM] * 101u + (ui.bpm_t != 0) * 31u +
                    (uint32_t)seq_counting() * 7u + (ui_prefs & PREF_BPM_LOCK) * 4099u +
                    (uint32_t)batt_shown() * 7777u +
-                   (slot ? str_hash(11u, sl) : 0u) + (uint32_t)midi_lit(song.sel) * 15485863u;   /* (1.5.5) */
+                   (slot ? str_hash(11u, sl) : 0u) + (uint32_t)midi_lit(song.sel) * 15485863u   /* (1.5.5) */
+#if FELUCCA_STAB
+                   + (vt_on() ? vt_cur() * 2246822519u + 1u : 0u)
+#endif
+                   ;
     int msg = ui.msg_t || ui.layer;
     int centre = !msg || ui.bpm_t || ui.layer == LAYER_GLO;   /* the BPM being changed: it stays, the message right */
     int32_t rx = HEAD_REC_X;
@@ -360,6 +364,15 @@ static void draw_head(void)
     ui.head_sig = sig;
     metro_x = -1;
     cv_begin(240, H_HEAD, T_BG);
+#if FELUCCA_STAB
+    if (vt_on()) {                                     /* (Phreak 2) "D1".."D8", "S1".."S3" in a badge */
+        char vb[3];
+        uint16_t bc = midi_lit(song.sel) ? T_TEXT : T_ACCENT;
+        vt_label(vt_cur(), vb);
+        cv_rrect(HEAD_TRK_X - 1, 4, 18, 16, 3, bc, T_BG);
+        cv_text_in(HEAD_TRK_X - 1, CAP_IN(S, 24), 18, &AF_S, vb, T_BG, bc);
+    } else
+#endif
     cv_icon_mid(HEAD_TRK_X, H_HEAD / 2, 16, trk_icon(song.sel, 1), midi_lit(song.sel) ? T_TEXT : T_ACCENT, T_BG);   /* (1.5.5:
                                                        * a MIDI IN note into it, #208: lit) */
     if (slot && (centre || !msg)) {                    /* the slot letter (not under a message centred: its room) */
@@ -832,7 +845,15 @@ static void draw_foot(void)
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
     const char *ename = e->name, *help;
     int32_t x;
+    int strip = 0;                                     /* (Phreak 2) row 1: the eleven tracks' mute strip */
     sound_name(t, pn);
+#if FELUCCA_STAB
+    if (vt_on()) {
+        strip = !song.seq_mode && !grid_on();
+        if (song.sel == 0u)                            /* a D track: its machine's name for the engine's */
+            ename = N_RACK_M[rack_m(rack_lane[0][ui.lane % NLANE])];
+    }
+#endif
     if (ui.home)
         str_cpy(ti, "HOME", sizeof ti);
     else                                               /* page title + number in its family: "ENV DEST 2/2" */
@@ -851,6 +872,10 @@ static void draw_foot(void)
         sig = str_hash(0x9E3779B9u, s) + ph * 97u + (song.seq_mode ? ui.cursor : 0xFFu) * 3001u + steps_hash(t) +
               (ui.home ? 0u : page_icon(pg)) * 7121u +
               ui.bank * 7u + (uint32_t)t->p[P_SLEN] * 13u;
+#if FELUCCA_STAB
+        if (vt_on())
+            sig += vt_sig() * 2654435761u + (uint32_t)strip * 0x5717u;
+#endif
     }
     if (act_cols()) {                                  /* the hint, and whether OCT+ would act */
         char ha[16], hb[16];
@@ -892,6 +917,21 @@ static void draw_foot(void)
         int32_t kw = kh_w(KC_OCTUP, "DONE");
         cv_free_text(8, 2, &AF_S, ln, T_ACCENT, T_BG, 232 - kw - 8 - 8);
         cv_key_row(232 - kw, 232, 2, &kh, 1, 1u, T_BG);
+#if FELUCCA_STAB
+    } else if (strip) {                                /* (Phreak 2) row 1: D1..D8, S1..S3; muted: REC framed, the
+                                                        * selected one filled */
+        uint32_t v, cur = vt_cur();
+        for (v = 0; v < VT_N; v++) {
+            int32_t cx = 9 + (int32_t)v * 20 + (v >= NLANE ? 4 : 0);
+            int mu = vt_muted(v);
+            uint16_t fill = v == cur ? T_THEME : mu ? T_BG : T_RAISE;
+            uint16_t ink = v == cur ? T_INK : mu ? T_REC : T_MID;
+            cv_rrect(cx, 1, 18, 13, 3, fill, T_BG);
+            if (mu)
+                cv_frame(cx, 1, 18, 13, T_REC);
+            cv_text_in(cx, 1 + CAP_IN(S, 13), 18, &AF_S, vt_abbr(v), ink, fill);
+        }
+#endif
     } else if (grid_on() && !detail_on()) {          /* row 1: the page, and what the keys do (DETAIL: the steps) */
         char b[16];
         uint32_t len = (uint32_t)t->p[P_SLEN];
