@@ -244,7 +244,7 @@ LEVELS die Lautstärken von T1–T4):
 
 **Phreak 2: elf Spuren (im Aufbau).** Liegt auf Spur 1 ein RACK, zeigt Phreak elf Spuren: **D1–D8** sind die acht
 Lanes des RACK, **S1–S3** die Spuren 2–4. ALGORITHM geht durch alle elf (die Seite bleibt), das Kästchen oben links
-zeigt D1…D8 / S1…S3. Auf einer D-Spur heißen die EDIT-Seiten SOUND (MACH, TUNE, DECAY, TONE) und MORE (die vier Regler
+zeigt D1…D8 / S1…S3. Auf einer D-Spur heißen die EDIT-Seiten SOUND (MCHN, TUNE, DECAY, TONE) und MORE (die vier Regler
 der Machine); eine gespielte Taste wählt ihre Lane. **GLO halten + schwarze Taste 1–11** schaltet D1–D8 / S1–S3 stumm
 und wieder an (rastet; die Taste leuchtet, solange die Spur spielt); GLO + C4 hebt alle Mutes auf. Unten zeigt eine
 **Mute-Leiste** die elf Spuren: stumm = rot umrandet, die gewählte gefüllt (beim Step-Editieren stehen dort die Steps).

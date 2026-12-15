@@ -236,7 +236,7 @@ the levels of T1–T4):
 
 **Phreak 2: eleven tracks (in progress).** With a RACK on track 1 Phreak shows eleven tracks: **D1–D8** are the
 RACK's eight lanes, **S1–S3** tracks 2–4. ALGORITHM steps through all eleven (the page stays), the badge top left shows
-D1…D8 / S1…S3. On a D track the EDIT pages are SOUND (MACH, TUNE, DECAY, TONE) and MORE (the machine's four); a key
+D1…D8 / S1…S3. On a D track the EDIT pages are SOUND (MCHN, TUNE, DECAY, TONE) and MORE (the machine's four); a key
 played selects its lane. **Hold GLO + black key 1–11** to mute / unmute D1–D8 / S1–S3 (latched; the key is lit while
 the track sounds); GLO + C4 clears all mutes. A **mute strip** at the bottom shows the eleven: muted framed red, the
 selected one filled (while editing steps the steps show there).

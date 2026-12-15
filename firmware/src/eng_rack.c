@@ -363,7 +363,7 @@ static const engine_t ENG_RACK = {
     .name = "RACK",
     .page_title = {"SOUND", "MORE"},           /* (Phreak 2: a D track's pages) */
     .edit = {
-        {"MACH", F_ENUM, 0, RM_COUNT - 1, 0, N_RACK_M, 0},   /* ("MACHINE" does not fit a card: MACHI...) */
+        {"MCHN", F_ENUM, 0, RM_COUNT - 1, 0, N_RACK_M, 0},   /* ("MACHINE" does not fit a card: MACHI...) */
         {"TUNE", F_PCT, 0, 127, 64, 0, 0},
         {"DECAY", F_PCT, 0, 127, 64, 0, 0},
         {"TONE", F_PCT, 0, 127, 64, 0, 0},

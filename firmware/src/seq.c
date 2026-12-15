@@ -858,6 +858,11 @@ static void keyboard_block(void)
                 kb_note[k] = grid_key_note(k);
             else
                 kb_note[k] = (uint8_t)kb_map(&trk[kb_trk[k]], k);
+#if FELUCCA_STAB
+            if (kb_trk[k] == 0u && trk[0].eng_req % NENGINES == ENGI_RACK && key_black(k) && key_place(k) < NLANE &&
+                kb_note[k] != KB_SILENT && song.grid != 1u)   /* (Phreak 2) a D track: black key n plays (and selects) Dn */
+                kb_note[k] = DRUM_LANE_NOTE[key_place(k)];
+#endif
             if (kb_note[k] == KB_SILENT)
                 continue;
 #if FELUCCA_STAB
