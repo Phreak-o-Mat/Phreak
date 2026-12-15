@@ -1216,6 +1216,12 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
 #endif
     mod_begin(t);                                       /* the matrix's per-block values into t->p (mod.c) */
     T_SPREAD(t) = t->p[P_SPRD] > 0 && (trk_vmode(t) == V_POLY || trk_vmode(t) == V_UNISON);   /* (SPREAD, mix_spread) */
+#if FELUCCA_STAB
+    if (t->engine == ENGI_RACK) {                       /* (Phreak 2) the lanes' PAN and sends: rack_post's buses */
+        T_SPREAD(t) = 0;
+        rack_bus_clear((uint32_t)(t - trk));
+    }
+#endif
 #if FELUCCA_CPU2
     nr = track_render(t, b, n);
     part_cost[(uint32_t)(t - trk) % NTRK] = (uint16_t)(nr * ENG_VCOST[t->engine % NENGINES] + (nr || t->tail ? 60u : 0u));
@@ -1255,6 +1261,29 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         int32_t c = t->p[P_CHOR] * 258, d = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
         int32_t xmax = c > d ? c : d;
         xmax = 0x7FFFFFFF / ((xmax > r ? xmax : r) | 1);   /* sends: loud chords at a high LEVEL */
+#if FELUCCA_STAB
+        if (t->engine == ENGI_RACK && rk_used[(t - trk) % NTRK]) {   /* (Phreak 2) the lanes' sides and sends too */
+            uint32_t ti = (uint32_t)(t - trk) % NTRK;
+            for (i = 0; i < n; i++) {
+                int32_t x = ((b[i] >> 2) * lvl) >> 10, a = x < 0 ? -x : x, y = ((rk_side[ti][i] >> 2) * lvl) >> 10;
+                int32_t xs = clamp(x, -xmax, xmax);
+                if (a > pk)
+                    pk = a;
+                if (c)
+                    SM(c)[i] += mulq15(xs, c);
+                if (d)
+                    SM(d)[i] += mulq15(xs, d);
+                if (r)
+                    SM(v)[i] += mulq15(xs, r);
+                SM(d)[i] += ((rk_dly[ti][i] >> 2) * lvl) >> 10;
+                SM(v)[i] += ((rk_rev[ti][i] >> 2) * lvl) >> 10;
+                SM(l)[i] += ((x + y) * gl) >> 12;
+                SM(r)[i] += ((x - y) * gr) >> 12;
+            }
+            t->peak = pk;
+        } else
+#endif
+        {
         for (i = 0; i < n; i++) {
             int32_t x = ((b[i] >> 2) * lvl) >> 10, a = x < 0 ? -x : x;   /* pre-shift: 8 loud voices */
             int32_t xs = clamp(x, -xmax, xmax);         /* sends: mulq15 would overflow */
@@ -1270,6 +1299,7 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
             SM(r)[i] += (x * gr) >> 12;
         }
         t->peak = pk;
+        }
     }
     if (pf.thr)
         perf_throw(t, b, SM(d), SM(v), n);              /* perform.c: REV / ECHO THROW (1.5.1), the sends towards full */

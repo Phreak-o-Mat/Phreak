@@ -34,7 +34,7 @@
 enum { PB_NAME = 1, PB_SONG = 2, PB_MIDI = 3, PB_CGEN = 4, PB_RACK = 5, PB_TRACK = 16, PB_STEPS = 32, PB_MOTION = 48,
        PB_FM6 = 64 };
 #if !FELUCCA_STAB
-#define RK_NV 8u
+#define RK_NV 16u                       /* (Phreak 2: eng_rack.c's, its FILTER and MIX values too) */
 #endif
 typedef struct {                               /* one track */
     int16_t p[P_COUNT];

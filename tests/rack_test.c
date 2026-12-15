@@ -255,6 +255,66 @@ int main(void)
                  without);
         check_rk(what, with * 3 < without);
     }
+    {   /* (Phreak 2) a lane's own PAN, FILTER and sends (rack_post) */
+        static int32_t lr[2][1 << 13];
+        int32_t out[2 * CTL];
+        double el[3], er[3], hi[2];
+        uint32_t k, b, i, n;
+        for (k = 0; k < 3u; k++) {                      /* PAN: centre, hard left, hard right on the snare lane */
+            fresh_rk();
+            rack_lane[0][1][RK_PAN] = (uint8_t)(k == 0u ? 64 : k == 1u ? 0 : 127);
+            hit_rk(1, 110);
+            for (b = n = 0; b < 100u; b++) {
+                mix_block(out, CTL);
+                for (i = 0; i < CTL; i++, n++)
+                    lr[0][n] = out[2u * i], lr[1][n] = out[2u * i + 1u];
+            }
+            el[k] = er[k] = 0;
+            for (i = 0; i < n; i++)
+                el[k] += (double)lr[0][i] * lr[0][i], er[k] += (double)lr[1][i] * lr[1][i];
+        }
+        snprintf(what, sizeof what, "lane PAN: centre L/R %.2f, hard left %.2f, hard right %.2f (energy L over R)",
+                 el[0] / (er[0] + 1), el[1] / (er[1] + 1), el[2] / (er[2] + 1));
+        check_rk(what, el[0] / (er[0] + 1) > 0.9 && el[0] / (er[0] + 1) < 1.1 && el[1] > 20 * er[1] && er[2] > 20 * el[2]);
+        for (k = 0; k < 2u; k++) {                      /* FILTER: LP24 at a low CUTOFF on the closed hat: its zero crossings */
+            fresh_rk();
+            rack_lane[0][3][RK_FTYPE] = (uint8_t)(k ? VF_LP24 : VF_OFF);
+            rack_lane[0][3][RK_CUT] = 30;
+            rack_lane[0][3][RK_FENV] = 64;
+            hit_rk(3, 110);
+            n = render_rk(60);
+            hi[k] = zc_rk(0, n);
+        }
+        snprintf(what, sizeof what, "lane FILTER: LP24 at CUTOFF 30 dulls the closed hat (crossings %.0f, OFF %.0f)", hi[1], hi[0]);
+        check_rk(what, hi[1] * 3 < hi[0]);
+        for (k = 0; k < 2u; k++) {                      /* REV send: the lane's reverb send rings on after the hit */
+            fresh_rk();
+            song.g[G_RLVL] = 127;
+            rack_lane[0][1][RK_REV] = (uint8_t)(k ? 127 : 0);
+            hit_rk(1, 110);
+            render_rk(400);
+            n = render_rk(200);
+            hi[k] = rms_rk(0, n);
+        }
+        snprintf(what, sizeof what, "lane REV: its send rings on in the reverb (tail RMS %.0f, send 0: %.0f)", hi[1], hi[0]);
+        check_rk(what, hi[1] > 4 * hi[0] + 10);
+        {   /* MIX's LEVEL is the lane's P_LN; ENV and PAN on the knobs -64..63 */
+            uint32_t lane = 0;
+            fresh_rk();
+            rack_sel[0] = 2; rack_mirror(&trk[0]);
+            trk[0].p[P_E0 + RK_LEVEL] = 33; trk[0].p[P_E0 + RK_PAN] = -20; trk[0].p[P_E0 + RK_FENV] = 10;
+            rack_ui_sync(&lane);
+            lane = 2;
+            rack_ui_sync(&lane);
+            {
+                int ok = trk[0].p[P_LN0 + 2] == 33 && rack_lane[0][2][RK_PAN] == 44 && rack_lane[0][2][RK_FENV] == 74;
+                trk[0].p[P_LN0 + 2] = 90;                /* (the LANES page moves it: MIX follows) */
+                rack_ui_sync(&lane);
+                ok &= trk[0].p[P_E0 + RK_LEVEL] == 90 && trk[0].p[P_LN0 + 2] == 90;
+                check_rk("MIX's LEVEL goes to the lane's P_LN (and follows the LANES page), PAN and ENV stored + 64", ok);
+            }
+        }
+    }
     printf(bad_rk ? "rack tests FAILED\n" : "rack tests passed\n");
     return bad_rk != 0;
 }

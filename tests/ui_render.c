@@ -733,7 +733,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_DETAIL, S_DETAIL_PLAYING, S_DETAIL_REST, S_DETAIL_DRUM, S_ROLL_MARKS, S_DRUM_MARKS, S_HELP_DETAIL,
        S_DETAIL_COND, S_DETAIL_FILL, S_AUTO_COND, S_GLO_FILL, S_SEQ_EUCLID, S_SEQ_EUCLID_DRUM, S_SEQ_EUCLID_64,
        S_MENU_SELECT, S_PROJECT_ERASE, S_CONFIRM_ERASE_PROJ, S_TOOLS_CLEAN, S_CONFIRM_CLEAN,
-       S_MENU_MIDI_TRACK, S_MENU_MIDI_TCH_UNUSED, S_MENU_MIDI_AUTO, S_HOME_TRACKS_MIDI, S_MIXER_MIDI, S_EDIT_PHASE_FOLD, S_STEP_REC, S_LIVE_REC, S_EDIT_STAB_FENV, S_EDIT_CMPLX_FENV, S_LFO2_STEP, S_LFO3_ONE, S_CHORD_SIX, S_EDIT_STAB_FENV0, S_CGEN, S_CGEN_OFF, S_PG_STAB, S_PG_STABF, S_PG_RACK, S_PG_RACKL, S_PG_CHO, S_PG_PING, S_VT_GLO, S_VT_S1, S_COUNT };
+       S_MENU_MIDI_TRACK, S_MENU_MIDI_TCH_UNUSED, S_MENU_MIDI_AUTO, S_HOME_TRACKS_MIDI, S_MIXER_MIDI, S_EDIT_PHASE_FOLD, S_STEP_REC, S_LIVE_REC, S_EDIT_STAB_FENV, S_EDIT_CMPLX_FENV, S_LFO2_STEP, S_LFO3_ONE, S_CHORD_SIX, S_EDIT_STAB_FENV0, S_CGEN, S_CGEN_OFF, S_PG_STAB, S_PG_STABF, S_PG_RACK, S_PG_RACKL, S_PG_CHO, S_PG_PING, S_VT_GLO, S_VT_S1, S_RK_FILTER, S_RK_MIX, S_COUNT };
 /* screens of what Phreak removed (DIGITAL's, SAMPLE WHEEL GRAIN PHYS, SLICE's, the missing-sample message): skipped */
 static int song_gone(uint32_t s);
 #define S_GONE(s) ((s) == S_OP_ENV || ((s) >= S_ALG1 && (s) <= S_OP_LEVEL) || (s) == S_MESSAGE_NOFILE || \
@@ -768,7 +768,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "detail_cond", "detail_fill", "auto_cond", "layer_glo_fill", "layer_seq_euclid", "layer_seq_euclid_drum",
     "layer_seq_euclid_64",
     "menu_select", "project_erase", "confirm_erase_project", "tools_clean", "confirm_clean",
-    "menu_midi_track", "menu_midi_channels_unused", "menu_midi_auto_select", "home_tracks_midi", "mixer_midi", "edit_phase_fold", "step_rec", "live_rec", "edit_stab_fenv", "edit_cmplx_fenv", "lfo2_step", "lfo3_one", "chord_six", "edit_stab_fenv0", "chord_gen", "chord_gen_off", "pic_stab_home", "pic_stab_filter", "pic_rack", "pic_rack_lanes", "pic_chorus", "pic_dly_ping", "vt_glo", "vt_s1_filter"};
+    "menu_midi_track", "menu_midi_channels_unused", "menu_midi_auto_select", "home_tracks_midi", "mixer_midi", "edit_phase_fold", "step_rec", "live_rec", "edit_stab_fenv", "edit_cmplx_fenv", "lfo2_step", "lfo3_one", "chord_six", "edit_stab_fenv0", "chord_gen", "chord_gen_off", "pic_stab_home", "pic_stab_filter", "pic_rack", "pic_rack_lanes", "pic_chorus", "pic_dly_ping", "vt_glo", "vt_s1_filter", "rack_filter", "rack_mix"};
 
 /* the STEP page's piano roll (ui_graph.c graph_roll) on track 1, stopped unless said: an empty pattern; ACID in
  * A minor; POLY chords (Am7 F C G, tied); a line with ties, slides and accents in C major; LEN 32 on its second
@@ -1182,6 +1182,12 @@ static void setup(int s)
     case S_PG_PING: song.g[G_DMODE] = 1; song.g[G_DFDBK] = 80; go_title("DLY 2"); break;
     /* Phreak 2: GLO held on a RACK (D3 and S2 muted); S1 selected on its FILTER page, D1 muted (the strip) */
     case S_VT_GLO: eng(ENGI_RACK); go_home(); drum_mute[0] = 1u << 2; trk[2].p[P_MUTE] = 1; ui.layer = LAYER_GLO; break;
+    case S_RK_FILTER:                                /* Phreak 2: a D track's FILTER (LP24, low), its MIX (panned, sends) */
+        eng(ENGI_RACK); ui.lane = 3; rack_sel[0] = 3; rack_lane[0][3][RK_FTYPE] = VF_LP24; rack_lane[0][3][RK_CUT] = 50;
+        rack_lane[0][3][RK_RES] = 80; rack_lane[0][3][RK_FENV] = 90; rack_mirror(TSEL); go_title("EDIT 3"); break;
+    case S_RK_MIX:
+        eng(ENGI_RACK); ui.lane = 1; rack_sel[0] = 1; rack_lane[0][1][RK_PAN] = 40; rack_lane[0][1][RK_DLY] = 70;
+        rack_lane[0][1][RK_REV] = 30; rack_mirror(TSEL); go_title("EDIT 4"); break;
     case S_VT_S1:
         eng(ENGI_RACK); drum_mute[0] = 1u; song.sel = 1; set_engine_of(&trk[1], ENGI_STAB); go_title("EDIT 3"); break;
 #endif

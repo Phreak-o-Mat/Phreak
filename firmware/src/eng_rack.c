@@ -21,7 +21,11 @@
  * A closed hat chokes every lane playing an open hat. */
 enum { RM_KICK, RM_KICK2, RM_808, RM_SNARE, RM_CLAP, RM_TOM, RM_HATC, RM_HATO, RM_CYM, RM_BELL, RM_RIM, RM_CONGA,
        RM_CLAVE, RM_COUNT };
-#define RK_NV 8u
+#define RK_NV 16u
+/* (Phreak 2) a lane's values 8..15: its FILTER page (8 TYPE as vfilt.c's, 9 CUT, 10 RES, 11 ENV + 64) and MIX page (12
+ * LEVEL: not stored here, the part's P_LN0 + lane; 13 PAN + 64, 14 DLY, 15 REV) */
+enum { RK_FTYPE = 8, RK_CUT, RK_RES, RK_FENV, RK_LEVEL, RK_PAN, RK_DLY, RK_REV };
+#define RKX , VF_OFF, 127, 0, 64, 0, 64, 0, 0        /* (the kits' lanes: filter open, centre, no sends) */
 static const char *const N_RACK_M[RM_COUNT] = {"KICK", "KICK2", "808", "SNARE", "CLAP", "TOM", "HAT C", "HAT O",
                                                "CYM", "BELL", "RIM", "CONGA", "CLAVE"};
 static const char *const RACK_ABBR[RM_COUNT] = {"BD", "B2", "88", "SD", "CP", "TM", "CH", "OH", "CY", "CB", "RS",
@@ -32,6 +36,13 @@ static uint8_t rack_lane[NTRK][NLANE][RK_NV];   /* each track's lanes (a RACK tr
 static uint8_t rack_sel[NTRK];                  /* the lane P_E0..P_E7 mirror */
 static volatile uint8_t rack_pick;              /* seq.c: a key played on a RACK track: 0x80 | its lane */
 static uint8_t rack_duck[NPART];                /* the part's DUCK at its last kick hit (fx.c duck_tick) */
+/* (Phreak 2) the lanes' FILTER and MIX (rack_post) */
+static int32_t rk_side[NTRK][CTL], rk_dly[NTRK][CTL], rk_rev[NTRK][CTL];
+static int32_t rk_fst[NTRK][NLANE][4];              /* the lanes' filter states */
+static int32_t rk_fenv[NTRK][NLANE];                /* their filter envelopes (Q24; a hit: the top, then down) */
+static int16_t rk_vfp[NTRK][P_E15 + 1];             /* vf_run's parameters (VF_TYPE .. VF_REL), the lane's */
+static uint8_t rk_used[NTRK];                       /* something went into rk_side / rk_dly / rk_rev this block */
+static int16_t rk_lastlv[NTRK];                     /* MIX's LEVEL as last mirrored (rack_ui_sync) */
 
 static int rack_track(const track_t *t) { return t->engine == ENGI_RACK || t->eng_req == ENGI_RACK; }
 static uint32_t rack_ti(const track_t *t) { return (uint32_t)(t - trk) % NTRK; }
@@ -41,15 +52,15 @@ static int rm_drum(uint32_t m) { return m >= RM_808; }
 /* the kits (RACK's presets): 8 lanes of {MACHINE, TUNE, DECAY, TONE, 4..7} */
 typedef struct { uint8_t l[NLANE][RK_NV]; } rack_kit_t;
 static const rack_kit_t RACK_KITS[] = {
-    {{{RM_KICK, 64, 72, 70, 62, 56, 24, 0}, {RM_SNARE, 64, 64, 64, 64, 0, 100, 0}, {RM_CLAP, 64, 64, 64, 64, 0, 100, 0},
-      {RM_HATC, 64, 48, 70, 64, 0, 100, 0}, {RM_HATO, 64, 70, 70, 64, 0, 100, 0}, {RM_TOM, 58, 64, 64, 40, 0, 100, 0},
-      {RM_KICK2, 64, 64, 60, 40, 30, 40, 0}, {RM_CYM, 64, 64, 64, 64, 0, 100, 0}}},           /* RACK KIT */
-    {{{RM_KICK, 60, 88, 44, 30, 32, 6, 0}, {RM_SNARE, 60, 80, 52, 48, 0, 100, 0}, {RM_RIM, 64, 64, 64, 64, 0, 100, 0},
-      {RM_HATC, 60, 52, 54, 64, 0, 100, 0}, {RM_HATO, 60, 96, 54, 64, 0, 100, 0}, {RM_CONGA, 60, 70, 64, 40, 0, 100, 0},
-      {RM_808, 52, 90, 64, 56, 0, 100, 0}, {RM_BELL, 64, 80, 60, 64, 0, 100, 0}}},           /* DUB KIT */
-    {{{RM_KICK2, 66, 56, 84, 30, 90, 70, 0}, {RM_SNARE, 66, 52, 80, 84, 40, 110, 0}, {RM_CLAP, 66, 52, 76, 72, 30, 110, 0},
-      {RM_HATC, 66, 30, 84, 80, 20, 110, 0}, {RM_HATO, 66, 56, 84, 80, 20, 110, 0}, {RM_TOM, 66, 52, 70, 60, 40, 110, 0},
-      {RM_KICK, 62, 60, 78, 96, 72, 50, 0}, {RM_CYM, 66, 56, 76, 64, 20, 110, 0}}},          /* HARD KIT */
+    {{{RM_KICK, 64, 72, 70, 62, 56, 24, 0 RKX}, {RM_SNARE, 64, 64, 64, 64, 0, 100, 0 RKX}, {RM_CLAP, 64, 64, 64, 64, 0, 100, 0 RKX},
+      {RM_HATC, 64, 48, 70, 64, 0, 100, 0 RKX}, {RM_HATO, 64, 70, 70, 64, 0, 100, 0 RKX}, {RM_TOM, 58, 64, 64, 40, 0, 100, 0 RKX},
+      {RM_KICK2, 64, 64, 60, 40, 30, 40, 0 RKX}, {RM_CYM, 64, 64, 64, 64, 0, 100, 0 RKX}}},           /* RACK KIT */
+    {{{RM_KICK, 60, 88, 44, 30, 32, 6, 0 RKX}, {RM_SNARE, 60, 80, 52, 48, 0, 100, 0 RKX}, {RM_RIM, 64, 64, 64, 64, 0, 100, 0 RKX},
+      {RM_HATC, 60, 52, 54, 64, 0, 100, 0 RKX}, {RM_HATO, 60, 96, 54, 64, 0, 100, 0 RKX}, {RM_CONGA, 60, 70, 64, 40, 0, 100, 0 RKX},
+      {RM_808, 52, 90, 64, 56, 0, 100, 0 RKX}, {RM_BELL, 64, 80, 60, 64, 0, 100, 0 RKX}}},           /* DUB KIT */
+    {{{RM_KICK2, 66, 56, 84, 30, 90, 70, 0 RKX}, {RM_SNARE, 66, 52, 80, 84, 40, 110, 0 RKX}, {RM_CLAP, 66, 52, 76, 72, 30, 110, 0 RKX},
+      {RM_HATC, 66, 30, 84, 80, 20, 110, 0 RKX}, {RM_HATO, 66, 56, 84, 80, 20, 110, 0 RKX}, {RM_TOM, 66, 52, 70, 60, 40, 110, 0 RKX},
+      {RM_KICK, 62, 60, 78, 96, 72, 50, 0 RKX}, {RM_CYM, 66, 56, 76, 64, 20, 110, 0 RKX}}},          /* HARD KIT */
 };
 #define RACK_NKIT (sizeof RACK_KITS / sizeof RACK_KITS[0])
 
@@ -65,12 +76,25 @@ static void rack_init(void)                     /* power-on: every track the fir
         rack_sel[k] = 0;
     }
 }
-/* P_E0..P_E7 <- the selected lane */
+/* a lane's stored value (0..127) <-> what its knob shows (ENV and PAN -64..63) */
+static int16_t rk_shown(uint32_t i, uint32_t v)
+{
+    return (int16_t)(i == RK_FENV || i == RK_PAN ? (int32_t)v - 64 : (int32_t)v);
+}
+static uint8_t rk_stored(uint32_t i, int32_t v)
+{
+    if (i == RK_FENV || i == RK_PAN)
+        return (uint8_t)clamp(v + 64, 0, 127);
+    return (uint8_t)clamp(v, 0, !i ? RM_COUNT - 1 : i == RK_FTYPE ? VF_NTYPE - 1 : i == RK_LEVEL ? 0 : 127);
+}
+/* P_E0..P_E15 <- the selected lane */
 static void rack_mirror(track_t *t)
 {
-    uint32_t ti = rack_ti(t), i;
+    uint32_t ti = rack_ti(t), i, ln = rack_sel[ti] % NLANE;
     for (i = 0; i < RK_NV; i++)
-        t->p[P_E0 + i] = rack_lane[ti][rack_sel[ti] % NLANE][i];
+        t->p[P_E0 + i] = rk_shown(i, rack_lane[ti][ln][i]);
+    t->p[P_E0 + RK_LEVEL] = t->p[P_LN0 + ln];         /* (MIX's LEVEL: the lane's level, P_LN) */
+    rk_lastlv[ti] = t->p[P_E0 + RK_LEVEL];
 }
 /* a RACK preset: its kit into the track's lanes (ui.c apply_preset_to) */
 static void rack_kit_load(track_t *t, uint32_t kit)
@@ -94,7 +118,15 @@ static void rack_ui_sync(uint32_t *lane)
         if (!rack_track(t))
             continue;
         for (i = 0; i < RK_NV; i++)                     /* the knobs -> the lane they show */
-            rack_lane[k][rack_sel[k] % NLANE][i] = (uint8_t)clamp(t->p[P_E0 + i], 0, i ? 127 : RM_COUNT - 1);
+            rack_lane[k][rack_sel[k] % NLANE][i] = rk_stored(i, t->p[P_E0 + i]);
+        {   /* MIX's LEVEL <-> the lane's P_LN: whichever moved since the last frame (the LANES pages move P_LN) */
+            int16_t *ln = &t->p[P_LN0 + rack_sel[k] % NLANE], *e = &t->p[P_E0 + RK_LEVEL];
+            if (*e != rk_lastlv[k])
+                *ln = (int16_t)clamp(*e, 0, 127);
+            else if (*ln != *e)
+                *e = *ln;
+            rk_lastlv[k] = *e;
+        }
         if (k == song.sel % NTRK && rack_sel[k] != *lane % NLANE) {   /* another lane: its values on the knobs */
             rack_sel[k] = (uint8_t)(*lane % NLANE);
             rack_mirror(t);
@@ -123,7 +155,7 @@ static const param_desc_t RD_DRUM[3] = {RD_("DRIVE"), RD_("ACC"), {"-", F_PCT, 0
 static const param_desc_t *rack_desc(const track_t *t, uint32_t k)
 {
     uint32_t m = rack_m(rack_lane[rack_ti(t)][rack_sel[rack_ti(t)] % NLANE]);
-    if (k < 3u || k >= RK_NV)
+    if (k < 3u || k >= 8u)
         return 0;
     if (m == RM_KICK || m == RM_KICK2) {
         if (k == 3u)
@@ -238,6 +270,7 @@ static void rack_note_on(track_t *t, voice_t *v)
     L->st = (int8_t)st;
     L->owner = (uint8_t)(i + 1u);
     v->ph[2] = lane | m << 8;
+    rk_fenv[ti % NTRK][lane] = 1 << 24;               /* (Phreak 2) its filter's envelope from the top */
     v->env_out = v->vel * 258;
     v->env = 1 << 24;
     if (rm_drum(m)) {
@@ -288,7 +321,54 @@ static int32_t rack_amp(track_t *t, voice_t *v, int32_t adsr)
     return 32767;
 }
 
-static void rack_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+/* (Phreak 2) the lanes' own FILTER and MIX: each voice renders into tb, then its lane's filter (vfilt.c vf_run on the
+ * lane's values), and it goes into the part's buffer (out: the mid) with its PAN's side in rk_side and its sends in
+ * rk_dly / rk_rev; fx.c mix_part adds those (a part at a time, on one core: a buffer each) */
+static void rack_bus_clear(uint32_t ti)             /* (mix_part: before the part renders) */
+{
+    ti %= NTRK;
+    if (rk_used[ti]) {
+        memset(rk_side[ti], 0, sizeof rk_side[ti]);
+        memset(rk_dly[ti], 0, sizeof rk_dly[ti]);
+        memset(rk_rev[ti], 0, sizeof rk_rev[ti]);
+        rk_used[ti] = 0;
+    }
+}
+static void rack_post(uint32_t ti, uint32_t lane, const uint8_t *l, int32_t *tb, int32_t *out, uint32_t n)
+{
+    uint32_t i;
+    int32_t pan = (int32_t)l[RK_PAN] - 64, d = l[RK_DLY] * 258, r = l[RK_REV] * 258;
+    int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
+    int32_t mid = (gl + gr) >> 1, sd = (gl - gr) >> 1;
+    if (l[RK_FTYPE] != VF_OFF && l[RK_FTYPE] < VF_NTYPE) {   /* FILTER: vf_run with the lane's values */
+        int16_t *fp = rk_vfp[ti];
+        int32_t e = rk_fenv[ti][lane];
+        fp[VF_TYPE] = l[RK_FTYPE];
+        fp[VF_CUT] = l[RK_CUT];
+        fp[VF_RESO] = l[RK_RES];
+        fp[VF_ENVAMT] = (int16_t)((int32_t)l[RK_FENV] - 64);
+        fp[VF_DRIVE] = 0;
+        vf_run(fp, vf_cut(fp, e, 0), rk_fst[ti][lane], tb, n, 256);
+        rk_fenv[ti][lane] = e - (e >> 5);           /* (~25 ms) */
+    }
+    if (!sd && !d && !r) {
+        for (i = 0; i < n; i++)
+            out[i] += tb[i];
+        return;
+    }
+    rk_used[ti] = 1;
+    for (i = 0; i < n; i++) {
+        int32_t x = tb[i];
+        out[i] += (x * mid) >> 12;
+        rk_side[ti][i] += (x * sd) >> 12;
+        if (d)
+            rk_dly[ti][i] += mulq15(x, d);
+        if (r)
+            rk_rev[ti][i] += mulq15(x, r);
+    }
+}
+
+static void rack_voice(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     drum_lane_t *L = rack_lane_of(t, v);
     uint32_t lane = v->ph[2] & (NLANE - 1u), mc = (v->ph[2] >> 8) % RM_COUNT, i;
@@ -351,6 +431,24 @@ static void rack_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     }
 }
 
+/* a lane's voice: straight into the part's buffer when its FILTER is OFF, its PAN centre and its sends 0 (no cost);
+ * else through rack_post */
+static __attribute__((noinline)) void rack_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    uint32_t ti = rack_ti(t), lane = v->ph[2] & (NLANE - 1u);
+    const uint8_t *l = rack_lane[ti][lane];
+    int32_t tb[CTL];
+    if (n > CTL)
+        n = CTL;
+    if ((l[RK_FTYPE] == VF_OFF || l[RK_FTYPE] >= VF_NTYPE) && l[RK_PAN] == 64u && !l[RK_DLY] && !l[RK_REV]) {
+        rack_voice(t, v, out, n, m);
+        return;
+    }
+    memset(tb, 0, n * sizeof tb[0]);
+    rack_voice(t, v, tb, n, m);
+    rack_post(ti, lane, l, tb, out, n);
+}
+
 /* the kits; e: the first lane's values (rack_kit_load puts the kit's, then mirrors the selected lane) */
 static const preset_t RACK_PRESETS[] = {
     {"RACK KIT", {RM_KICK, 64, 72, 70, 62, 56, 24, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 16), PAT(12)},
@@ -361,7 +459,7 @@ _Static_assert(sizeof RACK_PRESETS / sizeof RACK_PRESETS[0] == RACK_NKIT, "a kit
 
 static const engine_t ENG_RACK = {
     .name = "RACK",
-    .page_title = {"SOUND", "MORE"},           /* (Phreak 2: a D track's pages) */
+    .page_title = {"SOUND", "MORE", "FILTER", "MIX"},   /* (Phreak 2: a D track's pages) */
     .edit = {
         {"MCHN", F_ENUM, 0, RM_COUNT - 1, 0, N_RACK_M, 0},   /* ("MACHINE" does not fit a card: MACHI...) */
         {"TUNE", F_PCT, 0, 127, 64, 0, 0},
@@ -371,6 +469,14 @@ static const engine_t ENG_RACK = {
         {"X2", F_PCT, 0, 127, 0, 0, 0},
         {"X3", F_PCT, 0, 127, 100, 0, 0},
         {"X4", F_PCT, 0, 127, 0, 0, 0},
+        {"TYPE", F_ENUM, 0, VF_NTYPE - 1, VF_OFF, N_VF_TYPE, 0},   /* (Phreak 2) FILTER: the lane's (vfilt.c) */
+        {"CUTOFF", F_CUTOFF, 0, 127, 127, 0, 0},
+        {"RESO", F_PCT, 0, 127, 0, 0, 0},
+        {"ENV", F_BIPCT, -64, 63, 0, 0, 0},
+        {"LEVEL", F_PCT, 0, 127, 100, 0, 0},                       /* MIX: LEVEL (the lane's P_LN), PAN, sends */
+        {"PAN", F_BIPCT, -64, 63, 0, 0, 0},
+        {"DLY", F_PCT, 0, 127, 0, 0, 0},
+        {"REV", F_PCT, 0, 127, 0, 0, 0},
     },
     .presets = RACK_PRESETS,
     .npresets = NELEM(RACK_PRESETS),

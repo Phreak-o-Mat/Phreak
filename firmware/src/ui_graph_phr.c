@@ -88,6 +88,11 @@ static void gp_filter(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t type,
 static int gp_filter_of(const track_t *t, uint32_t *type, int32_t *cut, int32_t *reso, int32_t *env)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
+    if (t->eng_req % NENGINES == ENGI_RACK) {            /* (Phreak 2) the selected lane's (P_E8..P_E11) */
+        *type = (uint32_t)clamp(t->p[P_E8], 0, VF_NTYPE - 1);
+        *cut = t->p[P_E9], *reso = t->p[P_E10], *env = t->p[P_E11];
+        return 1;
+    }
     if (e->edit[15].names == N_VF_TYPE) {                /* STAB, CMPLX, LOFI (vfilt.c) */
         *type = (uint32_t)clamp(t->p[VF_TYPE], 0, VF_NTYPE - 1);
         *cut = t->p[VF_CUT], *reso = t->p[VF_RESO], *env = t->p[VF_ENVAMT];
@@ -240,6 +245,37 @@ static void graph_rack(const track_t *t, uint16_t c)
     }
 }
 
+/* (Phreak 2) a D track's MIX: the eight lanes on the panorama (the selected one filled), under it their DLY and REV
+ * sends side by side */
+static void graph_rack_mix(const track_t *t, uint16_t c)
+{
+    uint32_t ti = rack_ti(t), sel = rack_sel[ti] % NLANE, l, row;
+    int32_t x0 = 22, x1 = 216, y = 50;
+    cv_rect(x0, y, x1 - x0, 1, T_RAISE);
+    cv_rect((x0 + x1) / 2, y - 4, 1, 9, T_RAISE);
+    cv_text(PANEL_X0, y - 4, &AF_S, "L", T_DIM);
+    cv_text_r(228, y - 4, &AF_S, "R", T_DIM, T_SURF);
+    for (l = 0; l < NLANE; l++) {                        /* each lane's chip in its place, a line to its PAN */
+        const uint8_t *ln = rack_lane[ti][l];
+        int32_t px = (x0 + x1) / 2 + ((int32_t)ln[RK_PAN] - 64) * (x1 - x0) / 128, cx = 26 + (int32_t)l * 25;
+        uint16_t f = l == sel ? c : T_RAISE;
+        cv_line_t(cx + 9, 19, px, y - 1, l == sel ? c : T_DIM, 1);
+        cv_rrect(px - 1, y - 2, 3, 5, 1, l == sel ? c : T_MID, T_SURF);
+        cv_rrect(cx, 6, 19, 13, 3, f, T_SURF);
+        cv_text_in(cx, 6 + CAP_IN(S, 13), 19, &AF_S, RACK_ABBR[rack_m(ln)], l == sel ? T_INK : T_TEXT, f);
+    }
+    for (row = 0; row < 2u; row++) {                     /* DLY, REV */
+        int32_t yb = 62 + (int32_t)row * 26;
+        cv_text(PANEL_X0, yb + 5, &AF_S, row ? "REV" : "DLY", T_MID);
+        for (l = 0; l < NLANE; l++) {
+            int32_t bx = 44 + (int32_t)l * 23, v = rack_lane[ti][l][row ? RK_REV : RK_DLY], h = v * 18 / 127;
+            cv_rrect(bx, yb, 18, 21, 3, T_RAISE, T_SURF);
+            if (h > 1)
+                cv_rrect(bx + 2, yb + 19 - h, 14, h, 2, l == sel ? c : T_MID, T_RAISE);
+        }
+    }
+}
+
 /* DELAY: the echoes over two bars */
 static void graph_delay(uint16_t c)
 {
@@ -351,12 +387,16 @@ static void graph_phreak(const page_t *pg, const track_t *t, uint16_t c)
             graph_sound(t, c);
         return;
     }
-    if (t->eng_req == ENGI_RACK && (pg->scope == SC_ENGINE || (pg->id[0] >= P_LN0 && pg->id[0] <= P_LN7))) {
-        graph_rack(t, c);
-        return;
-    }
     if ((ti && str_eq(ti, "FILTER")) || gp_page_is(pg, "FILTER")) {
         graph_filter(t, c);
+        return;
+    }
+    if (t->eng_req == ENGI_RACK && ti && str_eq(ti, "MIX")) {
+        graph_rack_mix(t, c);
+        return;
+    }
+    if (t->eng_req == ENGI_RACK && (pg->scope == SC_ENGINE || (pg->id[0] >= P_LN0 && pg->id[0] <= P_LN7))) {
+        graph_rack(t, c);
         return;
     }
     graph_sound(t, c);
