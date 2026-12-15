@@ -276,6 +276,62 @@ static void graph_rack_mix(const track_t *t, uint16_t c)
     }
 }
 
+/* (Phreak 2) what sounds: bit v of D1..D8 (a lane's voice playing), S1..S3 (a part's voice) */
+static uint32_t vt_sounding(void)
+{
+    uint32_t m = 0, v, i;
+    const drum_lane_t *K = rack_lanes_of(&trk[0]);
+    for (v = 0; K && v < NLANE; v++)
+        if (K[v].owner && K[v].owner <= NVOICE && trk[0].v[K[v].owner - 1u].active && !vt_muted(v))
+            m |= 1u << v;
+    for (v = 1; v < NTRK; v++)
+        for (i = 0; i < NVOICE; i++)
+            if (trk[v].v[i].active && !trk[v].p[P_MUTE]) {
+                m |= 1u << (NLANE + v - 1u);
+                break;
+            }
+    return m;
+}
+/* (Phreak 2) HOME with eleven tracks: D1..D8 as pads (their machine's short name, Dn, a dot while it sounds; muted:
+ * framed REC, MUTE), S1..S3 as tiles (Sn and the engine, the sound's name, CHD with CHORD GEN on); the selected
+ * one filled */
+static void graph_home_vt(uint16_t c)
+{
+    uint32_t v, cur = vt_cur(), snd = vt_sounding();
+    char b[20], lb[3];
+    for (v = 0; v < VT_N; v++) {
+        int32_t x, y, w, h;
+        int mu = vt_muted(v), sel = v == cur;
+        uint16_t f = sel ? c : mu ? T_SURF : T_RAISE, ink = sel ? T_INK : mu ? T_DIM : T_TEXT;
+        if (v < NLANE)
+            x = PANEL_X0 - 4 + (int32_t)(v % 4u) * 57, y = 4 + (int32_t)(v / 4u) * 34, w = 54, h = 30;
+        else
+            x = PANEL_X0 - 4 + (int32_t)(v - NLANE) * 76, y = 74, w = 72, h = 42;
+        cv_rrect(x, y, w, h, 5, f, T_SURF);
+        if (mu)
+            cv_frame(x, y, w, h, T_REC);
+        vt_label(v, lb);
+        if (v < NLANE) {
+            cv_text_on(x + 5, y + 3, &AF_M, vt_abbr(v), ink, f);
+            cv_text_r(x + w - 4, y + 17, &AF_S, mu ? "MUTE" : lb, mu ? T_REC : sel ? T_INK : T_DIM, f);
+        } else {
+            const track_t *t = &trk[v - NLANE + 1u];
+            str_cpy(b, lb, sizeof b);
+            str_cpy(b + 2, " ", 2);
+            str_cpy(b + 3, ENGINES[t->eng_req % NENGINES]->name, sizeof b - 3);
+            cv_text_on(x + 5, y + 3, &AF_S, b, sel ? T_INK : T_MID, f);
+            sound_name(t, b);
+            cv_text_fit(x + 5, y + 17, &AF_S, b, ink, f, w - 10);
+            if (mu)
+                cv_text_r(x + w - 4, y + h - 13, &AF_S, "MUTE", T_REC, f);
+            else if (cg_set[(v - NLANE + 1u) % NTRK][CG_ON])
+                cv_text_r(x + w - 4, y + h - 13, &AF_S, "CHD", sel ? T_INK : T_ACCENT, f);
+        }
+        if ((snd >> v) & 1u)                                     /* sounding: a dot */
+            cv_rrect(v < NLANE ? x + 6 : x + 6, y + h - 7, 4, 4, 2, sel ? T_INK : T_ACCENT, f);
+    }
+}
+
 /* DELAY: the echoes over two bars */
 static void graph_delay(uint16_t c)
 {

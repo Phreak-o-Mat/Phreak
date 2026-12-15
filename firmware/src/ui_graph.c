@@ -992,6 +992,8 @@ static uint32_t graph_signature(void)
         if (ui.home)
             h ^= 0x5EEDu;
     }
+    if (ui.home && vt_on())                          /* (Phreak 2) the pads' dots */
+        h = (h ^ vt_sounding()) * 16777619u + vt_sig();
     if (ui.home) {
         for (i = 0; i < P_COUNT; i++)
             h = (h ^ (uint32_t)t->p[i]) * 16777619u;
@@ -1495,9 +1497,62 @@ static void track_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, ui
         cv_rrect(5, TSS_MY, m < 3 ? 3 : m, 3, 1, T_MID, T_RAISE);
     cv_blit((uint32_t)CARD_X(c), LG_Y_GRAPH);
 }
+#if FELUCCA_STAB
+/* (Phreak 2) MIXER with eleven tracks: a narrow channel each, D1..D8 then S1..S3 (a gap between): its short name, its
+ * LEVEL as a fader, its PAN as a dot on a line under it, MUTE: the channel framed REC with M; the selected one filled */
+static uint32_t vt_mix_sig;
+static void draw_tracks_vt(void)
+{
+    uint32_t v, cur = vt_cur(), sig = vt_sig() * 31u + (uint32_t)ui.hot_t * 7u;
+    for (v = 0; v < NLANE; v++)
+        sig = sig * 131u + (uint32_t)trk[0].p[P_LN0 + v] * 7u + rack_lane[0][v][RK_PAN];
+    for (v = 1; v < NTRK; v++)
+        sig = sig * 131u + (uint32_t)trk[v].p[P_LEVEL] * 3u + (uint32_t)(trk[v].p[P_PAN] + 64);
+    if (!ui.force && sig == vt_mix_sig)
+        return;
+    vt_mix_sig = sig;
+    cv_begin(240, H_GRAPH, T_BG);
+    cv_rrect(3, 0, 234, H_GRAPH, 5, T_SURF, T_BG);
+    for (v = 0; v < VT_N; v++) {
+        int32_t x = 5 + (int32_t)v * 20 + (v >= NLANE ? 4 : 0), lv, pan, h;
+        int mu = vt_muted(v), sel = v == cur;
+        uint16_t f = sel ? T_THEME : T_RAISE, ink = sel ? T_INK : mu ? T_DIM : T_TEXT;
+        char lb[3];
+        if (v < NLANE) {
+            lv = trk[0].p[P_LN0 + v] & 127;
+            pan = (int32_t)rack_lane[0][v][RK_PAN] - 64;
+        } else {
+            lv = trk[v - NLANE + 1u].p[P_LEVEL] & 127;
+            pan = clamp(trk[v - NLANE + 1u].p[P_PAN], -64, 63);
+        }
+        cv_rrect(x, 3, 18, H_GRAPH - 6, 4, f, T_SURF);
+        if (mu)
+            cv_frame(x, 3, 18, H_GRAPH - 6, T_REC);
+        cv_text_in(x, 6, 18, &AF_S, vt_abbr(v), ink, f);
+        vt_label(v, lb);
+        if (v < NLANE)                                           /* (S1..S3: their name is their label already) */
+            cv_text_in(x, 18, 18, &AF_S, lb, sel ? T_INK : T_DIM, f);
+        cv_rrect(x + 6, 32, 6, 62, 2, sel ? T_INK : T_SURF, f);   /* the fader's track */
+        h = lv * 60 / 127;
+        if (h > 1)
+            cv_rrect(x + 7, 93 - h, 4, h, 2, sel ? T_SURF : mu ? T_DIM : T_THEME, sel ? T_INK : T_SURF);
+        cv_rect(x + 3, 102, 12, 1, sel ? T_INK : T_DIM);          /* PAN: a dot on a line */
+        cv_rrect(x + 8 + pan * 6 / 64, 100, 3, 5, 1, sel ? T_INK : T_MID, f);
+        if (mu)
+            cv_text_in(x, 106, 18, &AF_S, "M", T_REC, f);
+    }
+    cv_blit(0, Y_GRAPH);
+}
+#endif
 static void draw_tracks(void)
 {
     uint32_t c, sk = strip_kind() == SK_TRK;
+#if FELUCCA_STAB
+    if (vt_on() && !sk) {
+        draw_tracks_vt();
+        return;
+    }
+#endif
     if (ui.force) {                                  /* the BG beside the columns only, they cover the rest (#181: */
         draw_gaps(graph_y(), graph_h());             /* the whole panel cleared first flashed on every sound load and
                                                       * track change); LINE: divided as the cards above */
@@ -1787,8 +1842,8 @@ static void draw_graph(void)
     } else if (ui.home) {
         cv_oy = 0;
 #if FELUCCA_STAB
-        if (vt_on() && song.sel == 0u)
-            graph_rack(t, c);                        /* (Phreak 2) a D track: the eight pads */
+        if (vt_on())
+            graph_home_vt(c);                        /* (Phreak 2) the eleven tracks: pads and tiles */
         else
             graph_sound(t, c);                       /* (Phreak) the sound, its envelope, filter and sends */
 #else

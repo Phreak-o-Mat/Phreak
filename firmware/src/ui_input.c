@@ -507,6 +507,21 @@ static void tracks_edit(uint32_t slot, int32_t steps)
     track_t *t = TSEL;
     int16_t *vp;
     const param_desc_t *d;
+#if FELUCCA_STAB
+    if (vt_on() && song.sel == 0u) {                    /* (Phreak 2) a D track: its lane's LEVEL PAN REV MUTE */
+        uint32_t ln = ui.lane % NLANE;
+        static const uint8_t ID[3] = {0, P_E13, P_E15};
+        if (slot == 3u) {
+            if (((drum_mute[0] >> ln) & 1u) != (uint32_t)(steps > 0))
+                vt_mute_toggle(ln);
+            return;
+        }
+        vp = slot ? &t->p[ID[slot % 3u]] : &t->p[P_LN0 + ln];
+        d = slot == 1u ? &TP[P_PAN] : &TP[P_REV];
+        *vp = (int16_t)clamp(*vp + accel(EN_K1 + slot, steps, d->max - d->min), d->min, d->max);
+        return;
+    }
+#endif
     switch (slot) {
     case 3:
         t->p[P_MUTE] = (int16_t)(steps > 0);

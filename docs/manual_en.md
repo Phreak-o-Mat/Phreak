@@ -240,7 +240,10 @@ D1…D8 / S1…S3. On a D track the EDIT pages are SOUND (MCHN, TUNE, DECAY, TON
 (TYPE as STAB's, CUTOFF, RESO, ENV: how far each hit opens it) and MIX (LEVEL, PAN, DLY, REV, per track; the picture
 shows all eight on the panorama and their sends). Black key 1–8 plays D1–D8 and selects it; a key played selects its
 lane. **Hold GLO + black key 1–11** to mute / unmute D1–D8 / S1–S3 (latched; the key is lit while
-the track sounds); GLO + C4 clears all mutes. A **mute strip** at the bottom shows the eleven: muted framed red, the
+the track sounds); GLO + C4 clears all mutes. **HOME** shows the eight drums as pads (short name, Dn, a dot
+while sounding, muted framed red) and S1–S3 as tiles (engine, sound, CHD = CHORD GEN on). **MIXER** shows eleven narrow
+channels (LEVEL as a fader, PAN as a dot, M = muted); on a D track KNOB 1–4 set that track's LEVEL, PAN, REV and MUTE.
+A **mute strip** at the bottom shows the eleven: muted framed red, the
 selected one filled (while editing steps the steps show there).
 
 **The pictures (in place of the oscilloscope).** HOME SOUND shows the track's sound big: engine, category, name, a

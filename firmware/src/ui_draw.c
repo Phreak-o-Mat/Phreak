@@ -1123,6 +1123,21 @@ static void draw_columns(void)
         ui.roll[2].from[0] = ui.roll[3].from[0] = 0;   /* (Phreak: cards 3, 4 not drawn: no roll left from a page before) */
         return;
     }
+#if FELUCCA_STAB
+    if (cur_page()->scope == SC_TRK && vt_on() && song.sel == 0u) {   /* (Phreak 2) a D track: its lane's */
+        const track_t *t = TSEL;
+        uint32_t ln = ui.lane % NLANE, mu = (drum_mute[0] >> ln) & 1u;
+        int32_t lv = t->p[P_LN0 + ln];
+        param_format(&TP[P_LN0], lv, val, &unit);
+        draw_column(0, "LEVEL", val, unit, lv && !mu ? VAL(0u) : T_DIM, lv * 1000 / 127, ICON_AUTO);
+        param_format(&TP[P_PAN], t->p[P_E13], val, &unit);
+        draw_column(1, "PAN", val, unit, VAL(1u), RATIO(&TP[P_PAN], t->p[P_E13]), param_icon(&TP[P_PAN], t->p[P_E13]));
+        param_format(&TP[P_REV], t->p[P_E15], val, &unit);
+        draw_column(2, "REV", val, unit, VAL(2u), RATIO(&TP[P_REV], t->p[P_E15]), ICON_AUTO);
+        draw_column(3, "MUTE", mu ? "ON" : "OFF", "", mu ? T_ACCENT : VAL(3u), -1, ICON_AUTO);
+        return;
+    }
+#endif
     if (cur_page()->scope == SC_TRK) {                 /* LEVEL PAN REV MUTE of the selected track */
         const track_t *t = TSEL;
         uint32_t lvl = trk_level(song.sel);

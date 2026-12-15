@@ -248,7 +248,10 @@ zeigt D1…D8 / S1…S3. Auf einer D-Spur heißen die EDIT-Seiten SOUND (MCHN, T
 der Machine), FILTER (TYPE wie bei STAB, CUTOFF, RESO, ENV: wie weit jeder Schlag den Filter öffnet) und MIX (LEVEL,
 PAN, DLY, REV – je Spur; die Grafik zeigt alle acht im Panorama und ihre Sends). Schwarze Taste 1–8 spielt D1–D8 und
 wählt sie; eine gespielte Taste wählt ihre Lane. **GLO halten + schwarze Taste 1–11** schaltet D1–D8 / S1–S3 stumm
-und wieder an (rastet; die Taste leuchtet, solange die Spur spielt); GLO + C4 hebt alle Mutes auf. Unten zeigt eine
+und wieder an (rastet; die Taste leuchtet, solange die Spur spielt); GLO + C4 hebt alle Mutes auf. **HOME** zeigt die acht Drums als Pads (Kürzel, Dn, Punkt =
+spielt, stumm = rot umrandet) und S1–S3 als Kacheln (Engine, Sound, CHD = CHORD GEN an). **MIXER** zeigt elf schmale
+Kanäle (LEVEL als Fader, PAN als Punkt, M = stumm); auf einer D-Spur stellen KNOB 1–4 LEVEL, PAN, REV und MUTE dieser
+Spur. Unten zeigt eine
 **Mute-Leiste** die elf Spuren: stumm = rot umrandet, die gewählte gefüllt (beim Step-Editieren stehen dort die Steps).
 
 **Die Bild-Ansichten (statt Oszilloskop).** HOME SOUND zeigt den Sound der Spur groß: Engine, Kategorie, Name, daneben
