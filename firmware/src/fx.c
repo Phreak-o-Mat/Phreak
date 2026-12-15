@@ -1134,11 +1134,16 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
  * when built, nothing when retired. An estimate: it only steers the split, the sound does not depend on it */
 #if FELUCCA_CPU2
 static uint16_t part_cost[NTRK];                        /* the last block's, per part */
+static uint32_t part_tk[NTRK];                          /* (Phreak) its render's time, measured (fm1_ticks; the core that
+                                                         * renders it writes it): the split goes by these on the device, the
+                                                         * estimates (which had RACK and LOFI at 0) where no clock runs */
 static const uint16_t ENG_VCOST[NENGINES] = {163, 0, 162, 67, 0, 0, 0, 0, 0, 0, 113, 134,   /* (4..9 removed) */
                                              181,
 #if FELUCCA_STAB
                                              300, 240, 113,   /* STAB CMPLX (estimates: the host's time per voice against
                                                                * PHASE's, tests/stab_render.sh), TDRUM as DRUM */
+                                             120, 120,        /* (Phreak) KICK, RACK (a lane's voice: DRUM's and KICK's
+                                                               * ballpark; the device measures: part_tk) */
 #endif
 };
 #endif
@@ -1339,26 +1344,36 @@ static void c1_parts(uint32_t arg)                      /* arg: the parts (bit k
     for (i = 0; i < n; i++)
         sm->l[i] = sm->r[i] = sm->c[i] = sm->d[i] = sm->v[i] = 0;
     for (i = 0; i < NPART; i++)
-        if (arg >> i & 1u)
+        if (arg >> i & 1u) {
+            uint32_t a = C1_CLOCK();
             mix_part(&trk[i], n, sm);
+            part_tk[i] = C1_CLOCK() - a;
+        }
     c1_ticks += C1_CLOCK() - t0;
 }
 
 /* which parts go to the second core: the split of the last block's costs that leaves the busier core the least; none
  * when that saves less than handing them over costs (C1_HAND) */
 #define C1_HAND 40u
+#define C1_HAND_TK 240u                                 /* (Phreak) the same in fm1_ticks: 10 us */
 static uint32_t mix_split(void)
 {
-    uint32_t m, i, best = 0, all = 0, lo;
+    uint32_t m, i, best = 0, all = 0, lo, hand = C1_HAND, c[NPART];
     for (i = 0; i < NPART; i++)
-        all += part_cost[i];
+        all += part_tk[i];
+    if (all)                                            /* (Phreak) measured: the times */
+        for (i = 0, hand = C1_HAND_TK; i < NPART; i++)
+            c[i] = part_tk[i];
+    else
+        for (i = 0, all = 0; i < NPART; i++)
+            all += c[i] = part_cost[i];
     lo = all;
     for (m = 1; m < (1u << NPART) - 1u; m++) {
         uint32_t a = 0, w;
         for (i = 0; i < NPART; i++)
             if (m >> i & 1u)
-                a += part_cost[i];
-        w = (a > all - a ? a : all - a) + C1_HAND;
+                a += c[i];
+        w = (a > all - a ? a : all - a) + hand;
         if (w < lo) {
             lo = w;
             best = m;
@@ -1390,8 +1405,11 @@ static void mix_block(int32_t *out, uint32_t n)
     c1_blocks += m != 0;
     c1_all++;
     for (i = 0; i < NPART; i++)
-        if (!(m >> i & 1u))
+        if (!(m >> i & 1u)) {
+            uint32_t a = C1_CLOCK();
             mix_part(&trk[i], n, &mx[0]);
+            part_tk[i] = C1_CLOCK() - a;
+        }
     tp1 = C1_CLOCK();
     prf_t[0] += tp1 - tp0;
     if (m) {
