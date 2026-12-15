@@ -370,12 +370,12 @@ static void menu_row(uint32_t k, uint32_t row)
 #define INFO_Y 32
 #if FELUCCA_CPU2
 #define INFO_N 5u                                      /* (Phreak: AUDIO, the render time: a check of CPU; CORE 2: does the
-                                                        * second core run, and in how many of the blocks it takes parts) */
+                                                        * second core run, and its load) */
 #else
 #define INFO_N 4u                                      /* (Phreak: AUDIO, the render time: a check of CPU) */
 #endif
 #define INFO_CPU_MS 500u
-static struct { uint8_t cpu, tmove, c2; uint32_t t, us, max, halves, tk, c1b, c1a; } info;
+static struct { uint8_t cpu, tmove, c2; uint32_t t, us, max, halves, tk, c1t, c1k; } info;
 static uint32_t info_usb(void)                         /* 0 OFF, 1 WAIT, 2 BUS, 3 ENUM, 4 MIDI */
 {
     return !usb.up ? 0u : usb.config ? 4u : usb.setups ? 3u : usb.sof_seen ? 2u : 1u;
@@ -391,11 +391,12 @@ static uint32_t info_sig(void)
         info.tmove = fm1_ticks() != info.tk;            /* (Phreak: TIMER4, the render's clock, counting?) */
         info.tk = fm1_ticks();
 #if FELUCCA_CPU2
-        {   /* CORE 2: 255 OFF (MENU), 254 set but not running (restart, or it stopped), else the share of the blocks
-             * it took parts of, in % */
-            uint32_t b = c1_blocks - info.c1b, a = c1_all - info.c1a;
-            info.c2 = !(ui_prefs2 & (PREF_CPU2_ON >> 16)) ? 255u : !C1_ON() ? 254u : (uint8_t)(a ? b * 100u / a : 0u);
-            info.c1b = c1_blocks, info.c1a = c1_all;
+        {   /* CORE 2: 255 OFF (MENU), 254 set but not running (restart, or it stopped), else its load in %: its time at
+             * work over the time since the last reading (as CPU's for this core) */
+            uint32_t k = fm1_ticks(), w = c1_ticks, span = k - info.c1k, busy = w - info.c1t;
+            uint32_t pc = span ? (uint32_t)((uint64_t)busy * 100u / span) : 0u;
+            info.c2 = !(ui_prefs2 & (PREF_CPU2_ON >> 16)) ? 255u : !C1_ON() ? 254u : (uint8_t)(pc > 100u ? 100u : pc);
+            info.c1t = w, info.c1k = k;
         }
 #endif
     }
@@ -424,7 +425,7 @@ static void info_rows(void)                            /* (in screen rows: cv_oy
             continue;
         }
 #endif
-        if (k == 4u) {                                 /* (Phreak) CORE 2: OFF / RESTART / its share of the blocks */
+        if (k == 4u) {                                 /* (Phreak) CORE 2: OFF / NOT RUNNING / its load */
             char a[12];
             if (info.c2 >= 254u)
                 str_cpy(a, info.c2 == 255u ? "OFF" : "NOT RUNNING", sizeof a);

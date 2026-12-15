@@ -1321,21 +1321,27 @@ static __attribute__((noinline)) void perf_master(int32_t *out, uint32_t n)
 #define C1_RUN(fn, arg) 0                               /* hand it fn(arg): 1 = taken */
 #define C1_WAIT() 0                                     /* wait for it: 0 = done */
 #endif
+#ifndef C1_CLOCK
+#define C1_CLOCK() 0u                                   /* (Phreak) the clock both cores read (felucca.c: fm1_ticks) */
+#endif
 #ifndef C1_SPLIT
 #define C1_SPLIT() mix_split()
 #endif
 static uint32_t c1_blocks;                              /* blocks the second core took parts of (console) */
-static uint32_t c1_all;                                 /* (Phreak) blocks rendered: MENU > INFO CORE 2's share */
+static uint32_t c1_all;                                 /* (Phreak) blocks rendered */
+static volatile uint32_t c1_ticks;                      /* (Phreak) the second core's time at work (fm1_ticks; it writes,
+                                                         * MENU > INFO CORE 2 reads its load from it) */
 
 static void c1_parts(uint32_t arg)                      /* arg: the parts (bit k = part k) | n << 8 */
 {
-    uint32_t i, n = arg >> 8;
+    uint32_t i, n = arg >> 8, t0 = C1_CLOCK();
     mixsum_t *sm = &mx[1];
     for (i = 0; i < n; i++)
         sm->l[i] = sm->r[i] = sm->c[i] = sm->d[i] = sm->v[i] = 0;
     for (i = 0; i < NPART; i++)
         if (arg >> i & 1u)
             mix_part(&trk[i], n, sm);
+    c1_ticks += C1_CLOCK() - t0;
 }
 
 /* which parts go to the second core: the split of the last block's costs that leaves the busier core the least; none

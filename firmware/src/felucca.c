@@ -74,6 +74,7 @@
 static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }   /* out of line: its retirement
                                                  * path (chip/fm1_cpu1.h fm1_cpu1_retire) stays out of the audio ISR */
 #define C1_WAIT() c1_wait()
+#define C1_CLOCK() fm1_ticks()               /* (Phreak) MENU > INFO CORE 2: the second core's time at work */
 #endif
 #include "keytouch.h"        /* 1.8 AFTERTOUCH: the scan's hooks (MPL-2.0, from fm1-base), before fm1_input.h */
 #include "fm1_input.h"
