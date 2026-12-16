@@ -50,6 +50,7 @@ static const engine_t ENG_GONE = {
 #include "vfilt.c"               /* Phreak's voice filter (STAB, CMPLX: EDIT 3 FILTER, EDIT 4 F.ENV) */
 #include "eng_stab.c"            /* STAB: PM stabs and dub chords */
 #include "eng_cmplx.c"           /* CMPLX: a raw complex oscillator (MAIN, RATIO, OCT) */
+#include "eng_metal.c"           /* (Phreak 2) METAL: inharmonic FM and ring modulation (with STAB's part filter) */
 #include "eng_kick.c"            /* KICK: a dual-core resonator kick (and booms, toms, sub bass) */
 #include "eng_lofix.c"           /* (Phreak) LOFI with STAB's multimode filter */
 #include "eng_rack.c"            /* (Phreak) RACK: 8 lanes, each its own machine */
@@ -80,6 +81,7 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_TDRUM,                  /* ENGI_TDRUM (ENGI_STAB + 2) */
     &ENG_KICK,                   /* ENGI_KICK (ENGI_STAB + 3) */
     &ENG_RACK,                   /* ENGI_RACK (ENGI_STAB + 4) */
+    &ENG_METAL,                  /* ENGI_METAL (ENGI_STAB + 5) */
 #endif
 };
 
@@ -117,6 +119,8 @@ static const preset_x_t *preset_x(uint32_t ei, uint32_t pi)
         return &STAB_PRESET_X[pi];
     if (ei == ENGI_STAB + 1u && pi < NELEM(CMPLX_PRESET_X))
         return &CMPLX_PRESET_X[pi];
+    if (ei == ENGI_METAL && pi < NELEM(METAL_PRESET_X))
+        return &METAL_PRESET_X[pi];
 #else
     (void)ei;
     (void)pi;
@@ -124,11 +128,11 @@ static const preset_x_t *preset_x(uint32_t ei, uint32_t pi)
     return 0;
 }
 
-/* (Phreak) RACK STAB CMPLX ANALOG LOFI KICK TDRUM DRUM NOISE; FM6 and PHASE no longer picked (a project's still plays
+/* (Phreak) RACK STAB CMPLX METAL ANALOG LOFI KICK TDRUM DRUM NOISE; FM6 and PHASE no longer picked (a project's still plays
  * them) */
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #if FELUCCA_STAB
-    ENGI_RACK, ENGI_STAB, ENGI_STAB + 1,   /* RACK STAB CMPLX */
+    ENGI_RACK, ENGI_STAB, ENGI_STAB + 1, ENGI_METAL,   /* RACK STAB CMPLX METAL */
 #endif
     0, 3,                        /* ANALOG LOFI */
 #if FELUCCA_STAB

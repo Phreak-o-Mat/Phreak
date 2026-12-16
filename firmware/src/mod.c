@@ -80,7 +80,7 @@ static inline int mod_vf(const track_t *t)
 {
 #if FELUCCA_STAB
     const engine_t *e = ENGINES[t->engine];
-    return e == &ENG_STAB || e == &ENG_CMPLX;
+    return e == &ENG_STAB || e == &ENG_CMPLX || e == &ENG_METAL;
 #else
     (void)t;
     return 0;

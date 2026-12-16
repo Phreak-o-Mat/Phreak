@@ -1721,7 +1721,7 @@ function makeMockDevice(opt = {}) {
     D("SIZE", F.PCT, 0, 127, 90), D("DAMP", F.PCT, 0, 127, 60), D("CRT", F.LFOHZ, 0, 127, 40), D("CDP", F.PCT, 0, 127, 60),
     E("MIDI", ["USB", "TRS"], 0), E("SYNC", NDASH, 0), E("ROUT", ["CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-16", "TRACK"], 0), D("CPU", F.INT, 0, 0, 0),
     D("SLOT", F.INT, 1, 8, 1), E("NAME", NDASH, 0), E("LOAD", NGO, 0), E("SAVE", NGO, 0),
-    E("ENG", ["ANALOG", "-", "PHASE", "LOFI", "-", "-", "-", "-", "-", "-", "DRUM", "NOISE", "FM6", "STAB", "CMPLX", "TDRUM", "KICK", "RACK"], 0), E("SET", NGO, 0),
+    E("ENG", ["ANALOG", "-", "PHASE", "LOFI", "-", "-", "-", "-", "-", "-", "DRUM", "NOISE", "FM6", "STAB", "CMPLX", "TDRUM", "KICK", "RACK", "METAL"], 0), E("SET", NGO, 0),
     E("CLRSQ", NGO, 0), E("INIT", NGO, 0),
     E("TYPE", ["ROOM", "PLATE", "HALL", "SHIMR", "ROOM2"], 2),       /* G_RTYPE (id 24, was G_DRCH): the reverb's model (HALL: 1.2) */
     D("-", F.INT, 0, 0, 0), D("-", F.INT, 0, 0, 0),   /* G_DRLVL, G_DRREV: inert since 1.0 */
@@ -1807,6 +1807,9 @@ function makeMockDevice(opt = {}) {
       presets: [P("BOOM", [17, 38, 40, 92, 18, 34, 0, 6, 40, 60, 18, 40, 0, 0, 50], [0, 0, 127, 110], 1, 0), P("PUNCH", [17, 50, 26, 86, 56, 58, 0, 30, 40, 60, 18, 56, 0, 0, 50], [0, 0, 127, 110], 1, 0), P("SUB", [14, 30, 44, 98, 30, 40, 0, 4, 35, 70, 16, 40, 0, 0, 50], [0, 0, 127, 110], 1, 0), P("CLUB", [21, 76, 28, 54, 44, 64, 4, 46, 60, 35, 26, 64, 0, 0, 50], [0, 0, 127, 110], 1, 0), P("DRIVE", [21, 78, 24, 48, 96, 72, 6, 50, 100, 50, 72, 70, 0, 0, 50], [0, 0, 127, 110], 1, 0), P("TECHNO", [19, 70, 28, 56, 62, 56, 0, 24, 85, 55, 44, 64, 0, 0, 50], [0, 0, 127, 110], 1, 0), P("RUMBLE", [17, 60, 36, 98, 70, 36, 4, 10, 110, 95, 60, 64, 0, 0, 50], [0, 0, 127, 110], 1, 0), P("DUB", [17, 44, 48, 74, 30, 32, 0, 6, 65, 75, 26, 48, 0, 0, 50], [0, 0, 127, 110], 1, 0)] },
     { name: "RACK", titles: ["SOUND", "MORE", "FILTER", "MIX"], edit: [E("MCHN", ["KICK", "KICK2", "808", "SNARE", "CLAP", "TOM", "HAT C", "HAT O", "CYM", "BELL", "RIM", "CONGA", "CLAVE", "KICK3", "SNAR2", "METAL", "STRNG", "CRUSH", "FOLD"], 0), D("TUNE", F.PCT, 0, 127, 64), D("DECAY", F.PCT, 0, 127, 64), D("TONE", F.PCT, 0, 127, 64), D("X1", F.PCT, 0, 127, 64), D("X2", F.PCT, 0, 127, 0), D("X3", F.PCT, 0, 127, 100), D("X4", F.PCT, 0, 127, 0), E("TYPE", ["OFF", "LP24", "LP12", "LP6", "BP", "HP"], 0), D("CUTOFF", F.CUTOFF, 0, 127, 127), D("RESO", F.PCT, 0, 127, 0), D("ENV", F.BIPCT, -64, 63, 0), D("LEVEL", F.PCT, 0, 127, 100), D("PAN", F.BIPCT, -64, 63, 0), D("DLY", F.PCT, 0, 127, 0), D("REV", F.PCT, 0, 127, 0)],
       presets: [P("RACK KIT", [0, 64, 72, 70, 62, 56, 24, 0], [0, 100, 127, 100], 0, 12), P("DUB KIT", [0, 60, 88, 44, 30, 32, 6, 0], [0, 100, 127, 100], 0, 12), P("HARD KIT", [1, 66, 56, 84, 30, 90, 70, 0], [0, 100, 127, 100], 0, 12), P("STEEL KIT", [13, 66, 56, 70, 30, 70, 30, 0], [0, 100, 127, 100], 0, 12), P("CRUSH KIT", [1, 62, 60, 64, 36, 90, 50, 0], [0, 100, 127, 100], 0, 12)] },   /* (Phreak: 8 lanes, eng_rack.c) */
+    /* 18: METAL (Phreak 2, eng_metal.c) */
+    { name: "METAL", titles: ["METAL", "TONE", "FILTER", "F.ENV"], edit: [D("RATIO", F.PCT, 0, 127, 58), D("FM", F.PCT, 0, 127, 84), D("RING", F.PCT, 0, 127, 40), D("F.DEC", F.PCT, 0, 127, 44), D("BASE", F.PCT, 0, 127, 38), D("BODY", F.PCT, 0, 127, 62), D("DRIVE", F.PCT, 0, 127, 40), D("STRIKE", F.PCT, 0, 127, 20), ...VF(2, 84, 40)],
+      presets: [P("COLD DUB", [58, 84, 40, 44, 38, 62, 40, 20, 84, 40, 14, 0, 0, 66, 60, 2], [0, 98, 20, 94], 0, 6), P("ANVIL", [70, 96, 64, 46, 30, 48, 60, 50, 112, 20, 0, 0, 0, 60, 50, 2], [0, 106, 0, 104], 0, 6), P("RAIL STAB", [92, 100, 50, 36, 40, 60, 90, 40, 86, 60, 24, 30, 0, 52, 50, 1], [0, 94, 0, 90], 0, 6), P("GLASS", [84, 76, 20, 60, 26, 76, 10, 14, 127, 0, 0, 0, 0, 60, 50, 0], [0, 110, 0, 108], 0, 6), P("GONG PAD", [44, 92, 50, 100, 52, 52, 24, 0, 84, 24, 20, 0, 60, 96, 80, 2], [40, 120, 60, 112], 0, 6), P("PIPE PLUCK", [52, 84, 70, 34, 30, 72, 50, 60, 100, 30, 0, 0, 0, 60, 50, 2], [0, 98, 0, 96], 0, 6), P("TUBE BASS", [30, 84, 10, 34, 40, 100, 50, 12, 62, 50, 26, 20, 0, 56, 40, 1], [0, 92, 40, 60], 1, 6), P("SCRAP", [110, 120, 90, 50, 60, 30, 90, 80, 90, 40, 0, 30, 0, 60, 50, 4], [0, 100, 0, 98], 0, 6)] },
   ];
   const NEDIT = 16;   /* Phreak: EDIT 1..4, 16 engine parameters (P_E0..P_E15); the ones an engine lacks are "-" */
   ENG.forEach((e) => {
@@ -2482,7 +2485,7 @@ function enumShown(d) {
 /* the order the device shows its engines in (src/engines.c ENGINE_ORDER): the lists here follow it, the protocol keeps
    the engine numbers. engineOrder(names): the indices of names in that order, "-" (a reserved number) left out; a name
    the list does not know (another firmware) follows in index order */
-const ENGINE_ORDER = ["RACK", "STAB", "CMPLX", "ANALOG", "LOFI", "KICK", "TDRUM", "DRUM", "NOISE",
+const ENGINE_ORDER = ["RACK", "STAB", "CMPLX", "METAL", "ANALOG", "LOFI", "KICK", "TDRUM", "DRUM", "NOISE",
   "FM6", "DIGITAL", "PHASE", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "PHYS", "SLICE"];   /* (Phreak: the removed engines are "-", left out) */
 const ENGINE_HIDDEN = ["FM6", "PHASE"];   /* (Phreak) not offered any more (a project's still plays them) */
 function engineOrder(names) {

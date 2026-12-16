@@ -239,6 +239,7 @@ LEVELS die Lautstärken von T1–T4):
 | DRUM | TUNE | TONE | DECY | SNAP |
 | **STAB** | INDEX | IENV | FOLD | CUTOFF |
 | **CMPLX** | INDEX | WAVE | FOLD | RING |
+| **METAL** | RATIO | FM | RING | CUTOFF |
 | TDRUM | BD DEC | BD ATK | CH DEC | OH DEC |
 | **KICK** | FREQ | DEPTH | RESO | PUNCH |
 
@@ -292,7 +293,7 @@ TUNE (Gesamtstimmung ±50 Cent) liegt in MENU > AUDIO.
 - **SAVE > PRESETS** (SAVE zweimal tippen): der Browser. KNOB 1 der Sound, KNOB 2 die Engine, KNOB 3 markiert einen
   Favoriten, KNOB 4 die Liste (ALL, FAV, BASS, LEAD, PAD, PLUCK, KEYS, DRUM, FX, OTHER).
 - **EDIT halten** (der EDIT-Layer): Die weißen Tasten wählen eine Engine, in der Reihenfolge von PRESETS: F3 RACK,
-  G3 STAB, A3 CMPLX, B3 ANALOG, C4 LOFI, D4 KICK, E4 TDRUM, F4 DRUM, G4 NOISE, dann A4 INIT, B4 CLEAN INIT. FM6 und PHASE
+  G3 STAB, A3 CMPLX, B3 METAL, C4 ANALOG, D4 LOFI, E4 KICK, F4 TDRUM, G4 DRUM, A4 NOISE, dann B4 INIT, C5 CLEAN INIT. FM6 und PHASE
   gibt es in Phreak nicht mehr zur Auswahl (alte Projekte spielen sie noch).
   KNOB 1 ENG, KNOB 2 die Sound-Nummer, KNOB 3 FAV. Auf einer DRUM-/TDRUM-Spur schalten die schwarzen Tasten die Lanes des Kits
   stumm.
@@ -317,6 +318,7 @@ Ein Soundwechsel behält die Steps der Spur. **SAVE halten** macht ihn rückgän
 |---|---|
 | STAB | PHREAK, FACHWERK, DUB CHRD, METAL, KAPUTT |
 | CMPLX | RAW FM, SQR BASS, WEST FOLD, CHEBY, RING BELL, DETUNE |
+| METAL | COLD DUB, ANVIL, RAIL STAB, GLASS, GONG PAD, PIPE PLUCK, TUBE BASS, SCRAP |
 | KICK | BOOM, PUNCH, SUB, CLUB, DRIVE, TECHNO, RUMBLE, DUB |
 | TDRUM | TECHNO, HARD, DUB, TIGHT |
 
@@ -434,6 +436,26 @@ Brüche) und OCT (Ton × 1/2, 1, 2, 4).
 | EDIT 3 / 4 | | Voice-Filter | Wie STAB, aber ein Filter pro Stimme; in den Werks-Sounds aus |
 
 ENV → FILTER der Hüllkurve, die LFOs und CUT der Matrix bewegen bei CMPLX den INDEX, nicht das Filter.
+
+### METAL – Glocken, Gongs, Schienen **Phreak 2**
+
+Die RACK-Machine METAL als Synth für S1–S3: FM mit krummem Frequenzverhältnis und Ringmodulation, mehrstimmig.
+
+| Seite | Regler | Was |
+|---|---|---|
+| EDIT 1 | RATIO | Verhältnis des Modulators (0,7 … 7,3): der Charakter des Metalls |
+| EDIT 1 | FM | Wie hell der Anschlag ist (folgt der Anschlagstärke) |
+| EDIT 1 | RING | Ringmodulation: löst die Obertöne vom Grundton |
+| EDIT 1 | F.DEC | Wie lange der helle Teil ausklingt (5 ms … 8 s) |
+| EDIT 2 | BASE | Wie viel Metall danach stehen bleibt |
+| EDIT 2 | BODY | Reiner Grundton darunter: mehr BODY = klarer gestimmt |
+| EDIT 2 | DRIVE | Verzerrung |
+| EDIT 2 | STRIKE | Kurzes Anschlaggeräusch |
+| EDIT 3 / 4 | Filter | das Filter von STAB |
+
+Wie lange ein Ton klingt, stellt **ENV** ein: DEC und REL etwa gleich hoch lassen ihn nach kurzem Antippen ausklingen
+(100 ≈ 1,5 s, 110 ≈ 3 s, 120 ≈ 6 s). Die Presets spielen Einzeltöne; nur COLD DUB spielt einen MIN7-Akkord. Akkorde schaltest du mit
+**CHRD** (SCL) oder CHORD GEN zu.
 
 ### Das Voice-Filter (STAB, CMPLX) **Phreak**
 
@@ -895,7 +917,7 @@ Jede Taste setzt den Grundton; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
 
 ### EDIT halten
 
-F3 RACK · G3 STAB · A3 CMPLX · B3 ANALOG · C4 LOFI · D4 KICK · E4 TDRUM · F4 DRUM · G4 NOISE · A4 INIT · B4 CLEAN INIT;
+F3 RACK · G3 STAB · A3 CMPLX · B3 METAL · C4 ANALOG · D4 LOFI · E4 KICK · F4 TDRUM · G4 DRUM · A4 NOISE · B4 INIT · C5 CLEAN INIT;
 KNOB 1 ENG, KNOB 2 Sound-Nummer, KNOB 3 FAV. Schwarze Tasten (DRUM / TDRUM): Lane-Mutes.
 
 ### SEQ halten

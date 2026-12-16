@@ -1144,6 +1144,7 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, 0, 162, 67, 0, 0, 0, 0, 0, 0, 
                                                                * PHASE's, tests/stab_render.sh), TDRUM as DRUM */
                                              120, 120,        /* (Phreak) KICK, RACK (a lane's voice: DRUM's and KICK's
                                                                * ballpark; the device measures: part_tk) */
+                                             280,             /* (Phreak 2) METAL: a little under STAB */
 #endif
 };
 #endif

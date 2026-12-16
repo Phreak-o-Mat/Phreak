@@ -53,7 +53,7 @@ async function editorMock() {
   inp.onmidimessage = (e) => link.receive(e.data);
   const rq = async (r, o) => link.request(r, o);
   const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
-  ok(info.nengines === 18 && info.engines[16] === "KICK" && info.engines[17] === "RACK" && info.engines[1] === "-" && info.engines[12] === "FM6" && info.engines[13] === "STAB"
+  ok(info.nengines === 19 && info.engines[18] === "METAL" && info.engines[16] === "KICK" && info.engines[17] === "RACK" && info.engines[1] === "-" && info.engines[12] === "FM6" && info.engines[13] === "STAB"
  && info.engines[14] === "CMPLX" && info.engines[15] === "TDRUM" && [4, 5, 6, 7, 8, 9].every((k) => info.engines[k] === "-")
  && info.engines[10] === "DRUM" && info.engines[11] === "NOISE" && info.pcount === 127 && info.pe0 === 111,
     "editor: INFO");
@@ -175,9 +175,9 @@ async function editorMock() {
   ok(!prefs.favorites[info.nengines][31] && !E.devicePresetRows(info, names, prefs).some((r) => r.user), "editor: erased slot disappears and loses star");
   {   /* the lists in the device's order (engines.c ENGINE_ORDER): FM6 second, DRUM last, "-" never; the numbers stay */
     const shown = E.engineOrder(info.engines).map((i) => info.engines[i]);
-    ok(shown.join() === "RACK,STAB,CMPLX,ANALOG,LOFI,KICK,TDRUM,DRUM,NOISE" &&
-       E.engineOrder(info.engines)[0] === 17 && E.engineOrder(info.engines)[7] === 10,
-       "editor (Phreak): engines listed RACK STAB CMPLX ANALOG LOFI KICK TDRUM DRUM NOISE, FM6 PHASE not (indices kept)");
+    ok(shown.join() === "RACK,STAB,CMPLX,METAL,ANALOG,LOFI,KICK,TDRUM,DRUM,NOISE" &&
+       E.engineOrder(info.engines)[0] === 17 && E.engineOrder(info.engines)[8] === 10,
+       "editor (Phreak): engines listed RACK STAB CMPLX METAL ANALOG LOFI KICK TDRUM DRUM NOISE, FM6 PHASE not (indices kept)");
     ok(E.engineOrder(["ANALOG", "X", "-", "DRUM", "FM6"]).join() === "0,3,1", "editor: an unknown engine follows the known ones");
     m.state.favorites[10][0] = m.state.favorites[12][0] = true;
     await rq(E.req.uiSet(3, 0));
@@ -709,7 +709,7 @@ async function editorLibrarian() {
     file.paramLabels[83] === "KICK" && file.paramLabels[90] === "BELL" && file.paramLabels.slice(91, 96).join() === "SYNC,TRIG,POL,QNTZ,SPRD" &&
     file.paramLabels.slice(96, 106).join() === "INSRT,INS A,INS B,INS C,MIX,TYPE,ESYNC,AT,ATDST,ATAMT" &&
     file.paramLabels[17] === "MODE" && file.paramLabels[8] === "MODE#2" && file.paramLabels[68] === "SYNC#2" &&
-    file.engines.length === 18,
+    file.engines.length === 19,
     "library file: versioned, with P_COUNT, labels (by stable id: an old parameter keeps its key) and engines");
   const back = E.readLibraryFile(file, ctx);
   ok(back.patches.length === 2 && !back.skipped && eq(back.patches[0].p, cap.p) && eq(back.patches[1].p, bass.p)

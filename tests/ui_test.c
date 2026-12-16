@@ -1355,7 +1355,7 @@ static int test_categories(void)
     for (e = 0; e < NENGINES; e++) {
         const char *c = e < NELEM(PRESET_CAT) ? PRESET_CAT[e] : 0;
 #if FELUCCA_STAB
-        if (e >= ENGI_STAB && e < ENGI_STAB + 5u)   /* (Phreak: RACK the fifth) */
+        if (e >= ENGI_STAB && e < ENGI_STAB + 6u)   /* (Phreak: METAL the sixth) */
             c = PRESET_CAT_STAB[e - ENGI_STAB];
 #endif
         if (!eng_ok(e) || e == ENGI_DIGITAL) continue;    /* (DIGITAL: FELUCCA_FM4 builds only, its sounds no category) */
@@ -4370,11 +4370,11 @@ static int test_fm4_retired(void)
     bad += check("PRESETS KNOB 2: the engines in order, DIGITAL skipped, back to the first",
                  seen == all && TSEL->eng_req == 0u && eng_step(0, 1) == 3u && eng_step(3u, -1) == 0u &&
                  eng_step(ENGI_DRUM, 1) == 11u && eng_step(11u, 1) == (FELUCCA_STAB ? ENGI_RACK : 0u) &&
-                 eng_step(0, -1) == (FELUCCA_STAB ? ENGI_STAB + 1u : 11u));
+                 eng_step(0, -1) == (FELUCCA_STAB ? ENGI_METAL : 11u));
     {   /* the display order (engines.c ENGINE_ORDER): every engine one can pick once; the PRESETS list follows it */
         static const char *const ORDER[] = {   /* (Phreak) */
 #if FELUCCA_STAB
-                                            "RACK", "STAB", "CMPLX", "ANALOG", "LOFI", "KICK", "TDRUM", "DRUM", "NOISE",
+                                            "RACK", "STAB", "CMPLX", "METAL", "ANALOG", "LOFI", "KICK", "TDRUM", "DRUM", "NOISE",
 #else
                                             "ANALOG", "LOFI", "DRUM", "NOISE",
 #endif
@@ -4393,7 +4393,7 @@ static int test_fm4_retired(void)
             last = e;
             r++;
         }
-        bad += check("engines shown RACK STAB CMPLX ANALOG LOFI KICK TDRUM DRUM NOISE (ENGINE_ORDER); PRESETS lists them so",
+        bad += check("engines shown RACK STAB CMPLX METAL ANALOG LOFI KICK TDRUM DRUM NOISE (ENGINE_ORDER); PRESETS lists them so",
                      ok && r == NENG_SHOWN);
     }
     /* preset numbers of engine 1 */

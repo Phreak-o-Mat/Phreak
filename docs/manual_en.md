@@ -231,6 +231,7 @@ the levels of T1–T4):
 | DRUM | TUNE | TONE | DECY | SNAP |
 | **STAB** | INDEX | IENV | FOLD | CUTOFF |
 | **CMPLX** | INDEX | WAVE | FOLD | RING |
+| **METAL** | RATIO | FM | RING | CUTOFF |
 | TDRUM | BD DEC | BD ATK | CH DEC | OH DEC |
 | **KICK** | FREQ | DEPTH | RESO | PUNCH |
 
@@ -285,7 +286,7 @@ TUNE (master tuning ±50 cents) is in MENU > AUDIO.
 - **SAVE > PRESETS** (SAVE tapped twice): the browser. KNOB 1 the sound, KNOB 2 the engine, KNOB 3 marks a favourite,
   KNOB 4 the list (ALL, FAV, BASS, LEAD, PAD, PLUCK, KEYS, DRUM, FX, OTHER).
 - **EDIT held** (the EDIT layer): the white keys pick an engine, in the PRESETS order: F3 RACK, G3 STAB, A3 CMPLX,
-  B3 ANALOG, C4 LOFI, D4 KICK, E4 TDRUM, F4 DRUM, G4 NOISE, then A4 INIT, B4 CLEAN INIT (Phreak no longer offers FM6 and PHASE;
+  B3 METAL, C4 ANALOG, D4 LOFI, E4 KICK, F4 TDRUM, G4 DRUM, A4 NOISE, then B4 INIT, C5 CLEAN INIT (Phreak no longer offers FM6 and PHASE;
   old projects still play them). KNOB 1 ENG, KNOB 2
   the sound number, KNOB 3 FAV. On a DRUM / TDRUM track the black keys mute the kit's lanes.
 
@@ -308,6 +309,7 @@ A sound change keeps the track's steps. **SAVE held** undoes it (a kit too, with
 |---|---|
 | STAB | PHREAK, FACHWERK, DUB CHRD, METAL, KAPUTT |
 | CMPLX | RAW FM, SQR BASS, WEST FOLD, CHEBY, RING BELL, DETUNE |
+| METAL | COLD DUB, ANVIL, RAIL STAB, GLASS, GONG PAD, PIPE PLUCK, TUBE BASS, SCRAP |
 | KICK | BOOM, PUNCH, SUB, CLUB, DRIVE, TECHNO, RUMBLE, DUB |
 | TDRUM | TECHNO, HARD, DUB, TIGHT |
 
@@ -424,6 +426,25 @@ fractions) and OCT (note × 1/2, 1, 2, 4).
 | EDIT 3 / 4 | | Voice filter | As STAB, but one filter per voice; OFF in the factory sounds |
 
 The envelope's ENV → FILTER, the LFOs and the matrix's CUT move INDEX on CMPLX, not the filter.
+
+### METAL – bells, gongs, rails **Phreak 2**
+
+RACK's METAL machine as a synth for S1–S3: FM at a crooked frequency ratio and ring modulation, polyphonic.
+
+| Page | Knob | What |
+|---|---|---|
+| EDIT 1 | RATIO | The modulator's ratio (0.7 … 7.3): the metal's character |
+| EDIT 1 | FM | How bright the strike is (follows velocity) |
+| EDIT 1 | RING | Ring modulation: pulls the partials off the note |
+| EDIT 1 | F.DEC | How long the bright part rings (5 ms … 8 s) |
+| EDIT 2 | BASE | How much metal stays after it |
+| EDIT 2 | BODY | The plain note under it: more BODY = clearer pitch |
+| EDIT 2 | DRIVE | Distortion |
+| EDIT 2 | STRIKE | A short burst of noise at the start |
+| EDIT 3 / 4 | Filter | STAB's filter |
+
+**ENV** sets how long a note rings: DEC and REL about equal let it ring on after a short tap (100 ≈ 1.5 s, 110 ≈ 3 s,
+120 ≈ 6 s). The presets play single notes, only COLD DUB plays a MIN7 chord. Add chords with **CHRD** (SCL) or CHORD GEN.
 
 ### The voice filter (STAB, CMPLX) **Phreak**
 
@@ -874,7 +895,7 @@ Any key sets the root; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
 
 ### EDIT held
 
-F3 RACK · G3 STAB · A3 CMPLX · B3 ANALOG · C4 LOFI · D4 KICK · E4 TDRUM · F4 DRUM · G4 NOISE · A4 INIT · B4 CLEAN INIT;
+F3 RACK · G3 STAB · A3 CMPLX · B3 METAL · C4 ANALOG · D4 LOFI · E4 KICK · F4 TDRUM · G4 DRUM · A4 NOISE · B4 INIT · C5 CLEAN INIT;
 KNOB 1 ENG, KNOB 2 sound number, KNOB 3 FAV. Black keys (DRUM / TDRUM): lane mutes.
 
 ### SEQ held

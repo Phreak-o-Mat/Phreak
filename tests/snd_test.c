@@ -248,6 +248,41 @@ int main(void)
             for (i = 3; i < 8u; i++) { rack_lane[0][0][0] = (uint8_t)k; d = rk_lock_desc(t, 0, NSTEP, i); ok &= d && str_len(d->label) >= 2u && str_len(d->label) <= 5u; }
         check_sn("their knobs have names", ok);
     }
+    {   /* METAL as a synth (eng_metal.c): every preset, then knobs at random over the keyboard: sounds, stays bounded, ends */
+        int32_t o[2 * CTL], pk;
+        uint32_t b, silent = 0, hang = 0, loud = 0, j;
+        fresh_sn();
+        song.sel = 1;
+        song.master_q12 = MASTER_FULL;
+        ok = eng_allowed(ENGI_METAL);
+        song.sel = 0; ok &= !eng_allowed(ENGI_METAL); song.sel = 1;
+        srand(11);
+        for (j = 0; j < ENG_METAL.npresets + 150u; j++) {
+            uint32_t nn = j < ENG_METAL.npresets ? 45u : 24u + (uint32_t)rand() % 85u;
+            set_engine_of(&trk[1], ENGI_METAL);
+            apply_preset_to(&trk[1], j % ENG_METAL.npresets);
+            ok &= trk[1].p[P_CHRD] == METAL_PRESET_X[j % ENG_METAL.npresets].chrd - 1;
+            if (j >= ENG_METAL.npresets) {
+                for (i = 0; i < 8u; i++) trk[1].p[P_E0 + i] = (int16_t)(rand() & 1 ? rand() & 127 : rand() & 1 ? 127 : 0);
+                trk[1].p[VF_TYPE] = VF_OFF;
+                trk[1].p[P_ATK] = 0; trk[1].p[P_SUS] = 100;
+            }
+            trk[1].p[P_REL] = 10; trk[1].p[VF_REL] = 10; trk[1].p[P_DLY] = trk[1].p[P_REV] = trk[1].p[P_CHOR] = trk[1].p[P_DIST] = 0;
+            for (b = 0; b < 4u; b++) { events_block(CTL); mix_block(o, CTL); }
+            input_on(&trk[1], nn, 110);
+            for (b = 0, pk = 0; b < 400u; b++) {
+                if (b == 200u) input_off(&trk[1], nn);
+                events_block(CTL); memset(o, 0, sizeof o); mix_block(o, CTL);
+                for (i = 0; i < 2u * CTL; i++) pk = abs(o[i]) > pk ? abs(o[i]) : pk;
+            }
+            silent += pk < 300; loud += pk > 32767;
+            for (b = 0; b < 4000u; b++) { events_block(CTL); mix_block(o, CTL); }
+            for (i = 0; i < NVOICE; i++) hang += trk[1].v[i].active;
+        }
+        snprintf(w, sizeof w, "METAL on S1..S3 (not D1..D8): presets with their chords, 150 random ones: %u silent, %u over, %u hang", silent, loud, hang);
+        check_sn(w, ok && !silent && !loud && !hang);
+        song.sel = 0;
+    }
     printf(bad_sn ? "sound browser tests FAILED\n" : "sound browser tests passed\n");
     return bad_sn != 0;
 }

@@ -250,6 +250,7 @@ static uint32_t engine_icon(const char *name)
         {"FM6", ICON_MOD},                    /* (symbol_modular: six operators patched; a glyph of its own wanted) */
         {"STAB", ICON_PHASE},                 /* (phase modulation) */
         {"CMPLX", ICON_TRIO},                 /* (three oscillators) */
+        {"METAL", ICON_MOD},
         {"TDRUM", ICON_DRUM},
         {"KICK", ICON_DRUM},                  /* (Phreak: the dual-core kick) */
     };
