@@ -49,7 +49,7 @@ You need an FM-1, a USB-C **data** cable and a Phreak package (`phreak_<version>
 3. If the screen stays black once the installer is done, switch the FM-1 off and on again.
 4. To go back, install the official V15 or V16 file the same way.
 
-Phreak's package identity is `FM-1_939`. Projects are stored in Phreak's own format; Felucca does not read them.
+Phreak's package identity is `FM-1_9999`. Projects are stored in Phreak's own format; Felucca does not read them.
 
 **Flash chips:** newer FM-1 units have a different flash chip. Phreak saves on both the old (`856014`) and the new one
 (`B36014`); it is developed on a unit with the new one and has not been tried on an older unit yet. MENU > SYSTEM > ABOUT

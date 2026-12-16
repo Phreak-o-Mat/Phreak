@@ -49,7 +49,7 @@ static int ota_frame_get(const uint8_t **p, uint32_t *n)
 '''
 
 FIXTURE = r'''
-#define FELUCCA_ID "FM-1_939"
+#define FELUCCA_ID "FM-1_9999"
 @EDITOR_FIXTURE@
 static uint32_t dispatch_flash_hooks;
 static int ota_erase(uint32_t off) { (void)off; dispatch_flash_hooks++; return -1; }

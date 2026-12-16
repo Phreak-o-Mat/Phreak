@@ -39,7 +39,7 @@
 #define FELUCCA_UART 1           /* TRS MIDI IN on UART1 / PH8 */
 #endif
 #ifndef FELUCCA_ID
-#define FELUCCA_ID "FM-1_939"    /* (Phreak) package identity (build.py: the .fwsc marker string) */
+#define FELUCCA_ID "FM-1_9999"    /* (Phreak) package identity (build.py: the .fwsc marker string) */
 #endif
 #ifndef FELUCCA_USB_PRODUCT        /* (Phreak) the USB names (bsp/chip/usb.c): what the computer and a DAW show. "FM-1" stays in
                                   * it: installers look for it among the MIDI ports */

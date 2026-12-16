@@ -61,7 +61,7 @@ On Linux x86-64 the toolchain runs natively and Docker is not needed.
 (`~/.jieli/toolchain`, `~/fw-AC79_AIoT_SDK`).
 
 `./build.sh --release 1.8.1` makes a release build with the version string `v1.8.1` (the
-package identity is Phreak's own, `FM-1_939`, in every build); the package is `build/phreak_1.8.1.fwsc`, and
+package identity is Phreak's own, `FM-1_9999`, in every build); the package is `build/phreak_1.8.1.fwsc`, and
 `build/release-1.8.1/` holds what a release ships: the package, the app
 (`phreak_1.8.1-app.bin`), `SHA256SUMS`, the sample attribution, `LICENSE`, `LICENSING.md` and
 `LICENSES/` (the package contains Apache-2.0 SDK files, so the licence texts travel with it).
