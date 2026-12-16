@@ -41,6 +41,13 @@
 #ifndef FELUCCA_ID
 #define FELUCCA_ID "FM-1_939"    /* (Phreak) package identity (build.py: the .fwsc marker string) */
 #endif
+#ifndef FELUCCA_USB_PRODUCT        /* (Phreak) the USB names (bsp/chip/usb.c): what the computer and a DAW show. "FM-1" stays in
+                                  * it: installers look for it among the MIDI ports */
+#define FELUCCA_USB_PRODUCT "Phreak FM-1"
+#endif
+#ifndef FELUCCA_USB_MANUFACTURER
+#define FELUCCA_USB_MANUFACTURER "Phreak-o-Mat"
+#endif
 #ifndef FELUCCA_CPU2
 #define FELUCCA_CPU2 1           /* 1 (1.6.1): the second core is built in and renders some parts when MENU > SYSTEM >
                                   * 2ND CORE is ON (BETA; OFF by default: one core, as 1.6; bsp/chip/fm1_cpu1.h, fx.c

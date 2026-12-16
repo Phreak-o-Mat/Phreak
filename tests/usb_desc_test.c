@@ -216,6 +216,19 @@ int main(void)
            !T_CDC ? "not built" : T_ON ? "presented" : "left out", T_UAC, AUDIO_48K ? " (44.1 / 48 kHz)" : "",
            T_UAC ? (MIDI_LAST ? ", MIDI last" : AS_FIRST ? ", AS first" : ", MIDI first") : "", T_LAYOUT);
     check("GET_DESCRIPTOR device", get_desc(0x0100, &dev, &dev_len) && dev_len == 18 && dev[0] == 18 && dev[1] == 1);
+#ifdef FELUCCA_USB_PRODUCT                               /* (Phreak) the names the computer shows, felucca.c's */
+    {
+        static const char *const NAME[2] = {FELUCCA_USB_MANUFACTURER, FELUCCA_USB_PRODUCT};
+        uint32_t k, i, same;
+        for (k = 0; k < 2u; k++) {
+            uint32_t len = (uint32_t)strlen(NAME[k]);
+            same = (uint32_t)get_desc(0x0301u + k, &c, &n) && len <= 31u && n == 2u + 2u * len && c[0] == n && c[1] == 3;
+            for (i = 0; same && i < len; i++)
+                same = c[2 + 2 * i] == (uint8_t)NAME[k][i] && !c[3 + 2 * i];
+            check(NAME[k], (int)same);
+        }
+    }
+#endif
     check("GET_DESCRIPTOR configuration", get_desc(0x0200, &c, &n) && c[1] == 2);
 
     /* ---- the device ---- */

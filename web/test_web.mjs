@@ -1650,7 +1650,7 @@ class FakeFM1 {
       this.served++;
       if (this.served >= this.unplugAfter) { this.input.state = this.output.state = "disconnected"; return; }
       if (addr === 0xE0000000) setTimeout(() => this.boot("ota-FM-1_939", "Felucca Update"), 300);
-      else if (addr === 0xF0000000) setTimeout(() => this.boot("FM-1_939", "Felucca"), 300);
+      else if (addr === 0xF0000000) setTimeout(() => this.boot("FM-1_939", "Phreak FM-1"), 300);
       else this.next();
     }
   }

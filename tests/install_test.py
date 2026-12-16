@@ -126,7 +126,7 @@ class FakeFM1:
             if addr == I.FINISH_CHECK:
                 threading.Timer(0.05, self.boot, ("ota-FM-1_939", "Felucca Update")).start()
             elif addr == I.FINISH_WRITE:
-                threading.Timer(0.05, self.boot, (self.after_write, "Felucca")).start()
+                threading.Timer(0.05, self.boot, (self.after_write, "Phreak FM-1")).start()
             else:
                 self.next()
 
@@ -195,6 +195,10 @@ def installs():
     rc, out, err = cli([p, "--yes"], dev)
     ok(rc == 0 and dev.bad == 0 and dev.identity == "FM-1_939", "an FM-1 with the old identity FM-1_900 updates to FM-1_939")
 
+    dev = FakeFM1(image, identity="FM-1_939", name="Phreak FM-1")     # (and with its own USB name from v0.9.200)
+    rc, out, err = cli([p, "--yes"], dev)
+    ok(rc == 0 and dev.bad == 0 and dev.identity == "FM-1_939", "an FM-1 named Phreak FM-1 is found and updated")
+
     dev = FakeFM1(image, identity="ota-FM-1_939", name="Felucca Update")
     rc, out, err = cli([p, "--yes"], dev)
     ok(rc == 0 and dev.bad == 0 and dev.upgrades == 1 and "update mode" in out, "install: device already in update mode -> finishes the write")
@@ -225,7 +229,7 @@ def errors():
     rc, out, err = cli([p, "--yes"], FakeFM1(image, name="IAC Driver Bus 1"))
     ok(rc == 3 and "not found" in err and "IAC Driver" in err, "no FM-1 port -> exit 3, lists the MIDI inputs")
     dev = FakeFM1(image)
-    rc, out, err = cli([p, "--yes", "--port", "Felucca"], dev)
+    rc, out, err = cli([p, "--yes", "--port", "Phreak"], dev)
     ok(rc == 3 and dev.upgrades == 0, "--port that matches nothing -> exit 3")
     dev = FakeFM1(image, name="My Interface")
     rc, out, err = cli(["--info", "--port", "my int"], dev)

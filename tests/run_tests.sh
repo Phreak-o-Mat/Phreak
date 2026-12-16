@@ -254,6 +254,10 @@ EOF
         tests/usb_desc_test.c
     run "USB descriptors: CDC $t_cdc (presented $t_on), UAC $t_uac (48 kHz $t_48), layout $t_lay" "$OUT/usb_desc_test"
 done
+# (Phreak) the USB names of felucca.c
+$CC -DT_CDC=1 -DT_UAC=1 -DT_LAYOUT=0 -DT_ON=1 "-DFELUCCA_USB_PRODUCT=\"$(sed -n 's/^#define FELUCCA_USB_PRODUCT "\(.*\)"$/\1/p' firmware/src/felucca.c)\"" \
+    "-DFELUCCA_USB_MANUFACTURER=\"$(sed -n 's/^#define FELUCCA_USB_MANUFACTURER "\(.*\)"$/\1/p' firmware/src/felucca.c)\"" -o "$OUT/usb_desc_test" tests/usb_desc_test.c
+run "USB names" "$OUT/usb_desc_test"
 # FELUCCA_UAC_MIDI_LAST=0 (#67): 1.5.1 .. 1.8's layout, MIDI interface 1, the AC collection's audio streaming
 # interface first
 for v in 1.1.0.1.1 1.1.1.1.1 1.1.2.1.1 1.1.0.0.1 0.1.0.1.1 1.1.0.1.0 1.1.0.0.0; do
