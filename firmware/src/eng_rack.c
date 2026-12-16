@@ -63,6 +63,7 @@ static motion_store_t motion;                       /* (motion.c's) */
 static uint32_t rk_lkm[NTRK][NLANE];
 static uint8_t rk_lkv[NTRK][NLANE][RK_LEN];
 static uint8_t rk_armed[NTRK];
+static kick_part_t rk_kp[NTRK][NLANE];              /* a KICK lane's dynamics (DYN BASS GAIN, eng_kick.c kick_comp) */
 static struct {                                     /* live recording: the values turned, as they were (rk_ro_back) */
     uint32_t mask, ms;
     uint8_t trk, lane, v[RK_LEN];
@@ -537,7 +538,7 @@ static __attribute__((noinline)) void rack_voice(track_t *t, voice_t *v, int32_t
         return;
     if (n > CTL)
         n = CTL;
-    if (lv < 127) {                                      /* the lane's LEVEL (square law), as DRUM's */
+    if (lv < 127 && mc != RM_KICK) {                     /* the lane's LEVEL (square law), as DRUM's */
         int32_t gl = lv * lv * 2 + (lv * lv >> 6);
         ml.amp0 = (m->amp0 >> 4) * gl >> 11;
         ml.amp1 = (m->amp1 >> 4) * gl >> 11;
@@ -552,8 +553,12 @@ static __attribute__((noinline)) void rack_voice(track_t *t, voice_t *v, int32_t
         int16_t sus = t->p[P_SUS];
         rack_kick_e(l, L->st, e);
         t->p[P_SUS] = 127;                               /* (the track's ADSR: none on a lane, its ENV is its own) */
-        kick_render_e(t, v, out, n, &ml, e, 100);
+        memset(y, 0, sizeof y);
+        kick_render_e(t, v, y, n, m, e, 100);
         t->p[P_SUS] = sus;
+        kick_comp(&rk_kp[rack_ti(t)][lane], e, y, 0, n);   /* DYN BASS GAIN, then the lane's LEVEL: it does not drive them */
+        for (i = 0; i < n; i++)
+            out[i] += lv < 127 ? mulq15(y[i], lv * lv * 2 + (lv * lv >> 6)) : y[i];
         return;
     }
     if (mc == RM_KICK2) {

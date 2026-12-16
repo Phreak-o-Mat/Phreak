@@ -59,9 +59,9 @@ preset/KICK/04_DRIVE de602ceb5fc7fdc4
 preset/KICK/05_TECHNO 16e6d0d2b05615c8
 preset/KICK/06_RUMBLE a90dd851b4dc51fc
 preset/KICK/07_DUB 07de6771d805ddac
-preset/RACK/00_RACK_KIT d1bc0d65d9cfe7d4
-preset/RACK/01_DUB_KIT 349d21818ae43b54
-preset/RACK/02_HARD_KIT e8e7624154a8731c
+preset/RACK/00_RACK_KIT d884ec0ee01a1b00
+preset/RACK/01_DUB_KIT 13bf19f585d28e7c
+preset/RACK/02_HARD_KIT 3d5912fd9f740710
 drums/drum_gm_kit a88dcac7803e88d4
 drums/kit_80 e3de7e091a481244
 drums/kit_10 0cd4e95937dc519c

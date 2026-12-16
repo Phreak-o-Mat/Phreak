@@ -20,7 +20,7 @@ FUNCS = ["analog_render", "phase_render", "phase_render_f", "lofi_render",
          "dv_rim_run", "dv_bell_run", "dv_cym_run", "dv_out", "dv_metal_mix",
          "slicer_track",
          "stab_render", "cmplx_render",                     # STAB, CMPLX (eng_stab.c, eng_cmplx.c); TDRUM is drum_render
-         "kick_render_e", "kick_post",                      # KICK (eng_kick.c): its voice (Phreak: kick_render_e, RACK's KICK lanes too), its part's dynamics
+         "kick_render_e", "kick_comp",                      # KICK (eng_kick.c): its voice (Phreak: kick_render_e, RACK's KICK lanes too), its part's dynamics
          "rack_render", "rack_voice", "rack_post", "k2_render",   # Phreak: RACK (eng_rack.c): a lane (rack_render: straight or
                                                             # through rack_post's FILTER / PAN / sends), its voice (the drums' dv_*_run apart), KICK2
          "vf_run",                                          # the filter's samples (vfilt.c): CMPLX a voice, STAB a part (+ its side)

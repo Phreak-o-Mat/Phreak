@@ -492,6 +492,8 @@ key on a RACK track selects its lane. Knobs, MIDI CC and the editor always move 
 | LANES / LANES 2 | LEVEL per lane | as DRUM |
 
 - Each lane plays one voice; all 8 lanes ring together. HAT C chokes HAT O.
+- **KICK** has the KICK engine's compressor too, one per lane: DYN, BASS, GAIN on MORE 2. The lane's LEVEL comes after it
+  and does not change the sound.
 - **DUCK** (KICK, KICK2): pulls the other parts down at each hit of that lane (back in ~290 ms).
 - Lane mutes: hold EDIT, black keys 1–8 (as DRUM).
 - Presets: RACK KIT, DUB KIT, HARD KIT, all **dry** (DLY, REV, DIST, CHO at 0); add effects yourself on MIX and FX. A kit

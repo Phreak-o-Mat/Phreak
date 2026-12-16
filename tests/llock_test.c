@@ -124,7 +124,7 @@ int main(void)
                  seen[0] == 11u && seen[1] == 11u && seen[2] == 11u && seen[3] == 12u);
     }
     {   /* locked to X = the sound set to X, bit for bit, every kind of value */
-        static const uint8_t V[][3] = {{0, 2, 30}, {0, 4, 90}, {0, RKK_CLICK, 100}, {0, 5, 110}, {3, 1, 90}, {3, 2, 20}, {1, 5, 90},
+        static const uint8_t V[][3] = {{0, 2, 30}, {0, 17, 0}, {0, 18, 120}, {0, 19, 100}, {0, 4, 90}, {0, RKK_CLICK, 100}, {0, 5, 110}, {3, 1, 90}, {3, 2, 20}, {1, 5, 90},
                                        {3, RK_FTYPE, 5}, {1, RK_PAN, 20}, {1, RK_LEVEL, 40}, {4, RK_ADEC, 30}, {4, RK_ATK, 60}, {1, 0, RM_BELL},
                                        {6, 3, 120}};
         uint32_t n = 0, diff = 0;
@@ -137,7 +137,7 @@ int main(void)
                 fresh_ll();
                 for (i = 0; i < NVOICE; i++) memset(&t->v[i], 0, sizeof t->v[i]);
                 memset(ENG_MEM(0), 0, sizeof(drum_lane_t) * DV_NLANE);
-                memset(rk_fst, 0, sizeof rk_fst); memset(rk_fenv, 0, sizeof rk_fenv);
+                memset(rk_fst, 0, sizeof rk_fst); memset(rk_kp, 0, sizeof rk_kp); memset(rk_fenv, 0, sizeof rk_fenv);
                 vage = 0; t->rr = 0;
                 for (i = 0; i < 16u; i += 4u) grid_hit(t, i, l, 1);
                 if (pass == 1u) { if (V[k][1] == RK_LEVEL) t->p[P_LN0 + l] = V[k][2]; else rack_lane[0][l][V[k][1]] = V[k][2]; }

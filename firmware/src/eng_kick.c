@@ -206,17 +206,14 @@ static void kick_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
  * an automatic attack ~0.3 ms and release ~60 ms; the gain once a block, ramped), GAIN's make-up, DYN's blend, the
  * limiter (a soft knee) */
 #define KICK_THR 5000
-static __attribute__((noinline)) uint32_t kick_post(track_t *t, int32_t *out, int32_t *side, uint32_t n)
+/* kp: its state (KICK: the part's; Phreak 2, a RACK's KICK: its lane's, eng_rack.c), e: the 16 EDIT values */
+static __attribute__((noinline)) void kick_comp(kick_part_t *kp, const int16_t *e, int32_t *out, int32_t *side, uint32_t n)
 {
-    kick_part_t *kp = kick_part_of(t);
-    const int16_t *p = t->p;
-    int32_t b = p[P_E9], fc = 20 + b * b * b / 3952;    /* BASS: 20 .. 530 Hz (127^3 / 510 = 3952) */
+    int32_t b = e[9], fc = 20 + b * b * b / 3952;    /* BASS: 20 .. 530 Hz (127^3 / 510 = 3952) */
     int32_t c = fc * 4669 / 1000;                        /* 2 pi fc / FS, Q15 */
-    int32_t dyn = p[P_E8] * 258, mk = 256 + p[P_E10] * p[P_E10] * 1792 / (127 * 127);   /* DYN Q15, GAIN Q8 (1 .. 8x) */
+    int32_t dyn = e[8] * 258, mk = 256 + e[10] * e[10] * 1792 / (127 * 127);   /* DYN Q15, GAIN Q8 (1 .. 8x) */
     int32_t lp, det, g0, g1, gd;
     uint32_t i;
-    if (!kp)
-        return 0;
     lp = kp->lp;
     det = kp->det;
     for (i = 0; i < n; i++) {                            /* the detector */
@@ -248,6 +245,12 @@ static __attribute__((noinline)) uint32_t kick_post(track_t *t, int32_t *out, in
             side[i] = soft_knee(x + mulq15(w - x, dyn), 22000);
         }
     }
+}
+static uint32_t kick_post(track_t *t, int32_t *out, int32_t *side, uint32_t n)
+{
+    kick_part_t *kp = kick_part_of(t);
+    if (kp)
+        kick_comp(kp, t->p + P_E0, out, side, n);
     return 0;
 }
 

@@ -503,6 +503,8 @@ diese Lane.
 | LANES / LANES 2 | LEVEL je Lane | wie bei DRUM |
 
 - Jede Lane spielt einstimmig; alle 8 Lanes klingen gleichzeitig. HAT C würgt HAT O ab.
+- **KICK** hat auch den Kompressor der KICK-Engine, je Lane einen eigenen: DYN, BASS, GAIN auf MORE 2. Der LEVEL der Lane kommt
+  danach und ändert den Klang nicht.
 - **DUCK** (KICK, KICK2): drückt die anderen Parts bei jedem Schlag dieser Lane herunter (Rückkehr ~290 ms).
 - Lane-Mutes: EDIT halten, schwarze Tasten 1–8 (wie bei DRUM).
 - Presets: RACK KIT, DUB KIT, HARD KIT – alle **trocken** (DLY, REV, DIST, CHO auf 0); Effekte drehst du selbst auf MIX und FX

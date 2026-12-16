@@ -29,7 +29,7 @@ rack_render 33
 rack_voice 364
 rack_post 25
 k2_render 86
-kick_post 123
+kick_comp 123
 vf_run 170
 fm1_alnk0_irq 5549
 fm1_timer5_irq 15510

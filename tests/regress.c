@@ -179,6 +179,18 @@ static void job_preset(const job_t *j)
     track_t *t = &trk[0];
     host_tracks_init();
     host_preset(t, j->e, j->pi);
+    if (j->e == ENGI_RACK) {                   /* a kit: all 8 drum tracks (the phrase plays D6 and D8 only) */
+        uint32_t i;
+        for (i = 0; i < NLANE; i++) {
+            input_on(t, DRUM_LANE_NOTE[i], 110);
+            run_to(at(0.20 * (i + 1)));
+            input_off(t, DRUM_LANE_NOTE[i]);
+        }
+        rel_at = fpos;
+        dc_end = fpos + FS / 2u;
+        finish();
+        return;
+    }
     phrase(t, 60);
 }
 
