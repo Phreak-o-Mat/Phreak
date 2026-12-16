@@ -592,8 +592,9 @@ static __attribute__((noinline)) void rack_voice(track_t *t, voice_t *v, int32_t
         kick_render_e(t, v, y, n, m, e, 100);
         t->p[P_SUS] = sus;
         kick_comp(&rk_kp[rack_ti(t)][lane], e, y, 0, n);   /* DYN BASS GAIN, then the lane's LEVEL: it does not drive them */
+        lv = lv < 127 ? lv * lv * 2 + (lv * lv >> 6) : 32768;   /* (32768: as it is; one loop for both) */
         for (i = 0; i < n; i++)
-            out[i] += lv < 127 ? mulq15(y[i], lv * lv * 2 + (lv * lv >> 6)) : y[i];
+            out[i] += mulq15(y[i], lv);
         return;
     }
     if (mc == RM_KICK2) {
