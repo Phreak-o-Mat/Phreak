@@ -46,17 +46,22 @@ Display erscheinen.
 
 | Funktion | Wo | Kurz |
 |---|---|---|
+| **Elf Spuren** | ALGORITHM | Acht Drum-Spuren (D1–D8) und drei Synth-Spuren (S1–S3) |
+| **RACK**, das Drum-Rack | D1–D8 | 19 Machines, 88 Sounds, fünf trockene Kits und eigene; Filter, Hüllkurve und Mix je Drum-Spur |
+| **LENGTH** und **Locks** je Drum-Spur | SEQ | Eigene Länge, Teilung, Verschiebung und Wahrscheinlichkeit; Parameter-Locks auf jeder Seite |
 | **STAB**-Engine | EDIT | Phasenmodulation, Wavefolder, Ringmodulation, Drive und resonantes Filter mit eigener Hüllkurve: Stabs und Dub-Chords |
 | **CMPLX**-Engine | EDIT | Roher Komplex-Oszillator (drei Oszillatoren, Fold, Ring) mit optionalem Filter |
+| **METAL**-Engine | EDIT | Glocken, Gongs, Schienen: FM mit krummem Verhältnis und Ringmodulation, lange Ausklänge |
 | **KICK**-Engine | EDIT | Resonator-Kick mit Pitch-Hüllkurve, Sättigung, Dynamikstufe und Sidechain (DUCK) |
-| **Voice-Filter** | EDIT 3 / EDIT 4 bei STAB und CMPLX | LP24, LP12, LP6, BP, HP mit eigener AD-R-Hüllkurve |
+| **Voice-Filter** | EDIT 3 / EDIT 4 bei STAB, CMPLX und METAL | LP24, LP12, LP6, BP, HP mit eigener AD-R-Hüllkurve |
 | **Drei LFOs** | LFO | LFO 2 und LFO 3 neben LFO 1, jeweils mit Sync, Trigger, One-Shot, Fade und Stufen |
 | **Akkorde mit sechs Tönen** | SCL > CHORD | Chord Keys mit bis zu sechs Tönen (Nonen, Undezimen, 6/9, maj7#11) |
 | **CHORD 2: DTUNE** | SCL > CHORD 2 | Verstimmt die Akkordtöne gegeneinander |
-| **CHORD GEN** | SEQ > CHORD GEN 1–3 | Akkord-Sequencer auf jeder Spur: Dichte, Déjà-vu, Lock, Voice Leading |
+| **Turbo** | OCT− halten + KNOB 1–4 | Der ganze Regelweg in 16 Rasten |
+| **CHORD GEN** | SEQ > CHORD GEN 1–3 | Akkord-Sequencer auf jeder Synth-Spur: Dichte, Déjà-vu, Lock, Voice Leading |
 | **Dub Delay** | GLO > DLY 2 | Ping-Pong, Lowcut und Sättigung im Feedback, Band-Leiern, Feedback bis zur Eigenschwingung |
 | **Größerer Hall** | GLO > REVERB / REVERB 2 | LEVEL bis 2×, Pre-Delay, MOD, FREEZE |
-| **DUCK** | KICK > EDIT 4 | Die Kick drückt alle anderen Spuren und die Effekt-Returns |
+| **DUCK** | KICK > EDIT 4, auf einer D-Spur MORE 3 | Die Kick drückt alle anderen Spuren und die Effekt-Returns |
 | **Stimmenpriorität** | – | Eine losgelassene Drum-Stimme wird nicht mehr zuerst gestohlen (der Kick-Ausklang bleibt) |
 | **MIDI CC rein und raus** | – | Feste CC-Belegung für fast alles; Regler und Mutes senden ihre CC ([MIDI_CC.md](../MIDI_CC.md)) |
 | **Startanimation** | – | Jede Taste überspringt sie; MENU > DISPLAY > ANIM OFF zeigt nur das Standbild |
@@ -127,7 +132,7 @@ außer MENU > SYSTEM > RESTORE LAST steht auf OFF.
 |---|---|
 | **MASTER** | Lautstärke |
 | **SELECT** | Tempo (BPM). Mit MENU > CONTROL > BPM LOCK ON nur bei gehaltenem GLO. MENU > CONTROL > SELECT macht daraus wahlweise PAGE (blättert die Seiten), MODW (Modwheel) oder VEL (Anschlagstärke der Tasten) |
-| **ALGORITHM** | Wählt die Spur T1–T4, auf jeder Seite |
+| **ALGORITHM** | Wählt die Spur D1–D8, S1–S3, auf jeder Seite |
 | **PRESETS** | Der Sound der Spur (auf HOME und SAVE > PRESETS); auf anderen Seiten bewegt er Cursor und Listen |
 | **KNOB 1–4** | Die vier Spalten der angezeigten Seite |
 
@@ -160,10 +165,13 @@ sie Noten ein; auf einer Drum-Spur sind sie ein Step-Raster.
 
 ## 4. Grundprinzip: Spuren, Seiten, Layer
 
-### Vier Spuren
+### Elf Spuren
 
-Phreak hat vier Spuren, **T1–T4**. Jede hat ihre eigene Engine, ihren Sound, ihre Sequenz (bis 64 Steps),
-Effekt-Sends, LFOs, Arpeggiator und CHORD GEN. **ALGORITHM** wählt die Spur, die du siehst und spielst. Alle Spuren
+Phreak hat acht Drum-Spuren, **D1–D8** (das Drum-Rack), und drei Synth-Spuren, **S1–S3**. Jede Synth-Spur hat ihre eigene
+Engine, ihren Sound, ihre Sequenz (bis 64 Steps), Effekt-Sends, LFOs, Arpeggiator und CHORD GEN; jede Drum-Spur hat ihre
+eigene Machine, Filter, Hüllkurve, Mix und Länge. **ALGORITHM** wählt die Spur, die du siehst und spielst. Intern sind die
+acht Drum-Spuren ein Teil: Wo im Menü, bei MIDI, in den Layern GLO und FX oder in diesem Handbuch **T1–T4** steht, ist T1
+das ganze Schlagzeug, T2–T4 sind S1–S3. Alle Spuren
 teilen sich **12 Stimmen**; bei dicken Akkorden auf mehreren Spuren werden die ältesten Noten übernommen.
 
 ### Seiten und Familien
@@ -244,8 +252,8 @@ LEVELS die Lautstärken von T1–T4):
 | TDRUM | BD DEC | BD ATK | CH DEC | OH DEC |
 | **KICK** | FREQ | DEPTH | RESO | PUNCH |
 
-**Phreak 2: elf Spuren (im Aufbau).** Liegt auf Spur 1 ein RACK, zeigt Phreak elf Spuren: **D1–D8** sind die acht
-Lanes des RACK, **S1–S3** die Spuren 2–4. ALGORITHM geht durch alle elf (die Seite bleibt), das Kästchen oben links
+**Die elf Spuren.** **D1–D8** sind die acht Lanes des RACK, **S1–S3** die Spuren 2–4. (Nur ein altes Projekt ohne RACK
+auf Spur 1 zeigt vier Spuren, T1–T4.) ALGORITHM geht durch alle elf (die Seite bleibt), das Kästchen oben links
 zeigt D1…D8 / S1…S3. Auf einer D-Spur heißen die EDIT-Seiten SOUND (MCHN, TUNE, DECAY, TONE), MORE (die vier Regler
 der Machine; KICK hat alle Regler der KICK-Engine: SOUND MCHN FREQ DEPTH P.DEC, MORE RESO PUNCH CHAR RIPPLE, MORE 2
 CLICK DYN BASS GAIN, MORE 3 VEL TRACK DUCK D.REL), **ENV** zeigt auf einer D-Spur die Lautstärke-Hüllkurve dieses
@@ -904,13 +912,13 @@ aus; FX + OCT− schaltet alle aus.
 
 | Bedienung | Funktion |
 |---|---|
-| Schwarze Tasten 1–4 (F#3, G#3, A#3, C#4) | Mute T1–T4 (rastet; leuchtet = spielt) |
-| F3, G3, A3, B3 | Solo T1–T4, solange gehalten |
+| Schwarze Tasten 1–11 | Mute D1–D8, S1–S3 (rastet; leuchtet = spielt) |
+| F3, G3, A3, B3 | Solo alle Drums, S1, S2, S3, solange gehalten |
 | C4 | Alle Mutes aus |
 | D4 | MIDI LEARN an / aus |
 | E4 | FILL, solange gehalten |
 | F4 | TAP-Tempo |
-| KNOB 1–4 | Lautstärke T1–T4 |
+| KNOB 1–4 | Lautstärke alle Drums, S1, S2, S3 |
 | PLAY | Von vorne starten |
 | SELECT | Tempo (auch mit BPM LOCK) |
 
@@ -921,7 +929,8 @@ Jede Taste setzt den Grundton; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
 ### EDIT halten
 
 F3 RACK · G3 STAB · A3 CMPLX · B3 METAL · C4 ANALOG · D4 LOFI · E4 KICK · F4 TDRUM · G4 DRUM · A4 NOISE · B4 INIT · C5 CLEAN INIT;
-KNOB 1 ENG, KNOB 2 Sound-Nummer, KNOB 3 FAV. Schwarze Tasten (DRUM / TDRUM): Lane-Mutes.
+KNOB 1 ENG, KNOB 2 Sound-Nummer, KNOB 3 FAV. D1–D8 laden nur RACK; RACK, TDRUM und DRUM laden nicht auf S1–S3.
+Schwarze Tasten (auf einer Drum-Spur): Lane-Mutes.
 
 ### SEQ halten
 

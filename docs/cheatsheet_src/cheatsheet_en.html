@@ -13,7 +13,8 @@ header { display: flex; align-items: baseline; justify-content: space-between; b
 header h1 { font-size: 19pt; font-weight: 900; font-style: italic; letter-spacing: -0.5pt; margin: 0; }
 header h1 span { color: #0a7d6a; }
 header .sub { font-size: 8pt; color: #555; }
-.grid { column-count: 4; column-gap: 3.2mm; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 3.2mm; }
+.col { min-width: 0; }
 section { break-inside: avoid; border: 0.6pt solid #c9ccd3; border-radius: 1.6mm; padding: 1.5mm 2mm 1.6mm;
           margin: 0 0 2.4mm; }
 h2 { font-size: 9pt; font-weight: 800; margin: 0 0 1mm; text-transform: uppercase; letter-spacing: 0.3pt;
@@ -40,47 +41,90 @@ footer { position: fixed; bottom: 0; left: 0; right: 0; font-size: 6.2pt; color:
 
 <div class="grid">
 
+<div class="col">
 <section>
 <h2>Basics</h2>
 <table>
-<tr><td class="k"><span class="kc">ALGORITHM</span></td><td>Track T1–T4</td></tr>
+<tr><td class="k"><span class="kc">ALGORITHM</span></td><td>Track D1–D8 (drums), S1–S3 (synths)</td></tr>
 <tr><td class="k"><span class="kc">PRESETS</span></td><td>Sound (HOME) · cursor / list elsewhere</td></tr>
-<tr><td class="k"><span class="kc">SELECT</span></td><td>Tempo (with BPM LOCK: GLO + SELECT)</td></tr>
+<tr><td class="k"><span class="kc">OCT−</span>+<span class="kc">PRESETS</span></td><td><span class="ph">Drum kit</span> (OCT− held)</td></tr>
 <tr><td class="k"><span class="kc">K1–4</span></td><td>The page's four columns</td></tr>
+<tr><td class="k"><span class="kc">OCT−</span>+<span class="kc">K1–4</span></td><td><span class="ph">Turbo</span>: the whole range in 16 clicks</td></tr>
+<tr><td class="k"><span class="kc">SELECT</span></td><td>Tempo (with BPM LOCK: GLO + SELECT)</td></tr>
 <tr><td class="k">Page button</td><td>Tap: its page · again: next page</td></tr>
 <tr><td class="k">Double tap</td><td>Layer stays open · tap closes</td></tr>
 <tr><td class="k"><span class="kc">OCT−</span>+<span class="kc">OCT+</span></td><td>Octave reset</td></tr>
 <tr><td class="k">Action pages</td><td>Knob right: pick · <span class="kc">OCT+</span> do · <span class="kc">OCT−</span> back</td></tr>
 <tr><td class="k"><span class="kc">SAVE</span> held</td><td>Undo (again: redo)</td></tr>
 <tr><td class="k"><span class="kc">HOME</span> held</td><td>Menu: ALGORITHM tab · PRESETS row · OCT± value</td></tr>
-<tr><td class="k"><span class="kc">HOME</span> on HOME</td><td>MIXER → CLOCK (BPM, SWING, CLK)</td></tr>
-<tr><td class="k"><span class="kc">PLAY</span></td><td>Start / stop · GLO + PLAY: restart</td></tr>
-<tr><td class="k"><span class="kc">REC</span></td><td>Arm track (live) · on STEP: step record</td></tr>
+<tr><td class="k"><span class="kc">HOME</span> on HOME</td><td>MIXER → CLOCK</td></tr>
+<tr><td class="k"><span class="kc">REC</span></td><td>Live record · on STEP (roll): step record</td></tr>
 </table>
 </section>
 
 <section>
-<h2>Pages (tap again: next)</h2>
+<h2>MIDI CC</h2>
 <table>
-<tr><td class="k">FX</td><td>FX sends · SLICER · INSERT · INSERT 2</td></tr>
-<tr><td class="k">SCL</td><td>SCL · CHORD · <span class="ph">CHORD 2</span> (DTUNE)</td></tr>
-<tr><td class="k">ENV</td><td>ENV · ENV DEST</td></tr>
-<tr><td class="k">LFO</td><td>LFO 1 (B C FIX) · <span class="ph">LFO 2, LFO 3</span> (B C) · MOD</td></tr>
-<tr><td class="k">EDIT</td><td>EDIT 1–4 · FILTER / LANES / OPERATOR · VOICE 1–3</td></tr>
-<tr><td class="k">GLO</td><td>DLY · <span class="ph">DLY 2</span> · REVERB · <span class="ph">REVERB 2</span> · CHORUS</td></tr>
-<tr><td class="k">SAVE</td><td>USER · PRESETS · PHRASES · PROJECT · TOOLS</td></tr>
-<tr><td class="k">ARP</td><td>ARP · ARP 2</td></tr>
-<tr><td class="k">SEQ</td><td>STEP · DETAIL · AUTOMATION · <span class="ph">CHORD GEN 1–3</span></td></tr>
+<tr><td class="k">Channels</td><td>Drums 1 · S1–S3: 2–4</td></tr>
+<tr><td class="k">74 / 71</td><td>Cutoff / resonance</td></tr>
+<tr><td class="k">13 · 7 · 10</td><td>Mute · level · pan</td></tr>
+<tr><td class="k">16–31</td><td>EDIT 1–16</td></tr>
+<tr><td class="k">73 75 70 72</td><td>ATK DEC SUS REL</td></tr>
+<tr><td class="k">12 93 94 91</td><td>Sends DIST CHO DLY REV</td></tr>
+<tr><td class="k">106–118</td><td>CHORD GEN (115 ROLL)</td></tr>
+<tr><td class="k">D track</td><td>16–19 SOUND · 20–23 MORE · 24–27 FILTER · 28–31 MIX · 40–47 KICK MORE 2, 3 · 48–50 ENV</td></tr>
+<tr><td class="k">GLO + D4</td><td>MIDI LEARN</td></tr>
+</table>
+</section>
+</div>
+
+<div class="col">
+<section>
+<h2><span class="ph">Drum tracks</span> D1–D8</h2>
+<table>
+<tr><td class="k">EDIT</td><td>SOUND · MORE (KICK: 2, 3) · FILTER · MIX</td></tr>
+<tr><td class="k">ENV</td><td>ATK HOLD DEC of this sound</td></tr>
+<tr><td class="k">SEQ</td><td>STEP · <span class="ph">LENGTH</span> · DETAIL · AUTOMATION</td></tr>
+<tr><td class="k">FX</td><td>DIST CHO: all drums · DLY REV: this track</td></tr>
+<tr><td class="k">Black 1–8</td><td>Play + select D1–D8 · 9–11 jump to S1–S3</td></tr>
+<tr><td class="k">Machines</td><td>KICK KICK2 KICK3 808 TOM FOLD · SNARE SNAR2 CLAP · HAT C HAT O CYM CRUSH · RIM METAL BELL CONGA CLAVE STRNG</td></tr>
+<tr><td class="k">Kits (dry)</td><td>RACK · DUB · HARD · STEEL · CRUSH · your own: SAVE &gt; USER on a D track</td></tr>
 </table>
 </section>
 
+<section>
+<h2>Pages S1–S3 + effects</h2>
+<table>
+<tr><td class="k">FX</td><td>FX sends · SLICER · INSERT · INSERT 2</td></tr>
+<tr><td class="k">SCL</td><td>SCL · CHORD · CHORD 2 (DTUNE)</td></tr>
+<tr><td class="k">ENV</td><td>ENV · ENV DEST</td></tr>
+<tr><td class="k">LFO</td><td>LFO 1 (B C FIX) · LFO 2, LFO 3 (B C) · MOD</td></tr>
+<tr><td class="k">EDIT</td><td>EDIT 1–4 · VOICE 1–3</td></tr>
+<tr><td class="k">GLO</td><td>DLY · DLY 2 · REVERB · REVERB 2 · CHORUS</td></tr>
+<tr><td class="k">SAVE</td><td>USER · PRESETS · PHRASES · PROJECT · TOOLS</td></tr>
+<tr><td class="k">ARP</td><td>ARP · ARP 2</td></tr>
+<tr><td class="k">SEQ</td><td>STEP · DETAIL · AUTOMATION · CHORD GEN 1–3</td></tr>
+</table>
+</section>
+
+<section>
+<h2>Save</h2>
+<table>
+<tr><td class="k">Project</td><td>SAVE → PROJECT · K1 slot A–H · K4 SAVE right · OCT+</td></tr>
+<tr><td class="k">Sound / kit</td><td>SAVE, OCT+, OCT+ (48 USER slots)</td></tr>
+<tr><td class="k">Rename</td><td>EDIT on USER / PROJECT</td></tr>
+</table>
+</section>
+</div>
+
+<div class="col">
 <section>
 <h2>Hold layers</h2>
 <table>
-<tr><td class="k"><span class="kc">FX</span></td><td>Perform effects · black 1–4 mute while held · K: FILTER CRUSH THROW DEPTH</td></tr>
-<tr><td class="k"><span class="kc">GLO</span></td><td>Black 1–4 mute · F3–B3 solo · C4 unmute all · D4 MIDI LEARN · E4 FILL · F4 TAP · K: levels T1–T4</td></tr>
+<tr><td class="k"><span class="kc">GLO</span></td><td><span class="ph">Black 1–11 mute D1–D8, S1–S3</span> · F3 solo all drums · G3 A3 B3 solo S1 S2 S3 · C4 unmute all · D4 MIDI LEARN · E4 FILL · F4 TAP · PLAY restart · K: levels drums S1 S2 S3</td></tr>
+<tr><td class="k"><span class="kc">FX</span></td><td>Perform effects · black 1–4 mute drums S1 S2 S3 while held · K: FILTER CRUSH THROW DEPTH</td></tr>
 <tr><td class="k"><span class="kc">SCL</span></td><td>Key = root · K: ROOT SCL CHRD VOIC</td></tr>
-<tr><td class="k"><span class="kc">EDIT</span></td><td>F3–D4 ANALOG FM6 PHASE LOFI NOISE DRUM · E4 INIT · F4 CLEAN · <span class="ph">G4 STAB · A4 CMPLX · B4 TDRUM · C5 KICK</span> · K1 ENG K2 No. K3 FAV</td></tr>
+<tr><td class="k"><span class="kc">EDIT</span></td><td>S1–S3: G3 STAB · A3 CMPLX · B3 METAL · C4 ANALOG · D4 LOFI · E4 KICK · A4 NOISE · B4 INIT · C5 CLEAN · K1 ENG K2 No. K3 FAV</td></tr>
 <tr><td class="k"><span class="kc">SEQ</span></td><td>Tools · K: LEN DIV SWING GATE</td></tr>
 <tr><td class="k"><span class="kc">REC</span></td><td>F3 CLEAR · G3 CLICK · A3 COUNT-IN · B3 CLICK LEVEL</td></tr>
 <tr><td class="k"><span class="kc">LFO</span></td><td>Knob changes are temporary · OCT+ keeps</td></tr>
@@ -103,6 +147,18 @@ footer { position: fixed; bottom: 0; left: 0; right: 0; font-size: 6.2pt; color:
 </section>
 
 <section>
+<h2>Filter, duck, dub</h2>
+<table>
+<tr><td class="k">Filter</td><td>STAB CMPLX METAL: EDIT 3 TYPE CUTOFF RESO DRIVE · EDIT 4 ENV ATK DEC REL</td></tr>
+<tr><td class="k">DUCK</td><td>Sidechain · KICK on S: EDIT 4 · on D: MORE 3</td></tr>
+<tr><td class="k">DLY 2</td><td>MODE LOCUT SAT WOW · FDBK &gt;100 runs away</td></tr>
+<tr><td class="k">REVERB 2</td><td>PRE · MOD · FREEZE</td></tr>
+</table>
+</section>
+</div>
+
+<div class="col">
+<section>
 <h2>SEQ held: tools</h2>
 <div class="keys">
 <b>F3</b><span>CLEAR</span><b>G4</b><span>Lane CLEAR</span>
@@ -113,17 +169,18 @@ footer { position: fixed; bottom: 0; left: 0; right: 0; font-size: 6.2pt; color:
 <b>D4</b><span>COOK</span><b>E5</b><span>HALF</span>
 <b>E4</b><span>BEAT (drum)</span><b>F4</b><span>EUCLID</span>
 </div>
-<div class="note">EUCLID: K1–3 HITS STEPS ROTATE, OCT+ apply · black 1–8: lane</div>
+<div class="note">EUCLID: K1–3 HITS STEPS ROTATE, OCT+ apply · black 1–8: drum track · S1–S3: G4 / A4 CHORDS &lt; &gt;</div>
 </section>
 
 <section>
 <h2>Sequencer</h2>
 <table>
-<tr><td class="k">STEP roll</td><td>K1 step · K2 note · K3 length/time · K4 ACC/SLD · EDIT clears</td></tr>
-<tr><td class="k">STEP grid</td><td>White = steps · black 1–8 lane · black 9 ACC · 10/11 page</td></tr>
-<tr><td class="k">Step rec</td><td>STEP, stopped, REC · keys write · release = next</td></tr>
+<tr><td class="k">Grid (D)</td><td>White = steps · black 1–8 track · 9 ACC · 10/11 page</td></tr>
+<tr><td class="k">Roll (S)</td><td>K1 step · K2 note · K3 length/time · K4 ACC/SLD · EDIT clears</td></tr>
+<tr><td class="k"><span class="ph">LENGTH</span> (D)</td><td>LEN DIV SHIFT CHANCE of this drum track alone</td></tr>
+<tr><td class="k">Step rec</td><td>Roll, stopped, REC · keys write · release = next</td></tr>
 <tr><td class="k">Live rec</td><td>REC on any other page · knobs record too</td></tr>
-<tr><td class="k">Lock</td><td>Hold step + turn knob · EDIT clears locks</td></tr>
+<tr><td class="k">Lock</td><td>Show the page to lock, then STEP: hold step + turn knob · EDIT clears</td></tr>
 <tr><td class="k">Nudge</td><td>Hold step + PRESETS (QUANTIZE OFF)</td></tr>
 <tr><td class="k">DETAIL</td><td>CHANCE (…1:2–4:4, FILL) · RATCH · NUDGE · VEL</td></tr>
 <tr><td class="k">AUTOMATION</td><td>K1 row K2 step K3 param K4 value · OCT+ LOCK↔AUTO</td></tr>
@@ -131,7 +188,7 @@ footer { position: fixed; bottom: 0; left: 0; right: 0; font-size: 6.2pt; color:
 </section>
 
 <section>
-<h2><span class="ph">CHORD GEN</span> (SEQ)</h2>
+<h2><span class="ph">CHORD GEN</span> (SEQ, S1–S3)</h2>
 <table>
 <tr><td class="k">1</td><td>GEN · RATE · DENS · DJVU</td></tr>
 <tr><td class="k">2</td><td>SPRD · BIAS · LEN · ROOT</td></tr>
@@ -139,52 +196,9 @@ footer { position: fixed; bottom: 0; left: 0; right: 0; font-size: 6.2pt; color:
 <tr><td class="k"><span class="kc">OCT+</span></td><td>ROLL: new loop, locked</td></tr>
 <tr><td class="k"><span class="kc">OCT−</span></td><td>LOCK / FREE</td></tr>
 </table>
-<div class="note">Chord type: SCL &gt; CHORD · width: CHORD 2 DTUNE</div>
+<div class="note">Chord type: SCL &gt; CHORD</div>
 </section>
-
-<section>
-<h2><span class="ph">Phreak</span> engines (HOME K1–4)</h2>
-<table>
-<tr><td class="k">STAB</td><td>INDEX · IENV · FOLD · CUTOFF</td></tr>
-<tr><td class="k">CMPLX</td><td>INDEX · WAVE · FOLD · RING</td></tr>
-<tr><td class="k">KICK</td><td>FREQ · DEPTH · RESO · PUNCH</td></tr>
-<tr><td class="k">KICK EDIT 4</td><td>TRACK · DUCK · D.REL (sidechain)</td></tr>
-<tr><td class="k">Voice filter</td><td>EDIT 3 CUTOFF RESO ENV DRIVE · EDIT 4 ATK DEC REL TYPE</td></tr>
-</table>
-</section>
-
-<section>
-<h2>Dub FX</h2>
-<table>
-<tr><td class="k">DLY 2</td><td>MODE (PING) · LOCUT · SAT · WOW · FDBK &gt;100 runs away</td></tr>
-<tr><td class="k">REVERB</td><td>TYPE · SIZE · DAMP · LEVEL</td></tr>
-<tr><td class="k">REVERB 2</td><td>PRE · MOD · FREEZE</td></tr>
-</table>
-</section>
-
-<section>
-<h2>MIDI CC (track channel)</h2>
-<table>
-<tr><td class="k">74 / 71</td><td>Cutoff / resonance</td></tr>
-<tr><td class="k">13</td><td>Mute (sent on every change)</td></tr>
-<tr><td class="k">7 / 10</td><td>Level / pan</td></tr>
-<tr><td class="k">16–31</td><td>EDIT 1–16 (KICK: 16–30)</td></tr>
-<tr><td class="k">73 75 70 72</td><td>ATK DEC SUS REL</td></tr>
-<tr><td class="k">12 93 94 91</td><td>Sends DIST CHO DLY REV</td></tr>
-<tr><td class="k">106–118</td><td>CHORD GEN (115 ROLL)</td></tr>
-<tr><td class="k">GLO + D4</td><td>MIDI LEARN</td></tr>
-</table>
-</section>
-
-<section>
-<h2>Save</h2>
-<table>
-<tr><td class="k">Project</td><td>SAVE → PROJECT · K1 slot A–H · K4 SAVE right · OCT+</td></tr>
-<tr><td class="k">Sound</td><td>SAVE, OCT+, OCT+ (48 USER slots)</td></tr>
-<tr><td class="k">Rename</td><td>EDIT on USER / PROJECT</td></tr>
-<tr><td class="k">Autosave</td><td>Session returns at power-on</td></tr>
-</table>
-</section>
+</div>
 
 </div>
 <footer><span>Phreak © 2026 Phreak-o-Mat · based on Felucca by Leo Kuroshita, Hügelton Instruments · GPL-3.0</span><span>github.com/Phreak-o-Mat/Phreak</span></footer>

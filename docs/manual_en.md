@@ -42,17 +42,22 @@ Short on time? Read the [Quick start](quickstart_en.md) and keep the [cheat shee
 
 | Feature | Where | In short |
 |---|---|---|
+| **Eleven tracks** | ALGORITHM | Eight drum tracks (D1–D8) and three synth tracks (S1–S3) |
+| **RACK**, the drum rack | D1–D8 | 19 machines, 88 sounds, five dry kits and your own; filter, envelope and mix per drum track |
+| **LENGTH** and **locks** per drum track | SEQ | A length, clock division, shift and chance of its own; parameter locks on every page |
 | **STAB** engine | EDIT | Phase modulation, wavefolder, ring modulation, drive and a resonant filter with its own envelope: stabs and dub chords |
 | **CMPLX** engine | EDIT | A raw complex oscillator (three oscillators, fold, ring) with an optional filter |
+| **METAL** engine | EDIT | Bells, gongs and rails: FM at a crooked ratio and ring modulation, long decays |
 | **KICK** engine | EDIT | A resonator kick with pitch envelope, saturation, a dynamics stage and a sidechain (DUCK) |
-| **Voice filter** | EDIT 3 / EDIT 4 of STAB and CMPLX | LP24, LP12, LP6, BP, HP with its own AD-R envelope |
+| **Voice filter** | EDIT 3 / EDIT 4 of STAB, CMPLX and METAL | LP24, LP12, LP6, BP, HP with its own AD-R envelope |
 | **Three LFOs** | LFO | LFO 2 and LFO 3 next to LFO 1, each with sync, trigger, one-shot, fade and steps |
 | **Six-note chords** | SCL > CHORD | Chord keys with up to six notes (9ths, 11ths, 6/9, maj7#11) |
 | **CHORD 2: DTUNE** | SCL > CHORD 2 | Detunes the chord tones against each other |
-| **CHORD GEN** | SEQ > CHORD GEN 1–3 | A chord sequencer on every track: density, déjà vu, lock, voice leading |
+| **Turbo** | OCT− held + KNOB 1–4 | A knob's whole range in 16 detents |
+| **CHORD GEN** | SEQ > CHORD GEN 1–3 | A chord sequencer on every synth track: density, déjà vu, lock, voice leading |
 | **Dub delay** | GLO > DLY 2 | Ping-pong, low cut and saturation in the feedback, tape wow, runaway feedback |
 | **Bigger reverb** | GLO > REVERB / REVERB 2 | LEVEL up to 2×, PRE-delay, MOD, FREEZE |
-| **DUCK** | KICK > EDIT 4 | The kick pulls all other tracks and the effect returns down |
+| **DUCK** | KICK > EDIT 4, on a D track MORE 3 | The kick pulls all other tracks and the effect returns down |
 | **Voice priority** | – | A released drum voice is no longer the first to be stolen (the kick's tail is not cut) |
 | **MIDI CC in and out** | – | A fixed CC map for almost everything; knobs and mutes send their CC ([MIDI_CC.md](../MIDI_CC.md)) |
 | **Power-on animation** | – | Skipped by any button; MENU > DISPLAY > ANIM OFF shows a still picture |
@@ -95,8 +100,8 @@ The installer also offers a way back to the official firmware (V15 or V16; you c
 
 ### Newer FM-1 units
 
-Some newer FM-1 units have a different flash chip (UC25HQ80). Phreak inherits Felucca's support for it (1.8.2 and
-later).
+Some newer FM-1 units have a different flash chip (UC25HQ80). Phreak saves on both, the old (`856014`) and the new
+(`B36014`); MENU > SYSTEM > ABOUT shows which one yours has.
 
 ### If the FM-1 no longer starts
 
@@ -121,7 +126,7 @@ last session (music, sounds, settings) comes back automatically unless MENU > SY
 |---|---|
 | **MASTER** | Volume |
 | **SELECT** | Tempo (BPM). MENU > CONTROL > BPM LOCK ON: only with GLO held. MENU > CONTROL > SELECT can make it PAGE (steps through the pages), MODW (mod wheel) or VEL (key velocity) instead |
-| **ALGORITHM** | Selects the track T1–T4, on every page |
+| **ALGORITHM** | Selects the track D1–D8, S1–S3, on every page |
 | **PRESETS** | The track's sound (on HOME and SAVE > PRESETS); on other pages it moves cursors and lists |
 | **KNOB 1–4** | The four columns of the page shown |
 
@@ -134,7 +139,7 @@ page of the same button. Held, most of them open a quick layer (section 16).
 
 | Button | What it does |
 |---|---|
-| **PLAY** | Start / stop all four tracks (lit green while playing). GLO held + PLAY: restart from the top without stopping |
+| **PLAY** | Start / stop all tracks (lit green while playing). GLO held + PLAY: restart from the top without stopping |
 | **REC** | Arms the selected track for recording, on every page; while stopped it starts playback too (not on SEQ > STEP: there it arms step recording) |
 
 ### Octave
@@ -154,10 +159,13 @@ enter notes; on a drum track they are a step grid.
 
 ## 4. Basic ideas: tracks, pages, layers
 
-### Four tracks
+### Eleven tracks
 
-Phreak has four tracks, **T1–T4**. Each has its own engine, sound, sequence (up to 64 steps), effects sends, LFOs,
-arpeggiator and CHORD GEN. **ALGORITHM** selects the track you see and play. All tracks share **12 voices**; with
+Phreak has eight drum tracks, **D1–D8** (the drum rack), and three synth tracks, **S1–S3**. Each synth track has its own
+engine, sound, sequence (up to 64 steps), effects sends, LFOs, arpeggiator and CHORD GEN; each drum track has its own
+machine, filter, envelope, mix and length. **ALGORITHM** selects the track you see and play. Inside, the eight drum tracks
+are one part: where the menu, MIDI, the GLO and FX layers or this manual say **T1–T4**, T1 is all the drums and T2–T4 are
+S1–S3. All tracks share **12 voices**; with
 heavy chords on several tracks, voices are taken from the oldest notes.
 
 ### Pages and families
@@ -236,8 +244,8 @@ the levels of T1–T4):
 | TDRUM | BD DEC | BD ATK | CH DEC | OH DEC |
 | **KICK** | FREQ | DEPTH | RESO | PUNCH |
 
-**Phreak 2: eleven tracks (in progress).** With a RACK on track 1 Phreak shows eleven tracks: **D1–D8** are the
-RACK's eight lanes, **S1–S3** tracks 2–4. ALGORITHM steps through all eleven (the page stays), the badge top left shows
+**The eleven tracks.** **D1–D8** are the RACK's eight lanes, **S1–S3** tracks 2–4. (Only an old project without a RACK
+on track 1 shows four tracks, T1–T4.) ALGORITHM steps through all eleven (the page stays), the badge top left shows
 D1…D8 / S1…S3. On a D track the EDIT pages are SOUND (MCHN, TUNE, DECAY, TONE), MORE (the machine's four; KICK has
 all of the KICK engine: SOUND MCHN FREQ DEPTH P.DEC, MORE RESO PUNCH CHAR RIPPLE, MORE 2 CLICK DYN BASS GAIN, MORE 3 VEL
 TRACK DUCK D.REL), **ENV** on a D track is that sound's level envelope (ATK 0–1 s, HOLD 0–2 s, DEC 10 ms–3 s; DEC at
@@ -882,13 +890,13 @@ default back. MENU > CONTROL > FX LATCH ON: a key press turns its effect on, the
 
 | Control | What it does |
 |---|---|
-| Black keys 1–4 (F#3, G#3, A#3, C#4) | Mute T1–T4 (latched; lit = playing) |
-| F3, G3, A3, B3 | Solo T1–T4 while held |
+| Black keys 1–11 | Mute D1–D8, S1–S3 (latched; lit = playing) |
+| F3, G3, A3, B3 | Solo all drums, S1, S2, S3 while held |
 | C4 | Unmute all |
 | D4 | MIDI LEARN on / off |
 | E4 | FILL while held |
 | F4 | TAP tempo |
-| KNOB 1–4 | Level of T1–T4 |
+| KNOB 1–4 | Level of all drums, S1, S2, S3 |
 | PLAY | Restart from the top |
 | SELECT | Tempo (also with BPM LOCK) |
 
@@ -899,7 +907,8 @@ Any key sets the root; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
 ### EDIT held
 
 F3 RACK · G3 STAB · A3 CMPLX · B3 METAL · C4 ANALOG · D4 LOFI · E4 KICK · F4 TDRUM · G4 DRUM · A4 NOISE · B4 INIT · C5 CLEAN INIT;
-KNOB 1 ENG, KNOB 2 sound number, KNOB 3 FAV. Black keys (DRUM / TDRUM): lane mutes.
+KNOB 1 ENG, KNOB 2 sound number, KNOB 3 FAV. D1–D8 load RACK only; RACK, TDRUM and DRUM do not load on S1–S3.
+Black keys (a drum track): lane mutes.
 
 ### SEQ held
 
@@ -1045,7 +1054,7 @@ CPU load and AUDIO: how long the last audio block took to render and the longest
 ## 22. Credits and licence
 
 Phreak © 2026 Phreak-o-Mat, based on Felucca © 2026 Leo Kuroshita, Hügelton Instruments. Free software under
-GPL-3.0-only; Phreak's engines (STAB, CMPLX, KICK, the voice filter) are MIT. Full credits in
+GPL-3.0-only; Phreak's engines (STAB, CMPLX, METAL, KICK, RACK, the voice filter) are MIT. Full credits in
 [CREDITS.md](../CREDITS.md) and [LICENSING.md](../LICENSING.md), on the device in MENU > SYSTEM > ABOUT.
 
 Phreak is an independent project, not made, endorsed or supported by Hügelton Instruments or M-VAVE. M-VAVE and FM-1

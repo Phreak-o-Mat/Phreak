@@ -1192,6 +1192,7 @@ static void setup(int s)
     case S_VT_HOME:                                  /* Phreak 2: HOME and MIXER with eleven tracks (D6, S3 muted; S1 CHORD GEN) */
     case S_VT_MIXER:
         eng(ENGI_RACK); set_engine_of(&trk[1], ENGI_STAB); set_engine_of(&trk[2], ENGI_STAB + 1u);
+        set_engine_of(&trk[3], ENGI_METAL);
         drum_mute[0] = 1u << 5; trk[3].p[P_MUTE] = 1; cg_set[1][CG_ON] = 1; ui.lane = 2; rack_sel[0] = 2;
         rack_lane[0][1][RK_PAN] = 30; trk[0].p[P_LN0 + 4] = 60; rack_mirror(TSEL);
         if (s == S_VT_HOME) go_home(); else go_title("MIXER");
