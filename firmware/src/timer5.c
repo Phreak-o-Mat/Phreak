@@ -44,7 +44,9 @@ void fm1_timer5_irq(void)
         t5_nested_ticks += fm1_ticks() - t0;
         return;
     }
-    if (owed & 1u)
+    if (owed & 1u) {
+        usb_rx_watch();                         /* (Phreak: a missed "packet received" does not stop MIDI IN) */
         usb_poll();
+    }
     owed = 0;
 }

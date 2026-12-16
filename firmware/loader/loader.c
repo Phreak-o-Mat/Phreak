@@ -22,6 +22,7 @@
 #include "fm1_flash.h"
 #include "../bsp/chip/libc.c"
 #include "../bsp/chip/usb.c"
+#include "usb_watch.h"          /* (Phreak: firmware/src) */
 
 static uint32_t ldr_ms(void)   /* monotonic ms; survives the TIMER4 wrap (178.9 s) */
 {
@@ -41,6 +42,7 @@ static void ldr_poll(void)                          /* USB at ~2 kHz, watchdog *
     fm1_wdt_feed();
     if (now - last >= 500u * FM1_TICKS_PER_US) {
         last = now;
+        usb_rx_watch();
         usb_poll();
     }
 }

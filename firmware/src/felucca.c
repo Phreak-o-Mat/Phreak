@@ -107,6 +107,7 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 
 /* ------------------------------------------------- MIDI, sequencer --- */
 #include "../bsp/chip/usb.c"
+#include "usb_watch.h"
 #if FELUCCA_UART
 #include "midi_uart.c"
 #endif

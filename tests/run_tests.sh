@@ -254,6 +254,9 @@ EOF
         tests/usb_desc_test.c
     run "USB descriptors: CDC $t_cdc (presented $t_on), UAC $t_uac (48 kHz $t_48), layout $t_lay" "$OUT/usb_desc_test"
 done
+# (Phreak) a lost "packet received" bit does not stop MIDI IN or an update (firmware/src/usb_watch.h)
+$CC -o "$OUT/usb_watch_test" tests/usb_watch_test.c
+run "USB receive watch (a model of the controller)" "$OUT/usb_watch_test"
 # (Phreak) the USB names of felucca.c
 $CC -DT_CDC=1 -DT_UAC=1 -DT_LAYOUT=0 -DT_ON=1 "-DFELUCCA_USB_PRODUCT=\"$(sed -n 's/^#define FELUCCA_USB_PRODUCT "\(.*\)"$/\1/p' firmware/src/felucca.c)\"" \
     "-DFELUCCA_USB_MANUFACTURER=\"$(sed -n 's/^#define FELUCCA_USB_MANUFACTURER "\(.*\)"$/\1/p' firmware/src/felucca.c)\"" -o "$OUT/usb_desc_test" tests/usb_desc_test.c

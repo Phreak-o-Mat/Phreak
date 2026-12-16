@@ -38,6 +38,7 @@ static void fm1_timer5_ack(void) { acks++; }
 static void fm1_input_tick(void) { scans++; }
 static void host_usb_poll(void) { usb_polls++; }
 #define usb_poll() host_usb_poll()
+static void usb_rx_watch(void) {}                        /* (Phreak: tests/usb_watch_test.c) */
 #undef FELUCCA_UAC
 #define FELUCCA_UAC 1
 static void uac_service(void) { uac_polls++; }
