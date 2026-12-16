@@ -7,6 +7,9 @@
 set -e
 cd "$(dirname "$0")/.."
 git submodule update --init --depth 1 firmware/bsp
+# the icon generator needs fontTools; the shared workflow installs Pillow only (the wheel for its Python 3.12, pinned)
+echo "fonttools==4.69.1 --hash=sha256:b5d90b9fac1989a85661c3e4b2a9d482f98b62b7fdc817178f117a26e7329118" > "${RUNNER_TEMP:-/tmp}/fonttools.txt"
+python3 -m pip install -q --no-deps --require-hashes --only-binary=:all: -r "${RUNNER_TEMP:-/tmp}/fonttools.txt"
 if [ "$GITHUB_REF_TYPE" = tag ]; then
     exec ./build.sh --release "${GITHUB_REF_NAME#v}"
 fi
