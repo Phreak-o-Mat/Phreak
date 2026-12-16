@@ -1038,7 +1038,7 @@ HOME schließt.
 | CONTROL | HOLD (Layer-Haltezeit), KNOB ACCEL, FX LATCH, BPM LOCK, SCALE LEDS, STEP PREVIEW, CHORD ENTRY (HOLD, ADD), SELECT (BPM, PAGE, MODW, VEL) |
 | AUDIO | SPEAKER EQ (FLAT, LOWCUT, BASS+), USB LEVEL (MASTER, FIXED), CLICK, CLICK LEVEL, COUNT-IN, TUNE |
 | MIDI | MIDI IN, T1–T4 CHANNEL, AUTO SELECT, SCREEN WAKE, LEARN CLEAR |
-| SYSTEM | USB SERIAL, RESTORE LAST, HELP, 2ND CORE (Beta), CLEAR ALL, CALIBRATION, INFO, ABOUT |
+| SYSTEM | USB SERIAL, RESTORE LAST, HELP, 2ND CORE (ab Werk ON; OFF: nur ein Kern), CLEAR ALL, CALIBRATION, INFO, ABOUT |
 
 **INFO** zeigt die Firmware-Version (v0.9.<Build-Nummer>: Die Nummer steigt mit jeder Änderung), die USB-Verbindung,
 die CPU-Last und AUDIO: wie lange der letzte Audio-Block zum Rechnen brauchte und der längste bisher (in µs, von 2902

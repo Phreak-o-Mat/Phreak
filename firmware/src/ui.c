@@ -83,11 +83,23 @@ static uint32_t up_gen;                      /* bumped on every user bank change
 #define PREF_SEL_PAGE (0x10u << 16)
 #define PREF_WAKE_PANEL (0x20u << 16)
 #define PREF_SEL_HI (0x40u << 16)
-#define PREF_CPU2_ON (0x80u << 16)              /* MENU > SYSTEM > 2ND CORE ON (BETA): the second core from the next
+#define PREF_CPU2_ON (0x80u << 16)              /* MENU > SYSTEM > 2ND CORE ON (Phreak: ON by default, cpu2_default): the second core from the next
                                                  * power-on (main.c); clear = OFF, one core as 1.6 (every older setting:
                                                  * 1.6 never set bit 7). It turns itself OFF when core 1 misreads
                                                  * (bsp/chip/fm1_cpu1.h). (The 1.6.1 dual-core beta build had it the other
                                                  * way round, 0 AUTO / 1 OFF) */
+/* (Phreak) 2ND CORE is ON by default. The bit is 0 in a new FM-1's settings and in every one saved before: it is set once,
+ * and bit 0 of one more free byte says so. OFF (the menu's, or the second core's own after a misread) then stays. main.c
+ * calls it at power-on, before the second core starts; saved with the next change of a setting (until then: set again) */
+#define ui_prefs3 (favorites.prefs[13])
+#define PREF3_CPU2_SET 1u
+static __attribute__((unused)) void cpu2_default(void)
+{
+    if (ui_prefs3 & PREF3_CPU2_SET)
+        return;
+    ui_prefs3 |= PREF3_CPU2_SET;
+    ui_prefs2 |= (uint8_t)(PREF_CPU2_ON >> 16);
+}
 /* MENU > CONTROL > SELECT: 0 BPM, 1 PAGE (1.5.5, #188), 2 MODW, 3 VEL (1.5.6, #84: ui_input.c sel_play), bit 4 and bit 6 of
  * ui_prefs2 (0 in every older setting = BPM; 1.5.5's PAGE keeps its bit; firmware before 1.5.6 reads MODW as BPM and
  * VEL as PAGE (its bit 4), before 1.5.5 both as BPM) */

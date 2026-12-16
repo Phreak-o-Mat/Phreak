@@ -114,6 +114,9 @@ static void fm1_main(void)
         ota_boot_cleanup();                             /* staging area left by an update */
 #endif
     settings_init();
+#if FELUCCA_CPU2
+    cpu2_default();                                     /* (Phreak) 2ND CORE ON unless it was set OFF (ui.c) */
+#endif
     usb_serial_apply();                                 /* (#67: the saved USB SERIAL before usb_start) */
     lcd_init();
     draw_splash_at(ui_prefs & PREF_ANIM_OFF ? SPL_MS : 0u);   /* ui_draw.c (Phreak: its first frame; ANIM OFF the last) */
@@ -140,7 +143,7 @@ static void fm1_main(void)
     if (!bootguard.failed && (ui_prefs2 & (PREF_CPU2_ON >> 16))) {
         /* the second core (felucca-bsp chip/fm1_cpu1.h; fx.c mix_block hands it parts), at power-on, before the
          * audio and the timers (started later it never reaches its entry). It starts in the chip's ROM: fm1_cpu1_start
-         * opens the PC limits meanwhile. MENU > 2ND CORE OFF (the default), a crash in the last boot's first 30 s, or
+         * opens the PC limits meanwhile. MENU > 2ND CORE OFF, a crash in the last boot's first 30 s, or
          * no answer: one core, as 1.6 */
         fm1_cpu1_start();
     }

@@ -1623,15 +1623,27 @@ static int test_menu_tabs(void)
         uint8_t p2 = ui_prefs2;
         ui_prefs2 = 0x7Fu;                             /* (1.6's bits all set but bit 7) */
         ok = menu_get(MI_CPU2) == 0u && str_eq(menu_vname(MI_CPU2, 0), "OFF") &&
-             str_eq(menu_vname(MI_CPU2, 1), "ON (BETA)") && MI_TEXT(MI_CPU2) && !MI_TEXT(MI_HELP);
+             str_eq(menu_vname(MI_CPU2, 1), "ON") && MI_TEXT(MI_CPU2) && !MI_TEXT(MI_HELP);
         ui.menu_sel = MI_CPU2; ui.msg_t = 0;
         press(B_OCTUP);
         ok &= menu_get(MI_CPU2) == 1u && ui_prefs2 == 0xFFu && msg_is("2ND CORE ON: RESTART");
         ui.msg_t = 0;
         press(B_OCTDN);
         ok &= menu_get(MI_CPU2) == 0u && ui_prefs2 == 0x7Fu && msg_is("2ND CORE OFF: RESTART");
+        {   /* (Phreak) ON by default: older and new settings get it once, an OFF set afterwards stays */
+            uint8_t p3 = ui_prefs3;
+            int d;
+            ui_prefs3 = 0; ui_prefs2 = 0x05u;
+            cpu2_default();
+            d = ui_prefs2 == 0x85u && (ui_prefs3 & PREF3_CPU2_SET) && menu_get(MI_CPU2) == 1u;
+            press(B_OCTDN);
+            cpu2_default();
+            d &= menu_get(MI_CPU2) == 0u && ui_prefs2 == 0x05u;
+            bad += check("(Phreak) 2ND CORE: ON once in every setting (the other bits stay), OFF then stays OFF", d);
+            ui_prefs3 = p3;
+        }
         ui_prefs2 = p2; ui.msg_t = 0;
-        bad += check("MENU > SYSTEM > 2ND CORE (1.6.1): OFF by default (bit 7 clear), OFF / ON (BETA) in words, a restart "
+        bad += check("MENU > SYSTEM > 2ND CORE (1.6.1): OFF / ON in words, a restart "
                      "message each way", ok && ui.menu == 1);
     }
 #endif

@@ -1015,7 +1015,7 @@ closes.
 | CONTROL | HOLD (layer time), KNOB ACCEL, FX LATCH, BPM LOCK, SCALE LEDS, STEP PREVIEW, CHORD ENTRY (HOLD, ADD), SELECT (BPM, PAGE, MODW, VEL) |
 | AUDIO | SPEAKER EQ (FLAT, LOWCUT, BASS+), USB LEVEL (MASTER, FIXED), CLICK, CLICK LEVEL, COUNT-IN, TUNE |
 | MIDI | MIDI IN, T1–T4 CHANNEL, AUTO SELECT, SCREEN WAKE, LEARN CLEAR |
-| SYSTEM | USB SERIAL, RESTORE LAST, HELP, 2ND CORE (beta), CLEAR ALL, CALIBRATION, INFO, ABOUT |
+| SYSTEM | USB SERIAL, RESTORE LAST, HELP, 2ND CORE (ON by default; OFF: one core), CLEAR ALL, CALIBRATION, INFO, ABOUT |
 
 **INFO** shows the firmware version (v0.9.<build number>: the number rises with every change), the USB link, the
 CPU load and AUDIO: how long the last audio block took to render and the longest so far (in µs, of 2902 per block). The browser emulator shows "EMU" there: its clock is simulated, it cannot measure the chip's render time.

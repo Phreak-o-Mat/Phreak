@@ -5,6 +5,7 @@
  * read, as are those of a shorter (older Phreak) one, the rest taking 0, which every field reads as its default. Felucca's
  * settings (PER1..PER4, elsewhere in flash) are not read.
  * palette: UI_PAL_TAG + index. bold: the HOLD setting (panel.c hold_*); zoom: the LEDS setting (leds_*).
+ * prefs[13] (Phreak): bit 0, 2ND CORE got its default ON (ui.c cpu2_default).
  * prefs[] (Felucca's factory[15], the same bytes): [28..31] CLICK / CLICK LEVEL / COUNT-IN, STYLE, MENU's flags (ui.c
  * PREF_*: append-only bits, 0 the default), the layers seen; [27] SCREEN OFF; [26] HOME; [25] LEDS INV; [24] MENU's
  * second flags (ui.c ui_prefs2); [14..23] the FX layer's key map (ui_layer.c fx_keys); [11] PRESETS > LIST's
