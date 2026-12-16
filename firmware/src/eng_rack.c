@@ -56,6 +56,17 @@ static int16_t rk_vfp[NTRK][P_E15 + 1];             /* vf_run's parameters (VF_T
 static uint8_t rk_used[NTRK];                       /* something went into rk_side / rk_dly / rk_rev this block */
 static int16_t rk_lastlv[NTRK];                     /* MIX's LEVEL as last mirrored (rack_ui_sync) */
 static uint32_t rk_at[NTRK][NLANE];                 /* samples since the lane's hit (its ENV, rack_amp_env) */
+/* (Phreak 2) PARAMETER LOCKS of a lane: the values its last hit brought along (rk_lkm: a bit a value, rk_lkv), in the
+ * lane's place until its next hit: a drum rings out as it was struck. rk_armed: the sequencer plays the track's step
+ * rk_armed - 1 now (seq_step, rk_lane_play), 0: the hit is played by hand and takes none */
+static motion_store_t motion;                       /* (motion.c's) */
+static uint32_t rk_lkm[NTRK][NLANE];
+static uint8_t rk_lkv[NTRK][NLANE][RK_LEN];
+static uint8_t rk_armed[NTRK];
+static struct {                                     /* live recording: the values turned, as they were (rk_ro_back) */
+    uint32_t mask, ms;
+    uint8_t trk, lane, v[RK_LEN];
+} rk_ro;
 
 static int rack_track(const track_t *t) { return t->engine == ENGI_RACK || t->eng_req == ENGI_RACK; }
 static uint32_t rack_ti(const track_t *t) { return (uint32_t)(t - trk) % NTRK; }
@@ -103,6 +114,37 @@ static uint8_t rk_stored(uint32_t i, int32_t v)
         return (uint8_t)clamp(v + 64, 0, 127);
     return (uint8_t)clamp(v, 0, !i ? RM_COUNT - 1 : i == RK_FTYPE ? VF_NTYPE - 1 : i == RK_LEVEL ? 0 : 127);
 }
+static uint8_t rk_lstored(uint32_t i, int32_t v) { return i == RK_LEVEL ? (uint8_t)clamp(v, 0, 127) : rk_stored(i, v); }
+/* a lane's value as it is stored, LEVEL too (the part's P_LN) */
+static uint8_t rk_base(const track_t *t, uint32_t l, uint32_t i)
+{
+    return i == RK_LEVEL ? (uint8_t)clamp(t->p[P_LN0 + l % NLANE], 0, 127) : rack_lane[rack_ti(t)][l % NLANE][i];
+}
+/* lane l is struck: its locks on the step that plays, or none */
+static __attribute__((noinline)) void rk_lock_take(uint32_t ti, uint32_t l)
+{
+    uint32_t m = 0, i, s = rk_armed[ti], key;
+    if (s && ((motion.on >> ti) & 1u)) {
+        key = LLK_KEY(ti, l, s - 1u, 0);
+        for (i = 0; i < motion.lkn; i++)
+            if ((motion.lk[i] & ~31u) == key && (motion.lk[i] & 31u) < RK_LEN) {
+                rk_lkv[ti][l][motion.lk[i] & 31u] = motion.lv[i];
+                m |= 1u << (motion.lk[i] & 31u);
+            }
+    }
+    rk_lkm[ti][l] = m;
+}
+/* the lane's values as they sound: its own, or (locks) a copy in b with them */
+static const uint8_t *rk_eff(uint32_t ti, uint32_t l, uint8_t b[RK_NV])
+{
+    uint32_t m = rk_lkm[ti][l];
+    if (!m)
+        return rack_lane[ti][l];
+    memcpy(b, rack_lane[ti][l], RK_NV);
+    for (; m; m &= m - 1u)
+        b[__builtin_ctz(m)] = rk_lkv[ti][l][__builtin_ctz(m)];
+    return b;
+}
 #define RK_WIN(k) ((uint32_t)(k) + (rk_bank ? RK_B1 : 0u))   /* the lane's value knob slot k shows */
 #define RK_WIN_N (rk_bank ? RK_LEN - RK_B1 : 16u)    /* the knobs of the window (LENGTH's values are on none: ui_input.c) */
 /* P_E0..P_E15 <- the selected lane's window */
@@ -121,11 +163,34 @@ static void rack_kit_load(track_t *t, uint32_t kit)
     rack_kit_put(rack_ti(t), kit);
     rack_mirror(t);
 }
+/* live recording moved a lane's knobs (seq_lane.c rk_lock_rec: each turn became locks of the hits it was turned over):
+ * the sound's own values come back once the knobs rest, or the lane, the window or the recording changes */
+static void rk_ro_back(void)
+{
+    uint32_t i, k = rk_ro.trk % NTRK, l = rk_ro.lane % NLANE;
+    for (i = 0; i < RK_LEN; i++)
+        if ((rk_ro.mask >> i) & 1u) {
+            if (i == RK_LEVEL)
+                trk[k].p[P_LN0 + l] = rk_ro.v[i];
+            else
+                rack_lane[k][l][i] = rk_ro.v[i];
+        }
+    rk_ro.mask = 0;
+    if (rack_sel[k] % NLANE == l)
+        rack_mirror(&trk[k]);
+}
+static void rk_ro_check(uint32_t lane, uint32_t bank)
+{
+    if (rk_ro.mask && (fm1_ms - rk_ro.ms > 800u || !song.playing || !((song.rec >> rk_ro.trk) & 1u) || bank != rk_bank ||
+                       lane % NLANE != rk_ro.lane || !rack_track(&trk[rk_ro.trk % NTRK])))
+        rk_ro_back();
+}
 /* the main loop, every frame: the selected track's lane follows ui.lane (and a key played on it); the knobs' values
  * (P_E0..P_E7) go to the lane they show */
 static void rack_ui_sync(uint32_t *lane, uint32_t bank)
 {
     uint32_t k, pk = rack_pick;
+    rk_ro_check(pk & 0x80u ? pk & (NLANE - 1u) : *lane, bank);
     if (bank != rk_bank) {                              /* (Phreak 2) another window: its values on the knobs first */
         rk_bank = (uint8_t)bank;
         for (k = 0; k < NTRK; k++)
@@ -232,10 +297,9 @@ static const param_desc_t RD_ENV[4] = {{"ATK", F_PCT, 0, 127, 0, 0, 0}, {"HOLD",
                                        {"DEC", F_PCT, 0, 127, 127, 0, 0}, {"-", F_PCT, 0, 127, 0, 0, 0}};
 static const param_desc_t RD_NONE = {"-", F_PCT, 0, 127, 0, 0, 0};
 static int rack_has_more2(uint32_t m) { return m == RM_KICK; }   /* (machines with MORE 2 / MORE 3) */
-static const param_desc_t *rack_desc(const track_t *t, uint32_t k)
-{
-    uint32_t m = rack_m(rack_lane[rack_ti(t)][rack_sel[rack_ti(t)] % NLANE]);
-    if (rk_bank) {                                      /* (Phreak 2) the second window: MORE 2 / 3, ENV */
+static const param_desc_t *rack_desc_at(uint32_t m, uint32_t k, uint32_t bank)   /* knob k of machine m's window bank; 0: */
+{                                                                               /* the engine's own (ENG_RACK.edit) */
+    if (bank) {                                      /* (Phreak 2) the second window: MORE 2 / 3, ENV */
         if (k >= 8u)
             return k < 12u ? &RD_ENV[k - 8u] : &RD_NONE;
         return m == RM_KICK ? &RD_KICKB[k] : &RD_NONE;
@@ -256,6 +320,10 @@ static const param_desc_t *rack_desc(const track_t *t, uint32_t k)
         return &RD_X[XI[m]];
     }
     return &RD_DRUM[k - 5u];
+}
+static const param_desc_t *rack_desc(const track_t *t, uint32_t k)
+{
+    return rack_desc_at(rack_m(rack_lane[rack_ti(t)][rack_sel[rack_ti(t)] % NLANE]), k, rk_bank);
 }
 
 static drum_lane_t *rack_lanes_of(const track_t *t)
@@ -338,6 +406,7 @@ static void rack_note_on(track_t *t, voice_t *v)
 {
     drum_lane_t *K = rack_lanes_of(t), *L;
     uint32_t i = (uint32_t)(v - t->v), lane, m, n, ti = rack_ti(t);
+    uint8_t lb[RK_NV];
     const uint8_t *l;
     int32_t st = 0;
     if (!K || i >= NVOICE)
@@ -347,7 +416,8 @@ static void rack_note_on(track_t *t, voice_t *v)
         uint32_t nn = v->note >= 35u && v->note <= 81u ? v->note : 36u + (v->note + 120u - 36u) % 12u;
         st = DRUM_GM[nn - 35u][1] - DRUM_GM[DRUM_LANE_NOTE[lane] - 35u][1];   /* (the lane's note: 0) */
     }
-    l = rack_lane[ti][lane];
+    rk_lock_take(ti, lane);                              /* (Phreak 2) the step's locks, or none */
+    l = rk_eff(ti, lane, lb);
     m = rack_m(l);
     L = &K[v->ph[2] & (NLANE - 1u)];
     if (L->owner == i + 1u)                              /* this voice played another lane: it stops there */
@@ -370,7 +440,7 @@ static void rack_note_on(track_t *t, voice_t *v)
         dv_trigger(&L->v);
         if (m == RM_HATC)                                /* a closed hat chokes the open ones */
             for (n = 0; n < NLANE; n++)
-                if (rack_m(rack_lane[ti][n]) == RM_HATO && K[n].v.live)
+                if (K[n].role == RM_ROLE[RM_HATO] && K[n].v.live)
                     dv_choke(&K[n].v);
     } else {
         L->role = 0xFF;
@@ -456,12 +526,12 @@ static __attribute__((noinline)) void rack_post(uint32_t ti, uint32_t lane, cons
     }
 }
 
-static __attribute__((noinline)) void rack_voice(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+static __attribute__((noinline)) void rack_voice(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m,
+                                                 const uint8_t *l, int32_t lv)
 {
     drum_lane_t *L = rack_lane_of(t, v);
     uint32_t lane = v->ph[2] & (NLANE - 1u), mc = (v->ph[2] >> 8) % RM_COUNT, i;
-    const uint8_t *l = rack_lane[rack_ti(t)][lane];
-    int32_t lv = clamp(t->p[P_LN0 + lane], 0, 127), y[CTL], mb[CTL];
+    int32_t y[CTL], mb[CTL];
     vmod_t ml = *m;
     if (!L)
         return;
@@ -550,18 +620,19 @@ static int rack_amp_on(const uint8_t *l) { return l[RK_ATK] || l[RK_ADEC] < 127u
 static __attribute__((noinline)) void rack_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     uint32_t ti = rack_ti(t), lane = v->ph[2] & (NLANE - 1u);
-    const uint8_t *l = rack_lane[ti][lane];
-    int32_t tb[CTL];
+    uint8_t lb[RK_NV];
+    const uint8_t *l = rk_eff(ti, lane, lb);             /* (its locks in) */
+    int32_t tb[CTL], lv = clamp((rk_lkm[ti][lane] >> RK_LEVEL) & 1u ? l[RK_LEVEL] : t->p[P_LN0 + lane], 0, 127);
     if (n > CTL)
         n = CTL;
     if ((l[RK_FTYPE] == VF_OFF || l[RK_FTYPE] >= VF_NTYPE) && l[RK_PAN] == 64u && !l[RK_DLY] && !l[RK_REV] &&
         !rack_amp_on(l)) {
-        rack_voice(t, v, out, n, m);
+        rack_voice(t, v, out, n, m, l, lv);
         rk_at[ti][lane] += n;
         return;
     }
     memset(tb, 0, n * sizeof tb[0]);
-    rack_voice(t, v, tb, n, m);
+    rack_voice(t, v, tb, n, m, l, lv);
     if (rack_amp_on(l)) {                                /* ENV: the level over the block, a straight line */
         uint32_t i, t0 = rk_at[ti][lane];
         int32_t g0 = rack_amp_env(l, t0), g1 = rack_amp_env(l, t0 + n);
@@ -613,3 +684,19 @@ static const engine_t ENG_RACK = {
     .keys = drum_keys,
     .mem = sizeof(drum_lane_t) * DV_NLANE,
 };
+
+/* (Phreak 2) the card of lane l's value i (0..27) on a step it may be locked on (s; NSTEP: none): its machine's there,
+ * 0 = the machine has none */
+static const param_desc_t *rk_lock_desc(const track_t *t, uint32_t l, uint32_t s, uint32_t i)
+{
+    const param_desc_t *d;
+    uint32_t m = rack_m(rack_lane[rack_ti(t)][l % NLANE]), j, key = LLK_KEY(rack_ti(t), l % NLANE, s, 0);
+    for (j = 0; i && s < NSTEP && j < motion.lkn; j++)
+        if (motion.lk[j] == key && motion.lv[j] < RM_COUNT)
+            m = motion.lv[j];
+    if (i >= RK_LEN)
+        return 0;
+    d = rack_desc_at(m, i & 15u, i >> 4);
+    d = d ? d : &ENG_RACK.edit[i];
+    return d->label && d->label[0] != '-' ? d : 0;
+}

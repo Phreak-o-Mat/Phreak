@@ -252,8 +252,18 @@ static void step_set_nudge(step_t *s, int32_t v)
 #define MOTION_LOCK 0x80u
 #define MOTION_ID(e) ((uint32_t)(e)->param & 0x7Fu)
 typedef struct { uint8_t place, param; int8_t value; } motion_event_t;
-typedef struct { uint8_t count, on, rsv[2]; motion_event_t event[MOTION_MAX]; } motion_store_t;
-_Static_assert(sizeof(motion_store_t) == 388u, "motion disk layout (FUN10)");
+/* (Phreak 2) and the RACK's lane locks, apart from those (motion.c llk_*, eng_rack.c rk_lock_take): a lock of one value of
+ * one lane on one step. lk: track << 14 | lane << 11 | step << 5 | the lane's value (0..27: eng_rack.c RK_*), lv: it, as
+ * the lane stores it (0..127). One record per (track, lane, step, value); those past lkn are 0 */
+#define LLK_MAX 256u
+#define LLK_KEY(k, l, s, i) ((uint16_t)((uint32_t)(k) << 14 | (uint32_t)(l) << 11 | (uint32_t)(s) << 5 | (uint32_t)(i)))
+typedef struct {
+    uint8_t count, on;
+    uint16_t lkn;
+    motion_event_t event[MOTION_MAX];
+    uint16_t lk[LLK_MAX];
+    uint8_t lv[LLK_MAX];
+} motion_store_t;
 
 /* Phreak: LFO 2 and LFO 3's state (voice.c lfo_x_tick): as LFO 1's lfo_* fields; their S&H their own generator */
 typedef struct {

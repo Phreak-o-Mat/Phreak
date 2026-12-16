@@ -709,7 +709,7 @@ static void grid_keys(uint32_t pressed)
 static uint64_t lock_held(void)
 {
     const track_t *t = TSEL;
-    uint32_t k, len = (uint32_t)t->p[P_SLEN], keys = fm1_in.notes & ~kb_layer;
+    uint32_t k, len = grid_len(t), keys = fm1_in.notes & ~kb_layer;
     uint64_t m = 0;
     if (ui.home || ui.menu || ui.confirm || ui.layer || name_on() || !song.seq_mode || cur_page()->graph != GR_ROLL ||
         !keys || detail_on())                           /* (DETAIL: its knobs are the step's own fields, sd_turn) */
@@ -742,6 +742,29 @@ static void lock_keys(void)
 
 /* KNOB k turned s with the steps `held` held: each gets (or changes) its lock of lock_id(k), from its lock or the
  * sound's own value */
+#if FELUCCA_STAB
+/* (Phreak 2) the same on a D track, value x of the selected lane (rk_lock_idx): a lock of that lane alone, on the steps of
+ * its own LEN (motion.c llk_*) */
+static void rk_lock_turn(uint32_t k, int32_t s, uint64_t held, uint32_t x)
+{
+    track_t *t = TSEL;
+    uint32_t i, l = ui.lane % NLANE;
+    int32_t fast = accel(EN_K1 + k, s, 127);
+    motion_undo_take(t, 0x180u | k);
+    for (i = 0; i < NSTEP; i++) {
+        const param_desc_t *d;
+        int32_t j, v;
+        if (!((held >> i) & 1u) || !((step_lanes(&t->step[i]) >> l) & 1u) || !(d = rk_lock_desc(t, l, i, x)))
+            continue;
+        j = llk_find(t, l, i, x);
+        v = x == RK_LEVEL ? (j >= 0 ? motion.lv[j] : rk_base(t, l, x)) : rk_shown(x, j >= 0 ? motion.lv[j] : rk_base(t, l, x));
+        v = param_turn(d, v, d->fmt == F_ENUM ? s : fast);
+        if (llk_put(t, l, i, x, rk_lstored(x, v)) == 2)
+            break;                                      /* (full: ui_notices says so) */
+    }
+    motion_undo_done(t);
+}
+#endif
 static void lock_turn(uint32_t k, int32_t s, uint64_t held)
 {
     track_t *t = TSEL;
@@ -750,6 +773,21 @@ static void lock_turn(uint32_t k, int32_t s, uint64_t held)
     if (id == 0xFFu)
         return;                                         /* (an empty card: nothing to lock) */
     ui.plk_rm &= ~held;                                 /* (held for a lock: its hit stays) */
+#if FELUCCA_STAB
+    if (rk_lock_idx(k) != -1) {                         /* (Phreak 2) a D track's own value */
+        if (rk_lock_idx(k) >= 0)
+            rk_lock_turn(k, s, held, (uint32_t)rk_lock_idx(k));
+        return;
+    }
+    if (rack_track(t)) {                                /* (.. the track's, FX or LFO: on the pattern's steps) */
+        uint64_t in = t->p[P_SLEN] >= (int32_t)NSTEP ? ~(uint64_t)0 : ((uint64_t)1 << t->p[P_SLEN]) - 1u;
+        if (!(held & in)) {
+            ui_message("PAST PATTERN LEN");
+            return;
+        }
+        held &= in;
+    }
+#endif
     d = track_desc(t, id);
     s = accel(EN_K1 + k, s, d->fmt == F_ENUM ? 0 : d->max - d->min);
     motion_undo_take(t, 0x100u | k);                    /* (1.1.5: SAVE held takes the locks back) */
@@ -765,19 +803,33 @@ static void lock_turn(uint32_t k, int32_t s, uint64_t held)
     motion_undo_done(t);
 }
 
+/* step i's locks go: the track's; on a RACK the selected lane's, the other lanes keep theirs. How many */
+static uint32_t lock_clear_step(track_t *t, uint32_t i)
+{
+    int32_t j;
+    uint32_t n = 0, id;
+    if (!rack_track(t))
+        return motion_clear_locks(t, i);
+    for (id = 0; id < P_COUNT; id++)
+        if ((j = motion_find(t, i, id)) >= 0 && (motion.event[j].param & MOTION_LOCK)) {
+            motion_delete_event(t, i, id);
+            n++;
+        }
+    return n + llk_clear(t, ui.lane % NLANE, i);
+}
 /* [EDIT] with the steps `held` held: their locks go */
 static void lock_clear(uint64_t held)
 {
     uint32_t i, n = 0;
     ui.plk_rm &= ~held;
-    if (!(motion_lock_steps(song.sel) & held)) {
+    if (!(lock_marks(TSEL) & held)) {
         ui_message("NO LOCKS");
         return;
     }
     motion_undo_take(TSEL, 0);                          /* (1.1.5: SAVE held brings them back) */
     for (i = 0; i < NSTEP; i++)
         if ((held >> i) & 1u)
-            n += motion_clear_locks(TSEL, i);
+            n += lock_clear_step(TSEL, i);
     motion_undo_done(TSEL);
     ui_message(n ? "LOCKS CLEARED" : "NO LOCKS");
 }
@@ -940,6 +992,7 @@ static void step_edit(uint32_t slot, int32_t steps)
 static void lane_shift(track_t *t, uint32_t l, uint32_t d)
 {
     uint32_t i, len = rk_lane_len(t, l);
+    uint8_t to[NSTEP];
     uint64_t h = 0, a = 0;
     for (i = 0; i < len; i++) {
         h |= (uint64_t)((step_lanes(&t->step[i]) >> l) & 1u) << i;
@@ -950,7 +1003,9 @@ static void lane_shift(track_t *t, uint32_t l, uint32_t d)
         grid_hit(t, i, l, (uint32_t)(h >> f) & 1u);
         if ((h >> f) & 1u)
             grid_acc(t, i, l, (uint32_t)(a >> f) & 1u);
+        to[f] = (uint8_t)i;
     }
+    llk_remap(t, l, len, to);                             /* (its locks with them) */
 }
 /* SEQ > LENGTH, the selected D track: KNOB 1 its LEN 1..64, 2 its DIV (each back on the track's: with the track again, what
  * SEQ TOOLS' LEN and DIV set), 3 SHIFT: its hits a step later / earlier, round (one undo: SAVE held), 4 its CHANCE */

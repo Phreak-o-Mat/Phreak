@@ -25,6 +25,8 @@
  *   PB_RACK       (Phreak, 0.9.166) RACK's lanes: u8 lanes, u8 values a lane, then a track: u8 the lane its knobs show,
  *                the lanes' values (eng_rack.c rack_lane; its last four the lane's LEN DIV SHIFT CHANCE, 0 as older
  *                projects hold: the track's); a project without it: every track the first kit
+ *   PB_LLOCK     (Phreak 2, 0.9.188) RACK's lane locks: u8 a record's size (3), u8 reserved, then (u16 key, u8 value) a
+ *                record (core.h LLK_KEY). An older firmware skips the block
  * No checksum of its own: storage.c keeps a CRC over the whole object, the editor's backup its own. */
 #define PROJ_MAGIC 0x31524850u                 /* "PHR1" */
 #define PROJ_VERSION 1u
@@ -32,7 +34,7 @@
 #define PROJ_NAME_LEN 12u
 #define PROJ_STORE_MAX 12032u                  /* a storage object of three sectors (storage.c) */
 #define PROJ_STEP_REC 13u
-enum { PB_NAME = 1, PB_SONG = 2, PB_MIDI = 3, PB_CGEN = 4, PB_RACK = 5, PB_TRACK = 16, PB_STEPS = 32, PB_MOTION = 48,
+enum { PB_NAME = 1, PB_SONG = 2, PB_MIDI = 3, PB_CGEN = 4, PB_RACK = 5, PB_LLOCK = 6, PB_TRACK = 16, PB_STEPS = 32, PB_MOTION = 48,
        PB_FM6 = 64 };
 #if !FELUCCA_STAB
 #define RK_NV 16u                       /* (Phreak 2: eng_rack.c's, its FILTER and MIX values too) */
@@ -199,6 +201,12 @@ static uint32_t proj_pack(uint8_t *out, uint32_t max, const project_t *q)
         pw_u8(&w, (uint8_t)e->value);
     }
     pw_end(&w);
+    if (q->motion.lkn) {                       /* Phreak 2: RACK's lane locks */
+        pw_begin(&w, PB_LLOCK);
+        pw_u8(&w, 3); pw_u8(&w, 0);
+        for (i = 0; i < q->motion.lkn && i < LLK_MAX; i++) { pw_u16(&w, q->motion.lk[i]); pw_u8(&w, q->motion.lv[i]); }
+        pw_end(&w);
+    }
     if (w.bad)
         return 0;
     out[6] = (uint8_t)w.blocks; out[7] = (uint8_t)(w.blocks >> 8);
@@ -376,8 +384,34 @@ static int proj_import(project_t *q, const void *buf, int n)
                 e->value = (int8_t)d[i + 3u];
                 q->motion.count++;
             }
+        } else if (type == PB_LLOCK) {
+            uint32_t rec = len < 2u ? 0u : d[0];
+            if (rec < 3u || (len - 2u) % rec) return 0;
+            for (i = 2u; i < len && q->motion.lkn < LLK_MAX; i += rec) {
+                uint32_t key = pr_u16(d + i), m;
+                for (m = 0; m < q->motion.lkn && q->motion.lk[m] != key; m++)
+                    ;
+                if ((key & 31u) >= RK_LEN || d[i + 2u] > 127u || m < q->motion.lkn)
+                    continue;                           /* (one this firmware cannot play: dropped, the rest kept) */
+                q->motion.lk[q->motion.lkn] = (uint16_t)key;
+                q->motion.lv[q->motion.lkn++] = d[i + 2u];
+            }
         }                                               /* (another type: a newer firmware's, skipped) */
     }
+    for (i = j = 0; i < q->motion.count; i++) {         /* (Phreak 2: up to 0.9.187 a RACK's E1..E16 records moved whichever */
+        uint32_t p = MOTION_ID(&q->motion.event[i]);    /* lane was shown, and its sound with it: dropped) */
+        if (q->t[(q->motion.event[i].place >> 6) % NTRK].engine != ENGI_RACK || p < P_E0 || p > P_E15)
+            q->motion.event[j++] = q->motion.event[i];
+    }
+    for (q->motion.count = (uint8_t)j; j < MOTION_MAX; j++)
+        memset(&q->motion.event[j], 0, sizeof q->motion.event[j]);
+    for (i = j = 0; i < q->motion.lkn; i++)             /* (no lanes on another engine) */
+        if (q->t[(q->motion.lk[i] >> 14) % NTRK].engine == ENGI_RACK) {
+            q->motion.lk[j] = q->motion.lk[i];
+            q->motion.lv[j++] = q->motion.lv[i];
+        }
+    for (q->motion.lkn = (uint16_t)j; j < LLK_MAX; j++)
+        q->motion.lk[j] = 0, q->motion.lv[j] = 0;
     if (!motion_valid(&q->motion))
         return 0;
     proj_bound(q);                                      /* (every value inside its range; and the sum) */

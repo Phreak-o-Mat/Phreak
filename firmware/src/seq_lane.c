@@ -111,8 +111,8 @@ static uint32_t rk_place(const track_t *t, uint32_t l, const rk_seq_t *q, uint32
 /* lane l's step cnt plays (rep: a RATCH repeat of it) */
 static void rk_lane_play(track_t *t, uint32_t l, rk_seq_t *q, uint32_t cnt, int rep)
 {
-    uint32_t loop, vel, hits, k, part;
-    const step_t *s = &seq_steps(t)[rk_place(t, l, q, cnt, &loop)];
+    uint32_t loop, vel, hits, k, part, idx = rk_place(t, l, q, cnt, &loop);
+    const step_t *s = &seq_steps(t)[idx];
     if (!rep) {
         uint32_t c = step_cond(s), skip = q->skip == cnt + 1u;
         q->rat = 0;
@@ -133,11 +133,13 @@ static void rk_lane_play(track_t *t, uint32_t l, rk_seq_t *q, uint32_t cnt, int 
         q->rat = (uint8_t)(hits - 1u);
     vel = (s->flags & SF_ACCENT) ? 127u : (s->vel ? s->vel : 96u);
     rk_lane_off(t, q);
+    rk_armed[trk_index(t)] = (uint8_t)(idx + 1u);    /* (its locks on the step of its own loop) */
     for (k = 0; k < s->n && k < SNOTES; k++)         /* (another drum of the lane, a low tom: a note) */
         if (drum_lane(s->note[k]) == l)
             trk_note_on(t, q->note = s->note[k], vel);
     if ((s->hit >> l) & 1u)
         trk_note_on(t, q->note = DRUM_LANE_NOTE[l], (s->acc >> l) & 1u ? 127u : vel);
+    rk_armed[trk_index(t)] = 0;
     q->off = part * (uint32_t)t->p[P_SGATE] / 128u;
 }
 /* the latched plays and RATCH repeats due by now; end: the step is over (whatever is left) */
@@ -277,6 +279,33 @@ static uint32_t rk_rec_place(track_t *t, uint32_t l, int32_t *off)
     if (next ? q->fired != at + 1u : q->late != ND_NONE)
         q->skip = at + 1u;
     return rk_place(t, l, q, at, &loop);
+}
+
+/* live recording, a knob of the selected D track turned (motion_capture; i: the lane's value, v: as its knob shows it):
+ * the lane's next hit gets it as a lock, so a turn over several hits leaves each the value it was struck with. The
+ * sound's own value comes back when the knob rests (eng_rack.c rk_ro_back). Not recording: nothing, the sound's own moves */
+static void rk_lock_rec(track_t *t, uint32_t i, int32_t v)
+{
+    uint32_t k = trk_index(t), l = rack_sel[k] % NLANE, len = rk_lane_len(t, l), at, j, f;
+    if (i >= RK_LEN || !rec_on(t) || t != TSEL || !song.playing)
+        return;
+    f = motion_guard();
+    if (rk_ro.mask && (rk_ro.trk != k || rk_ro.lane != l))
+        rk_ro_back();
+    if (!((rk_ro.mask >> i) & 1u))
+        rk_ro.v[i] = rk_base(t, l, i);                /* (the lane has the old value yet: rack_ui_sync) */
+    rk_ro.mask |= 1u << i;
+    rk_ro.trk = (uint8_t)k;
+    rk_ro.lane = (uint8_t)l;
+    rk_ro.ms = fm1_ms;
+    motion_unguard(f);
+    at = rk_lane_at(t, l);
+    at = at < len ? at : len - 1u;
+    for (j = 1; j <= len; j++)
+        if ((step_lanes(&t->step[(at + j) % len]) >> l) & 1u) {
+            (void)llk_put(t, l, (at + j) % len, i, rk_lstored(i, v));
+            return;
+        }
 }
 
 /* an external clock's tempo moved (midi_clock.c): what is counted in samples keeps its place in the step */

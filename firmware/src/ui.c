@@ -517,6 +517,18 @@ static uint32_t lock_id(uint32_t k)
     return id < P_COUNT && motion_param(id) ? id : 0xFFu;
 }
 
+/* (Phreak 2) on a D track: the value of the selected lane KNOB k locks (0..27, eng_rack.c RK_*); -1: the knob is the
+ * track's (FX, LFO, HOME of another engine: lock_id); -2: an empty card */
+static int32_t rk_lock_idx(uint32_t k)
+{
+    uint32_t id = lock_id(k), g, i;
+    if (!rack_track(TSEL) || id < P_E0 || id > P_E15)
+        return -1;
+    g = ui.plk_src && lock_page_ok(ui.plk_src - 1u) ? PAGES[ui.plk_src - 1u].graph : 0u;
+    i = id - P_E0 + (g == GR_RKB || g == GR_RKENV ? RK_B1 : 0u);
+    return i < RK_LEN && rk_lock_desc(TSEL, ui.lane, NSTEP, i) ? (int32_t)i : -2;
+}
+
 static void ev_enter(void);
 /* 1.5 (Discussion #156): MENU > HELP ON: a page entered (here, go_home) shows its hint in the footer for ~2 s
  * (ui_help.c, ui_draw.c draw_foot) */
@@ -916,6 +928,12 @@ static uint32_t fnv(uint32_t h, const void *p, uint32_t n)
         h = (h ^ *b++) * 16777619u;
     return h;
 }
+static uint32_t llk_sig(uint32_t h, uint32_t k)   /* (Phreak 2) track k's lane locks */
+{
+    for (uint32_t j = 0; j < motion.lkn; j++)
+        if ((uint32_t)(motion.lk[j] >> 14) == k) h = fnv(fnv(h, &motion.lk[j], 2), &motion.lv[j], 1);
+    return h;
+}
 static uint32_t steps_sig(const track_t *t) { return fnv(2166136261u, t->step, sizeof t->step); }
 static uint32_t track_sig(const track_t *t)      /* the sound (an FM6 track's patch too), the steps */
 {
@@ -928,6 +946,7 @@ static uint32_t track_sig(const track_t *t)      /* the sound (an FM6 track's pa
     h = fnv(h, fm6_patch[k], sizeof fm6_patch[k]); /* (a patch the editor sent between two loads) */
     for (uint32_t j = 0; j < motion.count; j++)
         if ((motion.event[j].place >> 6) == k) h = fnv(h, &motion.event[j], sizeof motion.event[j]);
+    h = llk_sig(h, k);
     return h ^ ((motion.on >> k) & 1u);
 }
 static uint32_t motion_sig(const track_t *t)     /* the track's motion only (the sound moves while it plays) */
@@ -935,6 +954,7 @@ static uint32_t motion_sig(const track_t *t)     /* the track's motion only (the
     uint32_t h = 2166136261u, k = trk_index(t);
     for (uint32_t j = 0; j < motion.count; j++)
         if ((motion.event[j].place >> 6) == k) h = fnv(h, &motion.event[j], sizeof motion.event[j]);
+    h = llk_sig(h, k);
     return h ^ ((motion.on >> k) & 1u);
 }
 /* the track's pattern as a song plays it from a slot: the steps, LEN DIV SWING GATE, QUANTIZE, the automation (the
@@ -1040,7 +1060,7 @@ static void load_end(track_t *t)
         return;
     if (load_mo & 1u) {                           /* a sound load: the motion on the common parameters stays */
         (void)motion_sound_loaded(t, load_from, t->eng_req);
-        if ((load_mo & 2u) && motion_count(t))
+        if ((load_mo & 2u) && motion_any(t))
             motion_set_enabled(t, 1);
         load_mo = 0;
     }
@@ -1098,6 +1118,8 @@ static void motion_undo_take(track_t *t, uint32_t tag) { edit_undo_take(t, tag, 
 static void step_undo_take(track_t *t, uint32_t tag) { edit_undo_take(t, tag, UNDO_MOT | UNDO_PAT); }
 static void motion_undo_done(track_t *t)
 {
+    if (rack_track(t))
+        llk_prune(t);                             /* (Phreak 2: a hit taken away took its locks along) */
     undo.after = edit_sig(t);
     undo.keep = 1;
     undo.t_ms = fm1_ms;
@@ -1119,7 +1141,7 @@ static void undo_swap(void)
     }
     t = &trk[(undo.trk - 1u) % NTRK];
     motion_restore(t);
-    motion_store_t current_motion;
+    static motion_store_t current_motion __attribute__((section(".pool")));   /* (over 1 KB: not on the stack) */
     motion_snapshot_track(t, &current_motion);
     if (motion_replace_track(t, &undo.motion_backup) != 0) {
         ui_message("AUTOMATION FULL");
@@ -1886,7 +1908,7 @@ static int act_ready(void)
         return 0;
     if (cur_page()->graph == GR_EVENTS) return ev_act_ready();
     if (cur_page()->graph == GR_TOOLS)                  /* one case per column: CLEAR PAT, INIT */
-        return c == 0u ? !seq_is_empty(TSEL) || motion_count(TSEL) : c == 1u;
+        return c == 0u ? !seq_is_empty(TSEL) || motion_any(TSEL) : c == 1u;
     if (cur_page()->graph == GR_PATS)
         return pat_last[s] != pat_pick() + 1u || steps_sig(TSEL) != pat_sig[s];
     if (cur_page()->graph == GR_USER)

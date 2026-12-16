@@ -632,6 +632,19 @@ On SEQ > STEP, **hold a step** (grid: its white key, several at once; roll: the 
 and **turn KNOB 1–4**: the step gets a lock of the parameter that knob edits on the sound page shown last (HOME's
 four, ENV, LFO, FX, EDIT …). Locked values show bright. **EDIT** tapped while holding clears the held steps' locks.
 
+**On a D track (RACK) Phreak 2:** a lock is the selected drum track's alone. Show the page whose knobs you want to lock first
+(SOUND, MORE, MORE 2, MORE 3, FILTER, MIX, ENV), then SEQ > STEP, hold a white key and turn KNOB 1–4. Every value can be
+locked, MCHN too (another machine for one hit).
+
+- A locked hit rings out as it was struck; the track's next hit has its own values again.
+- A lock belongs to its hit: it moves along with SHIFT, REVERSE and DOUBLE and goes when you delete the hit.
+- On the grid a hit with locks has a dark core. **EDIT** with a step held clears the selected track's locks only.
+- **REC** while playing: turn a knob of the drum track and each hit keeps the value it sounded with. Leave the knob alone for
+  just under a second and the sound has its own value back.
+- SEQ > AUTOMATION lists the selected drum track's locks: KNOB 2 step, 3 parameter, 4 value, EDIT deletes. PLAY OFF
+  switches them off with the automation.
+- There is room for 256 locks on the drum tracks, besides the 128 records of all tracks. They are saved in the project.
+
 **Nudge:** hold steps and turn **PRESETS**: they move by 1/16 of a step (−8 … +7). They play only with QUANTIZE OFF
 (SEQ > AUTOMATION).
 
@@ -654,8 +667,8 @@ the right (bright: its own, dim: the pattern's), its own playhead in each row.
   change it there.
 - Turned while playing, the track is at once where it would be since PLAY. SWING, GATE, RATCH, NUDGE and conditions
   apply as ever (1:2 … counts the track's own loops).
-- STEP, DETAIL, EUCLID, the lane tools and live recording work in the selected drum track's own length. Parameter locks and
-  automation still run on the pattern's steps.
+- STEP, DETAIL, EUCLID, the lane tools, live recording and the drum track's parameter locks work in its own length. Locks
+  of DIST, CHO and the LFOs (the whole track's) run on the pattern's steps.
 - Saved in the project. Loading a PHRASE puts every drum track back to the pattern's length.
 
 ### SEQ > DETAIL

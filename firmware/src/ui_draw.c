@@ -1038,7 +1038,7 @@ static void draw_columns(void)
             draw_column(0, "ROW", "ALL", "", VAL(0u), -1, ICON_AUTO);
             fmt_int(val, (int32_t)(motion_count(t) - motion_lock_count(t)));
             draw_column(1, "EVENT", val, "", T_MID, -1, ICON_NONE);
-            fmt_int(val, (int32_t)motion_lock_count(t));   /* parameter locks (SEQ > STEP: a step held, a knob) */
+            fmt_int(val, (int32_t)(motion_lock_count(t) + llk_count(t)));   /* parameter locks (SEQ > STEP: a step held, a knob) */
             draw_column(2, "LOCK", val, "", T_MID, -1, ICON_NONE);
             draw_column(3, "PLAY", motion_enabled(t) ? "ON" : "OFF", "", VAL(3u), -1, motion_icon());
             return;
@@ -1065,6 +1065,18 @@ static void draw_columns(void)
         draw_column(0, "ROW", val, "", VAL(0u), -1, ICON_AUTO);
         fmt_int(val, (int32_t)step + 1);
         draw_column(1, "STEP", val, "", k != EVK_ADD || step < (uint32_t)t->p[P_SLEN] ? VAL(1u) : T_DIM, -1, ICON_AUTO);
+        if (k == EVK_LLK) {                            /* (Phreak 2) a lock of the selected lane */
+            int32_t lv;
+            d = ev_llk(t, c & 0xFFu, &lv);
+            draw_column(2, "PARAM", d ? d->label : "--", "", d ? VAL(2u) : T_DIM, -1, ICON_AUTO);
+            if (d) {
+                param_format(d, lv, val, &unit);
+                draw_column(3, "LOCK", val, unit, VAL(3u), RATIO(d, enum_rank(d, lv)), param_icon(d, lv));
+            } else {                                   /* (the machine has no such value) */
+                draw_column(3, "LOCK", "--", "", T_DIM, -1, ICON_AUTO);
+            }
+            return;
+        }
         if (!ev_id_ok(t, id)) {
             draw_column(2, "PARAM", "--", "", T_DIM, -1, ICON_AUTO);
             draw_column(3, "VALUE", "--", "", T_DIM, -1, ICON_AUTO);
@@ -1262,6 +1274,23 @@ static void draw_columns(void)
             const param_desc_t *d;
             int16_t v;
             int on;
+#if FELUCCA_STAB
+            int32_t x = rk_lock_idx(c);
+            if (x != -1) {                              /* (Phreak 2) a D track: the lane's own values */
+                uint32_t l = ui.lane % NLANE;
+                int32_t j = x >= 0 ? llk_find(TSEL, l, st, (uint32_t)x) : -1, sv;
+                d = x >= 0 ? rk_lock_desc(TSEL, l, st, (uint32_t)x) : 0;
+                if (!d) {
+                    draw_column(c, "", "", "", T_THEME, -1, ICON_AUTO);
+                    continue;
+                }
+                sv = j >= 0 ? motion.lv[j] : rk_base(TSEL, l, (uint32_t)x);
+                sv = x == RK_LEVEL ? sv : rk_shown((uint32_t)x, (uint32_t)sv);
+                param_format(d, sv, val, &unit);
+                draw_column(c, d->label, val, unit, j >= 0 ? VAL(c) : T_DIM, RATIO(d, enum_rank(d, sv)), param_icon(d, sv));
+                continue;
+            }
+#endif
             if (id == 0xFFu) {
                 draw_column(c, "", "", "", T_THEME, -1, ICON_AUTO);
                 continue;

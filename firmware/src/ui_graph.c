@@ -307,7 +307,7 @@ static void graph_grid(const track_t *t, uint16_t c)
 {
     uint32_t l, i, len = (uint32_t)t->p[P_SLEN], base = ui.bank * 16u, mute = drum_mute[trk_index(t) % NPART];
     uint32_t top = len > grid_len(t) ? len : grid_len(t);   /* (Phreak 2: a lane's own LEN, seq_lane.c) */
-    uint64_t locks = motion_lock_steps(trk_index(t));
+    uint64_t locks = lock_marks(t), lks;
     int32_t y0 = 6;
     for (i = 0; i < 16u && base + i < top; i++) {   /* a parameter lock: a mark over the step; CHANCE / RATCH / */
         if ((locks >> (base + i)) & 1u)               /* NUDGE set (1.5.1, DETAIL): a dot under it */
@@ -330,6 +330,7 @@ static void graph_grid(const track_t *t, uint16_t c)
             GFX_HOOK_ALIGN(0, y, 0, y + 14, AL_V, "drum lane mute icon centred up/down");
             cv_icon_in(27, y, 0, 14, 12, ICON_MUTE, T_DIM, row);
         }
+        lks = rack_track(t) ? llk_steps(t, l) : 0u;
         for (i = 0; i < 16u && base + i < ll; i++) {
             const step_t *st = &seq_steps(t)[base + i];
             uint32_t b = 1u << l;
@@ -340,6 +341,8 @@ static void graph_grid(const track_t *t, uint16_t c)
                 cv_rrect(x, y + 2, 10, 10, 2, (step_accents(st) & b) ? ac : hc, row);
             else
                 cv_rect(x + 4, y + 6, 2, 2, i % 4u == 0u || sel ? T_MID : T_DIM);
+            if (((lks >> (base + i)) & 1u) && (step_lanes(st) & b))   /* (Phreak 2) the hit has locks: a dark core */
+                cv_rrect(x + 3, y + 5, 4, 4, 1, row, (step_accents(st) & b) ? ac : hc);
             if (sel && base + i == ui.cursor)          /* the cursor: a 1 px frame */
                 cv_frame(x - 1, y + 1, 12, 12, T_TEXT);
         }
@@ -1102,6 +1105,8 @@ static uint32_t graph_signature(void)
              drum_mute[trk_index(t) % NPART] * 2654435761u;
         {                                            /* the parameter locks' marks (the roll, the grid) */
             uint64_t lk = motion_lock_steps(trk_index(t));
+            for (i = 0; rack_track(t) && i < motion.lkn; i++)   /* (Phreak 2: the lanes') */
+                h = (h ^ motion.lk[i]) * 16777619u;
             h = (h ^ (uint32_t)lk ^ (uint32_t)(lk >> 32) * 2654435761u) * 16777619u;
         }
         if (detail_on())                             /* DETAIL: QUANTIZE (NUDGE's DIM), the lane named in the accent */
@@ -1335,7 +1340,7 @@ static void graph_events(void)
             str_cpy(b, "EVENT ", sizeof b);
             fmt_int(b + str_len(b), (int32_t)(motion_count(t) - motion_lock_count(t)));
             str_cpy(b + str_len(b), "  LOCK ", sizeof b - str_len(b));
-            fmt_int(b + str_len(b), (int32_t)motion_lock_count(t));
+            fmt_int(b + str_len(b), (int32_t)(motion_lock_count(t) + llk_count(t)));
             GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "list row text centred up/down");
             cv_text_on(14, y + LIST_TY, &AF_M, "PLAY", sel ? T_INK : T_MID, bg);
             GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "list row text centred up/down");
@@ -1357,7 +1362,7 @@ static void graph_events(void)
             cv_text_r(226, y + LIST_TY, &AF_M, b, sel ? T_INK : T_MID, bg);
             continue;
         }
-        if (c >> 8 != EVK_REC) {                     /* a step's CHANCE / RATCH / NUDGE: "STEP 05 CHANCE  50%" */
+        if (c >> 8 != EVK_REC && c >> 8 != EVK_LLK) {   /* a step's CHANCE / RATCH / NUDGE: "STEP 05 CHANCE  50%" */
             uint32_t s = c & 0xFFu, kd = c >> 8;
             int32_t v = ev_sval(&t->step[s], kd);
             uint16_t vc = (kd == EVK_NUDGE && !ev_nudge_plays(t, &t->step[s])) ||   /* (QUANTIZE ON ..) */
@@ -1389,21 +1394,26 @@ static void graph_events(void)
             continue;
         }
         {
-            const motion_event_t *e = &motion.event[c & 0xFFu];
-            uint32_t id = MOTION_ID(e), lock = (e->param & MOTION_LOCK) != 0u;
+            int ll = c >> 8 == EVK_LLK;             /* (Phreak 2) a lock of the selected lane */
+            const motion_event_t *e = &motion.event[ll ? 0u : c & 0xFFu];
+            uint32_t id = MOTION_ID(e), lock = ll || (e->param & MOTION_LOCK) != 0u, st = ev_step_of(c);
             char b[16], nm[12];
-            const char *unit;
-            const param_desc_t *d = track_desc(t, id);
-            int32_t x;
-            b[0] = (char)('0' + ((e->place & 63u) + 1u) / 10u);
-            b[1] = (char)('0' + ((e->place & 63u) + 1u) % 10u);
+            const char *unit = "";
+            int32_t x, v = e->value;
+            const param_desc_t *d = ll ? ev_llk(t, c & 0xFFu, &v) : track_desc(t, id);
+            b[0] = (char)('0' + (st + 1u) / 10u);
+            b[1] = (char)('0' + (st + 1u) % 10u);
             b[2] = 0;
             GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "list row text centred up/down");
             cv_text_on(14, y + LIST_TY, &AF_M, lock ? "LOCK" : "AUTO", sel ? T_INK : lock ? T_ACCENT : T_MID, bg);
             GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "list row text centred up/down");
             cv_text_on(EV_SX, y + LIST_TY, &AF_M, b, sel ? T_INK : T_MID, bg);
-            param_format(d, e->value, b, &unit);
-            ev_name(t, id, nm);
+            str_cpy(b, "--", sizeof b);
+            str_cpy(nm, d ? d->label : "--", sizeof nm);
+            if (d)
+                param_format(d, v, b, &unit);
+            if (!ll)
+                ev_name(t, id, nm);
             x = ev_value(y, b, unit, sel ? T_INK : T_TEXT, bg);
             GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "list row text centred up/down");
             cv_free_text(EV_NX, y + LIST_TY, &AF_M, nm, sel ? T_INK : T_TEXT, bg, x - 8 - EV_NX);

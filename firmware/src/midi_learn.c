@@ -101,6 +101,10 @@ static void ml_knob(const track_t *t, uint32_t id)
         midi_cc_out(MCK_TRK, id, trk_index(t), t->p[id]);
     if (!ui.ml.on || id >= P_COUNT)
         return;
+    if (rk_bank && id >= P_E0 && id <= P_E15 && rack_track(t)) {   /* (Phreak 2: a D track's MORE 2, MORE 3, ENV) */
+        ui_message("FIXED CC 40-50");
+        return;
+    }
     ui.ml.trk = (uint8_t)trk_index(t);
     ui.ml.id = (uint8_t)id;
     ui.ml.pick = 1;

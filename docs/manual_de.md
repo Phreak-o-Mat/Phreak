@@ -645,6 +645,19 @@ der gerade eingegeben wird) und **KNOB 1–4 drehen**: Der Step bekommt einen Lo
 der zuletzt gezeigten Sound-Seite bedient (die vier von HOME, ENV, LFO, FX, EDIT …). Gelockte Werte erscheinen hell.
 **EDIT** tippen, während du hältst, löscht die Locks der gehaltenen Steps.
 
+**Auf einer D-Spur (RACK) Phreak 2:** Der Lock gilt nur für die gewählte Drum-Spur. Erst die Seite zeigen, deren Regler du
+locken willst (SOUND, MORE, MORE 2, MORE 3, FILTER, MIX, ENV), dann SEQ > STEP, weiße Taste halten, KNOB 1–4 drehen. Alle
+Werte gehen, auch MCHN (eine andere Machine für einen Schlag).
+
+- Ein gelockter Schlag klingt so aus, wie er angeschlagen wurde; erst der nächste Schlag der Spur hat wieder die eigenen Werte.
+- Ein Lock gehört zu seinem Schlag: Er wandert bei SHIFT, REVERSE und DOUBLE mit und verschwindet, wenn du den Schlag löschst.
+- Im Raster hat ein Schlag mit Locks einen dunklen Kern. **EDIT** bei gehaltenem Step löscht nur die Locks der gewählten Spur.
+- **REC** beim Spielen: Drehst du einen Regler der Drum-Spur, bekommt jeder Schlag den Wert, mit dem er erklang. Lässt du den
+  Regler knapp eine Sekunde ruhen, hat der Sound wieder seinen eigenen Wert.
+- SEQ > AUTOMATION zeigt die Locks der gewählten Drum-Spur: KNOB 2 Step, 3 Parameter, 4 Wert, EDIT löscht. PLAY OFF schaltet
+  sie mit der Automation aus.
+- Platz ist für 256 Locks auf den Drum-Spuren, zusätzlich zu den 128 Einträgen aller Spuren. Sie stehen im Projekt.
+
 **Nudge:** Steps halten und **PRESETS** drehen: Sie verschieben sich um 1/16 Step (−8 … +7). Sie wirken nur mit
 QUANTIZE OFF (SEQ > AUTOMATION).
 
@@ -667,8 +680,8 @@ rechts ihre Länge (hell: eine eigene, dunkel: die des Patterns), in jeder Zeile
   ihn dort änderst.
 - Beim Drehen im laufenden Betrieb steht die Spur sofort dort, wo sie seit PLAY stünde. SWING, GATE, RATCH, NUDGE und
   Bedingungen gelten wie sonst (1:2 … zählt die eigenen Durchläufe der Spur).
-- STEP, DETAIL, EUCLID, die Lane-Tools und die Live-Aufnahme arbeiten in der eigenen Länge der gewählten Drum-Spur.
-  Parameter-Locks und Automation laufen noch auf den Steps des Patterns.
+- STEP, DETAIL, EUCLID, die Lane-Tools, die Live-Aufnahme und die Parameter-Locks der Drum-Spur arbeiten in ihrer
+  eigenen Länge. Locks auf DIST, CHO und den LFOs (Werte der ganzen Spur) laufen auf den Steps des Patterns.
 - Gespeichert im Projekt. Eine geladene PHRASE setzt alle Drum-Spuren auf die Pattern-Länge zurück.
 
 ### SEQ > DETAIL

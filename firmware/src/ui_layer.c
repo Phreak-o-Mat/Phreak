@@ -452,7 +452,7 @@ static void tools_key(uint32_t p)
 static void rec_clear(void)
 {
     track_t *t = TSEL;
-    if (seq_is_empty(t) && !motion_count(t)) {
+    if (seq_is_empty(t) && !motion_any(t)) {
         ui_message("NOTHING TO CLEAR");
         return;
     }
@@ -871,7 +871,7 @@ static int glo_vt_sounding(uint32_t v)                  /* (Phreak 2) black key 
 #else
 #define glo_vt_sounding(v) 0
 #endif
-static int rec_clearable(void) { return !seq_is_empty(TSEL) || motion_count(TSEL) != 0u; }
+static int rec_clearable(void) { return !seq_is_empty(TSEL) || motion_any(TSEL) != 0u; }
 static uint32_t layer_leds(uint32_t *br)
 {
     uint32_t k, m = 0, n = 0, l = ui.layer, held = perf_held | perf_latched, ok = perf_avail();

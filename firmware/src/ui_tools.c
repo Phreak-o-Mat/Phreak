@@ -73,6 +73,8 @@ static void tl_unlock(track_t *t, uint64_t was, uint32_t len)
     for (i = 0; i < len; i++)
         if (((was >> i) & 1u) && t->step[i].time == ST_REST)
             (void)motion_clear_locks(t, i);
+    if (rack_track(t))
+        llk_prune(t);                                   /* (Phreak 2: a lane's locks go with its hits) */
 }
 
 /* step j of t becomes the undo copy's step src[j] (taken just before), its automation and locks with it */
@@ -91,6 +93,9 @@ static void tl_order(track_t *t, uint32_t len, const uint8_t *src)
             e->place = (uint8_t)(k << 6 | to[e->place & 63u]);
     }
     motion_unguard(f);
+    for (j = 0; rack_track(t) && j < NLANE; j++)        /* (Phreak 2: the lanes' locks; one with a LEN of its own: */
+        if (!rack_lane[rack_ti(t)][j][RK_LEN])          /* tl_own_lanes) */
+            llk_remap(t, j, len, to);
 }
 
 /* REVERSE: the mirror order; a note's ties (after it) would come before it, so the note goes first again */
@@ -513,6 +518,26 @@ static int tl_motion_plan(track_t *t, uint32_t lo, uint32_t hi, uint32_t cn, uin
     }
     if (motion.count - motion_count(t) + n > MOTION_MAX)
         ok = 0;
+    {   /* (Phreak 2) the lanes' locks the same way; a lane with a LEN of its own: as they are */
+        uint32_t ln = 0;
+        for (i = 0; i < motion.lkn; i++) {
+            uint32_t x = motion.lk[i], s = (x >> 5) & 63u, own;
+            if (x >> 14 != k)
+                continue;
+            own = rack_lane[k][(x >> 11) & 7u][RK_LEN];
+            if (!own && s >= lo && s < hi)
+                continue;
+            if (ln < LLK_MAX) { tl_mo.lk[ln] = (uint16_t)x; tl_mo.lv[ln] = motion.lv[i]; }
+            ln++;
+            if (!own && s < cn) {
+                if (ln < LLK_MAX) { tl_mo.lk[ln] = (uint16_t)(x + (by << 5)); tl_mo.lv[ln] = motion.lv[i]; }
+                ln++;
+            }
+        }
+        if (motion.lkn - llk_count(t) + ln > LLK_MAX)
+            ok = 0;
+        tl_mo.lkn = (uint16_t)(ln < LLK_MAX ? ln : LLK_MAX);
+    }
     tl_mo.count = (uint8_t)(n < MOTION_MAX ? n : MOTION_MAX);
     motion_unguard(f);
     return ok;
@@ -566,12 +591,14 @@ static void tl_own_lanes(track_t *t, uint32_t p)
     uint32_t l, i;
     for (l = 0; rack_track(t) && l < NLANE; l++) {
         uint32_t n = rk_lane_len(t, l);
+        uint8_t to[NSTEP];
         if (!rack_lane[rack_ti(t)][l][RK_LEN])
             continue;
         for (i = 0; i < NSTEP; i++) {
             uint32_t f = i >= n ? i : p == TL_REV ? n - 1u - i : p == TL_LEFT ? (i + 1u) % n : p == TL_RIGHT ? (i + n - 1u) % n : i;
             const step_t *s = &undo.step[f];
             uint32_t h = tl_lane(s, l);
+            to[f] = (uint8_t)i;
             if (i < n && p == TL_CLEAR)
                 h = 0;
             else if (i < n && p == TL_BEAT)
@@ -580,6 +607,7 @@ static void tl_own_lanes(track_t *t, uint32_t p)
             if (h)
                 grid_acc(t, i, l, p == TL_BEAT && i < n ? 0u : (step_accents(s) >> l) & 1u);
         }
+        llk_remap(t, l, n, to);
         if (p == TL_RANDOM)
             tl_lane_rnd(t, n, l, 1);
     }
@@ -661,6 +689,11 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
             tl_lane_clear(t, len, l);
             msg = " CLEARED";
         } else if (p == TL_LREV) {
+            uint8_t to[NSTEP];
+            for (i = 0; i < len; i++)
+                to[i] = (uint8_t)(len - 1u - i);
+            if (rack_track(t))
+                llk_remap(t, l, len, to);               /* (Phreak 2: its locks with it) */
             for (i = 0; i < len; i++) {
                 const step_t *s = &undo.step[len - 1u - i];
                 grid_hit(t, i, l, tl_lane(s, l));

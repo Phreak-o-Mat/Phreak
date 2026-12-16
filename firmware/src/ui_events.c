@@ -43,10 +43,13 @@ static void confirm_open(uint32_t kind, uint32_t trk);
 #define EV_NUDGE 0xFCu                                  /* a NUDGE, */
 #define EV_CHANCE 0xFDu                                 /* a CHANCE, */
 #define EV_RATCH 0xFEu                                  /* a RATCH (0xFF: none) */
-enum { EVK_TOP, EVK_REC, EVK_CHANCE, EVK_RATCH, EVK_ADD, EVK_NUDGE, EVK_QNT, EVK_VEL };   /* (NUDGE, QUANTIZE: 1.2,
+enum { EVK_TOP, EVK_REC, EVK_CHANCE, EVK_RATCH, EVK_ADD, EVK_NUDGE, EVK_QNT, EVK_VEL,
+       EVK_LLK };   /* (NUDGE, QUANTIZE: 1.2,
                                                                                            * #162; VEL: 1.5, #173) */
 #define EVC(k, a) ((uint16_t)((uint32_t)(k) << 8 | (a)))   /* a row: its kind, its record (EVK_REC) or its step */
-#define EV_ROWS (3u + MOTION_MAX + 4u * NSTEP)
+#define EV_LLK 64u                                      /* (Phreak 2) on a D track: the selected lane's locks (motion.lk: the */
+                                                        /* first 64), EVK_LLK rows: KNOB 2 another hit, 3 value, 4 to what; EDIT */
+#define EV_ROWS (3u + MOTION_MAX + 4u * NSTEP + EV_LLK)
 static int ev_sid(uint32_t id) { return id >= EV_VEL && id <= EV_RATCH; }   /* a step's own field */
 static int ev_skd(uint32_t k) { return k == EVK_CHANCE || k == EVK_RATCH || k == EVK_NUDGE || k == EVK_VEL; }
 
@@ -58,6 +61,8 @@ static int ev_id_ok(const track_t *t, uint32_t id)
     if (ev_sid(id))
         return 1;
     if (id >= P_COUNT || !motion_param(id))
+        return 0;
+    if (rack_track(t) && id >= P_E0 && id <= P_E15)     /* (Phreak 2: a lane's: locked on the grid, EVK_LLK) */
         return 0;
     if (id >= P_LN0 && id <= P_LN7)
         return drum_track(t);
@@ -191,7 +196,11 @@ static uint32_t ev_list(uint16_t *rw)
 {
     const track_t *t = TSEL;
     uint8_t idx[MOTION_MAX];
-    uint32_t m = motion_rows(song.sel, idx), len = ev_len(t), n = 0, j = 0, s, k;
+    uint32_t m = motion_rows(song.sel, idx), len = ev_len(t), n = 0, j = 0, s, k, i, nl = 0;
+    uint8_t lx[EV_LLK];                                 /* (Phreak 2) the selected lane's locks */
+    for (i = 0; rack_track(t) && i < motion.lkn && nl < EV_LLK; i++)
+        if ((uint32_t)(motion.lk[i] >> 11) == (song.sel << 3 | ui.lane % NLANE))
+            lx[nl++] = (uint8_t)i;
     static const uint8_t SK[4] = {EVK_CHANCE, EVK_RATCH, EVK_NUDGE, EVK_VEL};
     rw[n++] = EVC(EVK_TOP, 0);
     rw[n++] = EVC(EVK_QNT, 0);
@@ -202,6 +211,9 @@ static uint32_t ev_list(uint16_t *rw)
                 rw[n++] = EVC(SK[k], s);
         for (; j < m && (motion.event[idx[j]].place & 63u) == s; j++)
             rw[n++] = EVC(EVK_REC, idx[j]);
+        for (i = 0; i < nl; i++)
+            if (((motion.lk[lx[i]] >> 5) & 63u) == s)
+                rw[n++] = EVC(EVK_LLK, lx[i]);
     }
     rw[n++] = EVC(EVK_ADD, 0);
     return n;
@@ -219,7 +231,7 @@ static uint32_t ev_cur(uint16_t *rw, uint32_t *np)
 static uint32_t ev_step_of(uint32_t c)
 {
     uint32_t k = c >> 8, a = c & 0xFFu;
-    return k == EVK_REC ? motion.event[a].place & 63u : k == EVK_ADD ? ui.ev_step : k == EVK_QNT ? 0u : a;
+    return k == EVK_REC ? motion.event[a].place & 63u : k == EVK_LLK ? (motion.lk[a] >> 5) & 63u : k == EVK_ADD ? ui.ev_step : k == EVK_QNT ? 0u : a;
 }
 
 /* the page opened, or the track or its sound changed: + ADD's step and parameter inside what the track has */
@@ -264,6 +276,8 @@ static uint32_t ev_sig(void)
         if (c >> 8 == EVK_REC)
             c ^= (uint32_t)motion.event[c & 0xFFu].place << 24 | (uint32_t)motion.event[c & 0xFFu].param << 16 |
                  (uint32_t)(uint16_t)motion.event[c & 0xFFu].value << 8;
+        else if (c >> 8 == EVK_LLK)
+            c ^= (uint32_t)motion.lk[c & 0xFFu] << 16 | (uint32_t)motion.lv[c & 0xFFu] << 9;
         else if (ev_skd(c >> 8))
             c ^= (uint32_t)ev_sval(&t->step[c & 0xFFu], c >> 8) << 16;
         h = (h ^ c) * 16777619u;
@@ -290,7 +304,7 @@ static int ev_act_ready(void)
     uint16_t rw[EV_ROWS];
     uint32_t c = ev_cur(rw, 0), k = c >> 8;
     if (k == EVK_TOP)
-        return motion_count(TSEL) != 0u;
+        return motion_any(TSEL) != 0u;
     if (k == EVK_ADD)
         return ev_sid(ui.ev_id) || (motion.count < MOTION_MAX && ev_id_ok(TSEL, ui.ev_id));
     return k == EVK_REC;
@@ -339,6 +353,53 @@ static void ev_step_knob(track_t *t, uint32_t slot, int32_t s, uint32_t c)
     ev_follow(c);
 }
 
+/* (Phreak 2) a lane lock's row (record j): its value's card, its value as that shows it */
+static const param_desc_t *ev_llk(const track_t *t, uint32_t j, int32_t *v)
+{
+    uint32_t x = motion.lk[j], i = x & 31u;
+    *v = i == RK_LEVEL ? motion.lv[j] : rk_shown(i, motion.lv[j]);
+    return rk_lock_desc(t, (x >> 11) & 7u, (x >> 5) & 63u, i);
+}
+/* .. KNOB 2 its step (the lane's next hit without this lock), 3 its value (the next one the machine has, from the
+ * sound's own), 4 what it locks it to */
+static void ev_llk_knob(track_t *t, uint32_t slot, int32_t s, uint32_t j)
+{
+    uint32_t x = motion.lk[j], l = (x >> 11) & 7u, st = (x >> 5) & 63u, i = x & 31u, f, v = motion.lv[j];
+    uint32_t m = (uint32_t)(s > 0 ? s : -s), nst = st, ni = i;
+    int32_t at, sv, d = s > 0 ? 1 : -1;
+    const param_desc_t *pd;
+    if (slot == 1u) {
+        for (at = (int32_t)st; m; ) {
+            at += d;
+            if (at < 0 || at >= (int32_t)rk_lane_len(t, l))
+                break;
+            if (((step_lanes(&t->step[at]) >> l) & 1u) && llk_find(t, l, (uint32_t)at, i) < 0)
+                nst = (uint32_t)at, m--;
+        }
+    } else if (slot == 2u) {
+        for (at = (int32_t)i; m; ) {
+            at += d;
+            if (at < 0 || at >= RK_LEN)
+                break;
+            if (rk_lock_desc(t, l, st, (uint32_t)at) && llk_find(t, l, st, (uint32_t)at) < 0)
+                ni = (uint32_t)at, m--;
+        }
+        if (ni != i)
+            v = rk_base(t, l, ni);
+    } else if ((pd = ev_llk(t, j, &sv)) != 0) {
+        v = rk_lstored(i, param_turn(pd, sv, accel(EN_K1 + slot, s, pd->fmt == F_ENUM ? 0 : pd->max - pd->min)));
+    }
+    if (nst == st && ni == i && v == motion.lv[j])
+        return;
+    motion_undo_take(t, 0x280u | slot | j << 10);
+    f = motion_guard();
+    motion.lk[j] = LLK_KEY(trk_index(t), l, nst, ni);
+    motion.lv[j] = (uint8_t)v;
+    motion_unguard(f);
+    motion_undo_done(t);
+    ev_follow(EVC(EVK_LLK, j));
+}
+
 /* KNOB slot turned s on AUTOMATION */
 static void ev_knob(uint32_t slot, int32_t s)
 {
@@ -375,6 +436,10 @@ static void ev_knob(uint32_t slot, int32_t s)
         else if (slot == 2u)
             for (i = (uint32_t)(s > 0 ? s : -s); i; i--)
                 ui.ev_id = (uint8_t)ev_id_step(t, NSTEP, ui.ev_id, s > 0 ? 1 : -1);
+        return;
+    }
+    if (k == EVK_LLK) {
+        ev_llk_knob(t, slot, s, c & 0xFFu);
         return;
     }
     if (k != EVK_REC) {
@@ -434,7 +499,7 @@ static void ev_oct(void)
     if (ev_busy())
         return;
     if (k == EVK_TOP) {
-        if (!motion_count(t))
+        if (!motion_any(t))
             ui_message("NOTHING TO CLEAR");
         else
             confirm_open(CF_CLEAR_MOTION, song.sel);
@@ -516,6 +581,9 @@ static void ev_delete(void)
         e = &motion.event[c & 0xFFu];
         motion_undo_take(t, 0);
         motion_delete_event(t, e->place & 63u, MOTION_ID(e));
+    } else if (k == EVK_LLK) {
+        motion_undo_take(t, 0);
+        llk_delete(c & 0xFFu);
     } else {
         step_undo_take(t, 0);
         ev_sput(&t->step[c & 0xFFu], k, ev_sdefv(k));

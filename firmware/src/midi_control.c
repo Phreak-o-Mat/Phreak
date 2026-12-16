@@ -255,12 +255,43 @@ static uint32_t mcc_scale_out(const param_desc_t *d, int32_t v)
         v = enum_rank(d, v);
     return d->max > d->min ? (uint32_t)clamp(((v - d->min) * 127 + (d->max - d->min) / 2) / (d->max - d->min), 0, 127) : 0u;
 }
+/* (Phreak 2) a RACK: CC16..31 are the selected D track's first sixteen values (SOUND MORE FILTER MIX), CC40..50 the
+ * next eleven (KICK's MORE 2 and MORE 3, ENV), whichever page is open */
+#define MCC_RK1 40u
+static int midi_cc_rack(track_t *t, uint32_t i, uint32_t value)   /* i: the lane's value; 1: it is one */
+{
+    uint32_t k = trk_index(t), l = rack_sel[k] % NLANE;
+    const param_desc_t *d;
+    int32_t v;
+    if (!rack_track(t) || i >= RK_LEN)
+        return 0;
+    d = rk_lock_desc(t, l, NSTEP, i);
+    if (!d)
+        return 1;                                       /* (the machine has none there) */
+    v = d->min + ((int32_t)value * (d->max - d->min) + 63) / 127;
+    if (i >> 4 == rk_bank) {                            /* on the knobs now: as a knob (rack_ui_sync takes it) */
+        if (t->p[P_E0 + (i & 15u)] != v) {
+            t->p[P_E0 + (i & 15u)] = (int16_t)v;
+            rk_lock_rec(t, i, v);
+        }
+        return 1;
+    }
+    rk_lock_rec(t, i, v);
+    if (i == RK_LEVEL)
+        t->p[P_LN0 + l] = (int16_t)v;
+    else
+        rack_lane[k][l][i] = rk_stored(i, v);
+    return 1;
+}
+
 /* a CC sets parameter id of track t as a knob would: 0..127 over its range */
 static volatile uint8_t mcc_mute_seen;                 /* (Phreak) the tracks' MUTE as last sent or heard */
 static void midi_cc_set(track_t *t, uint32_t id, uint32_t value)
 {
     const param_desc_t *d = param_desc_of(eng_idx(t->eng_req), id);
     int32_t v = d->min + ((int32_t)value * (d->max - d->min) + 63) / 127;
+    if (id >= P_E0 && id <= P_E15 && midi_cc_rack(t, id - P_E0, value))   /* (a learned CC too) */
+        return;
     if (d->max <= d->min || t->p[id] == v)
         return;
     t->p[id] = (int16_t)v;
@@ -314,6 +345,10 @@ static void __attribute__((noinline)) midi_cc_map(track_t *t, uint32_t cc, uint3
     uint32_t i, id = 0xFFFFu, e;
     if (midi_learned(cc, value))                /* (a learned CC is the user's: not the map's) */
         return;
+    if (cc >= MCC_RK1 && cc < MCC_RK1 + RK_LEN - RK_B1) {
+        (void)midi_cc_rack(t, cc - MCC_RK1 + RK_B1, value);
+        return;
+    }
     if (cc >= MCC_E0 && cc < MCC_E0 + 16u) {    /* (Phreak) EDIT 1..16 of the track's engine */
         id = P_E0 + cc - MCC_E0;
         if (param_desc_of(eng_idx(t->eng_req), id)->label)
@@ -502,9 +537,13 @@ static void midi_cc_out(uint32_t kind, uint32_t id, uint32_t k, int32_t v)
 {
     const param_desc_t *d;
     uint32_t cc = midi_cc_of(kind, id, k % NTRK), ch, x, slot;
+    if (kind == MCK_TRK && rk_bank && id >= P_E0 && id <= P_E15 && rack_track(&trk[k % NTRK]))   /* (Phreak 2: MORE 2 .. ENV) */
+        cc = id - P_E0 < RK_WIN_N ? MCC_RK1 + id - P_E0 : 0u;
     if (!cc || cc > 119u)
         return;
     d = kind == MCK_CG ? &CGP[id] : kind == MCK_GLB ? &GP[id] : param_desc_of(eng_idx(trk[k % NTRK].eng_req), id);
+    if (kind == MCK_TRK && id >= P_E0 && id <= P_E15 && rack_track(&trk[k % NTRK]))
+        d = track_desc(&trk[k % NTRK], id);             /* (Phreak 2: the lane's machine's range, as midi_cc_rack) */
     x = mcc_scale_out(d, v);
     slot = kind == MCK_GLB ? NTRK : k % NTRK;
     if (midi_cc_last[slot][cc] == x + 1u)

@@ -49,6 +49,12 @@ static int motion_param(uint32_t id)
 static int motion_valid(const motion_store_t *m)
 {
     uint32_t i, j;
+    if (m->lkn > LLK_MAX) return 0;
+    for (i = 0; i < m->lkn; i++) {
+        if ((m->lk[i] & 31u) >= RK_LEN || m->lv[i] > 127u) return 0;
+        for (j = 0; j < i; j++)
+            if (m->lk[j] == m->lk[i]) return 0;
+    }
     if (m->count > MOTION_MAX || (m->on & ~((1u << NTRK) - 1u))) return 0;
     for (i = 0; i < m->count; i++) {
         const motion_event_t *e = &m->event[i];
@@ -65,6 +71,101 @@ static uint32_t motion_count(const track_t *t)
     for (i = 0; i < motion.count; i++) n += (motion.event[i].place >> 6) == k;
     return n;
 }
+/* ---- (Phreak 2) the RACK's lane locks (core.h LLK_MAX; they play with the track's PLAY, motion.on) ---- */
+static uint32_t llk_count(const track_t *t)
+{
+    uint32_t i, n = 0, k = trk_index(t);
+    for (i = 0; i < motion.lkn; i++) n += (uint32_t)(motion.lk[i] >> 14) == k;
+    return n;
+}
+/* anything on track t: events, locks, its lanes' locks */
+static uint32_t motion_any(const track_t *t) { return motion_count(t) + llk_count(t); }
+static int32_t llk_find(const track_t *t, uint32_t l, uint32_t s, uint32_t i)
+{
+    uint32_t j, key = LLK_KEY(trk_index(t), l, s, i);
+    for (j = 0; j < motion.lkn; j++)
+        if (motion.lk[j] == key) return (int32_t)j;
+    return -1;
+}
+/* the steps where lane l has a lock */
+static uint64_t llk_steps(const track_t *t, uint32_t l)
+{
+    uint32_t j, key = LLK_KEY(trk_index(t), l, 0, 0) >> 11;
+    uint64_t m = 0;
+    for (j = 0; j < motion.lkn; j++)
+        if ((uint32_t)(motion.lk[j] >> 11) == key) m |= (uint64_t)1 << ((motion.lk[j] >> 5) & 63u);
+    return m;
+}
+/* lane l's value i locked to v (as stored) on step s: 0 ok, 1 invalid, 2 full ("AUTOMATION FULL") */
+static int llk_put(const track_t *t, uint32_t l, uint32_t s, uint32_t i, uint32_t v)
+{
+    uint32_t f, k = trk_index(t);
+    int32_t j;
+    if (k >= NTRK || l >= NLANE || s >= NSTEP || i >= RK_LEN || v > 127u) return 1;
+    f = motion_guard();
+    j = llk_find(t, l, s, i);
+    if (j < 0) {
+        if (motion.lkn >= LLK_MAX) { motion_full = 1; motion_unguard(f); return 2; }
+        j = motion.lkn;
+        motion.lk[j] = LLK_KEY(k, l, s, i);
+        motion.lv[j] = (uint8_t)v;
+        RING_PUBLISH();
+        motion.lkn++;
+    }
+    motion.lv[j] = (uint8_t)v;
+    motion.on |= (uint8_t)(1u << k);
+    motion_unguard(f);
+    return 0;
+}
+/* the locks of track k for which keep says no go (0: every one): keep's a is its own; the number gone */
+static uint32_t llk_filter(uint32_t k, int (*keep)(uint32_t key, const void *a), const void *a)
+{
+    uint32_t f = motion_guard(), i, n = 0, gone;
+    for (i = 0; i < motion.lkn; i++) {
+        if ((uint32_t)(motion.lk[i] >> 14) == k && !(keep && keep(motion.lk[i], a))) continue;
+        motion.lk[n] = motion.lk[i];
+        motion.lv[n++] = motion.lv[i];
+    }
+    gone = motion.lkn - n;
+    memset(motion.lk + n, 0, (LLK_MAX - n) * sizeof motion.lk[0]);
+    memset(motion.lv + n, 0, LLK_MAX - n);
+    motion.lkn = (uint16_t)n;
+    motion_unguard(f);
+    return gone;
+}
+static int llk_not_one(uint32_t key, const void *a) { return key != *(const uint32_t *)a; }
+static int llk_not_step(uint32_t key, const void *a) { return ((key >> 5) & 63u) != *(const uint32_t *)a; }
+static int llk_not_lane_step(uint32_t key, const void *a) { return ((key >> 5) & 511u) != *(const uint32_t *)a; }
+static int llk_has_hit(uint32_t key, const void *a)
+{
+    return (step_lanes(&((const track_t *)a)->step[(key >> 5) & 63u]) >> ((key >> 11) & 7u)) & 1u;
+}
+/* lane l's locks on step s / one record gone */
+static uint32_t llk_clear(const track_t *t, uint32_t l, uint32_t s)
+{
+    uint32_t x = l << 6 | s;
+    return llk_filter(trk_index(t), llk_not_lane_step, &x);
+}
+static void llk_delete(uint32_t j)
+{
+    uint32_t x = j < motion.lkn ? motion.lk[j] : 0u;
+    if (j < motion.lkn) (void)llk_filter(x >> 14, llk_not_one, &x);
+}
+/* a lock is its hit's: those whose hit is gone (a step edited, SEQ TOOLS) go too */
+static void llk_prune(const track_t *t)
+{
+    if (motion.lkn) (void)llk_filter(trk_index(t), llk_has_hit, t);
+}
+/* lane l's locks on steps 0..len-1 move with their steps: step s -> to[s] */
+static void llk_remap(const track_t *t, uint32_t l, uint32_t len, const uint8_t *to)
+{
+    uint32_t f = motion_guard(), j, key = LLK_KEY(trk_index(t), l, 0, 0) >> 11, s;
+    for (j = 0; j < motion.lkn; j++)
+        if ((uint32_t)(motion.lk[j] >> 11) == key && (s = (motion.lk[j] >> 5) & 63u) < len)
+            motion.lk[j] = (uint16_t)((motion.lk[j] & ~(63u << 5)) | (uint32_t)to[s] << 5);
+    motion_unguard(f);
+}
+
 /* track t's parameter locks (of motion_count) */
 static uint32_t motion_lock_count(const track_t *t)
 {
@@ -81,6 +182,11 @@ static uint64_t motion_lock_steps(uint32_t k)
         if ((motion.event[i].place >> 6) == k && (motion.event[i].param & MOTION_LOCK))
             m |= (uint64_t)1 << (motion.event[i].place & 63u);
     return m;
+}
+/* .. as the roll and the grid mark them; (Phreak 2) on a RACK the selected lane's too */
+static uint64_t lock_marks(const track_t *t)
+{
+    return motion_lock_steps(trk_index(t)) | (rack_track(t) ? llk_steps(t, rack_sel[trk_index(t)] % NLANE) : 0u);
 }
 /* the lock of track t on step / id: 1 and its value in *v, 0 = none */
 static int motion_lock_get(const track_t *t, uint32_t step, uint32_t id, int16_t *v)
@@ -104,6 +210,12 @@ static uint32_t motion_mask(uint32_t k, uint32_t m[(P_COUNT + 31u) / 32u])
         const motion_event_t *e = &motion.event[i];
         if ((e->place >> 6) != k || MOTION_ID(e) >= P_COUNT) continue;
         m[MOTION_ID(e) / 32u] |= 1u << (MOTION_ID(e) % 32u);
+        any = 1;
+    }
+    for (i = 0; i < motion.lkn && rack_track(&trk[k]); i++) {   /* (Phreak 2) the selected lane's locks: the knobs' window */
+        uint32_t x = motion.lk[i] & 31u;
+        if ((uint32_t)(motion.lk[i] >> 11) != (k << 3 | rack_sel[k] % NLANE) || x >> 4 != rk_bank) continue;
+        m[(P_E0 + (x & 15u)) / 32u] |= 1u << ((P_E0 + (x & 15u)) % 32u);
         any = 1;
     }
     return any;
@@ -159,6 +271,7 @@ static void motion_clear(track_t *t)
         if ((motion.event[i].place >> 6) != k) motion.event[n++] = motion.event[i];
     memset(motion.event + n, 0, (MOTION_MAX - n) * sizeof motion.event[0]);
     motion.count = (uint8_t)n;
+    (void)llk_filter(k, 0, 0);
     motion.on &= (uint8_t)~(1u << k);
     motion_rebase(t);
     motion_full = 0;
@@ -172,6 +285,7 @@ static int motion_put(track_t *t, uint32_t step, uint32_t id, int16_t value, uin
     uint32_t k = trk_index(t), i, f;
     const param_desc_t *d;
     if (k >= NTRK || step >= NSTEP || !motion_param(id)) return 1;
+    if (rack_track(t) && id >= P_E0 && id <= P_E15) return 1;   /* (Phreak 2: a lane's value: its own lock, llk_put) */
     d = param_desc_of(eng_idx(t->eng_req), id);
     if (value < d->min || value > d->max || value < -64 || value > 127) return 1;
     value = (int16_t)param_fit(d, value);                    /* (a retired KIT: the kit it plays) */
@@ -216,13 +330,19 @@ static uint32_t motion_clear_locks(track_t *t, uint32_t step)
     gone = motion.count - n;
     memset(motion.event + n, 0, (MOTION_MAX - n) * sizeof motion.event[0]);
     motion.count = (uint8_t)n;
+    gone += llk_filter(k, step < NSTEP ? llk_not_step : 0, &step);   /* (every lane's there) */
     motion_unguard(f);
     return gone;
 }
+static void rk_lock_rec(track_t *t, uint32_t i, int32_t v);     /* seq_lane.c */
 static int motion_capture(track_t *t, uint32_t id, int16_t value)
 {
     uint32_t k = trk_index(t), idx, len, period, f;
     if (!motion_param(id)) return 0;
+    if (rack_track(t) && id >= P_E0 && id <= P_E15) {       /* (Phreak 2) a lane's value: recorded as its hits' locks */
+        rk_lock_rec(t, RK_WIN(id - P_E0), value);
+        return 0;
+    }
     if (!rec_on(t) || t != TSEL) {
         /* A live edit becomes a new base, even when an earlier motion value is
          * currently sounding. Subsequent recorded events can still override it. */
@@ -297,17 +417,26 @@ static void motion_snapshot_track(track_t *t, motion_store_t *out)
     out->on = motion.on & (uint8_t)(1u << k);
     for (i = 0; i < motion.count; i++)
         if ((motion.event[i].place >> 6) == k) out->event[out->count++] = motion.event[i];
+    for (i = 0; i < motion.lkn; i++)
+        if ((uint32_t)(motion.lk[i] >> 14) == k) {
+            out->lk[out->lkn] = motion.lk[i];
+            out->lv[out->lkn++] = motion.lv[i];
+        }
     motion_unguard(f);
 }
 static int motion_replace_track(track_t *t, const motion_store_t *in)
 {
     uint32_t k = trk_index(t), n = motion.count - motion_count(t), f;
-    if (!motion_valid(in) || n + in->count > MOTION_MAX) return 2;
+    if (!motion_valid(in) || n + in->count > MOTION_MAX || motion.lkn - llk_count(t) + in->lkn > LLK_MAX) return 2;
     for (uint32_t i = 0; i < in->count; i++) if ((in->event[i].place >> 6) != k) return 1;
+    for (uint32_t i = 0; i < in->lkn; i++) if ((uint32_t)(in->lk[i] >> 14) != k) return 1;
     f = motion_guard();
     motion_clear(t);
     memcpy(motion.event + motion.count, in->event, in->count * sizeof in->event[0]);
     motion.count += in->count;
+    memcpy(motion.lk + motion.lkn, in->lk, in->lkn * sizeof in->lk[0]);
+    memcpy(motion.lv + motion.lkn, in->lv, in->lkn);
+    motion.lkn = (uint16_t)(motion.lkn + in->lkn);
     motion.on |= in->on & (uint8_t)(1u << k);
     motion_unguard(f);
     return 0;
@@ -393,6 +522,8 @@ static uint32_t motion_sound_loaded(track_t *t, uint32_t from, uint32_t to)
     gone = motion.count - n;
     memset(motion.event + n, 0, (MOTION_MAX - n) * sizeof motion.event[0]);
     motion.count = (uint8_t)n;
+    if (eng_idx(to) != ENGI_RACK)
+        gone += llk_filter(k, 0, 0);                    /* (Phreak 2: no lanes there) */
     motion_unguard(f);
     return gone;
 }

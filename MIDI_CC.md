@@ -88,6 +88,20 @@ Each track listens and sends on its own channel (default: track 1–4 on channel
 | TDRUM | BD TUN | BD DEC | BD ATK | BD DRV | SD SNP | CH DEC | OH DEC | HT TON | | | | | | | | |
 | KICK | FREQ | DEPTH | P.DEC | RESO | PUNCH | CHAR | RIPPLE | CLICK | DYN | BASS | GAIN | VEL | TRACK | DUCK | D.REL | |
 
+### RACK: the selected drum track (D1–D8)
+
+CC16–31 and CC40–50 always reach the same values, whichever page is open. The knobs send them too.
+
+| CC | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| KICK | MCHN | FREQ | DEPTH | P.DEC | RESO | PUNCH | CHAR | RIPPLE | TYPE | CUTOFF | RESO | ENV | LEVEL | PAN | DLY | REV |
+| others | MCHN | TUNE | DECAY | TONE | X1 | X2 | X3 | X4 | TYPE | CUTOFF | RESO | ENV | LEVEL | PAN | DLY | REV |
+
+| CC | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| KICK | CLICK | DYN | BASS | GAIN | VEL | TRACK | DUCK | D.REL | ENV ATK | ENV HOLD | ENV DEC |
+| others | | | | | | | | | ENV ATK | ENV HOLD | ENV DEC |
+
 ## Global effects (every channel MIDI IN listens to)
 
 | CC | Parameter |
