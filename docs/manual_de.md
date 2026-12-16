@@ -250,7 +250,7 @@ CLICK DYN BASS GAIN, MORE 3 VEL TRACK DUCK D.REL), **ENV** zeigt auf einer D-Spu
 Sounds (ATK 0–1 s, HOLD 0–2 s, DEC 10 ms–3 s; DEC ganz rechts = kein eigenes Abklingen), FILTER (TYPE wie bei STAB, CUTOFF, RESO, ENV: wie weit jeder Schlag den Filter öffnet) und MIX (LEVEL,
 PAN, DLY, REV – je Spur; die Grafik zeigt alle acht im Panorama und ihre Sends). Schwarze Taste 1–8 spielt D1–D8 und
 wählt sie, 9–11 springen (stumm) auf S1–S3; FX zeigt auf einer D-Spur DIST, CHO der Spur und DLY, REV der
-Drum-Spur (dieselben wie MIX); die Seiten LANES und VOICE gibt es auf einer D-Spur nicht; auf D1–D8 lädt PRESETS nur RACK-Kits,
+Drum-Spur (dieselben wie MIX); die Seiten LANES und VOICE gibt es auf einer D-Spur nicht; auf D1–D8 blättert PRESETS durch die Sounds der Machines, OCT− halten + PRESETS durch die Kits (Kapitel 6),
 S1–S3 können kein RACK, DRUM oder TDRUM laden (KICK bleibt); eine gespielte Taste wählt ihre Lane. **GLO halten + schwarze Taste 1–11** schaltet D1–D8 / S1–S3 stumm
 und wieder an (rastet; die Taste leuchtet, solange die Spur spielt); GLO + C4 hebt alle Mutes auf. **HOME** zeigt die acht Drums als Pads (Kürzel, Dn, Punkt =
 spielt, stumm = rot umrandet) und S1–S3 als Kacheln (Engine, Sound, CHD = CHORD GEN an). **MIXER** zeigt elf schmale
@@ -297,7 +297,19 @@ TUNE (Gesamtstimmung ±50 Cent) liegt in MENU > AUDIO.
   KNOB 1 ENG, KNOB 2 die Sound-Nummer, KNOB 3 FAV. Auf einer DRUM-/TDRUM-Spur schalten die schwarzen Tasten die Lanes des Kits
   stumm.
 
-Ein Soundwechsel behält die Steps der Spur. **SAVE halten** macht ihn rückgängig.
+**Auf einer D-Spur (RACK) Phreak 2:**
+
+- **PRESETS** lädt einen Sound nur in die gewählte Drum-Spur: eine Liste über alle Machines (erst die Sounds der eigenen
+  Machine, dann die der nächsten). MIX (LEVEL, PAN, DLY, REV), LENGTH, Locks und Mutes bleiben; FILTER und ENV der Spur
+  gehen auf „aus“, damit der Sound so klingt, wie er gebaut ist.
+- **OCT− halten + PRESETS** lädt ein ganzes **Kit**, auf jeder Seite, auch von S1–S3 aus. Die Oktave bleibt dabei stehen.
+- **SAVE > PRESETS**: KNOB 1 der Sound, KNOB 2 die Machine, KNOB 4 das Kit (solange du drehst oder OCT− hältst, zeigt die
+  Liste die Kits).
+- **Eigene Kits:** SAVE > USER auf einer D-Spur speichert alle acht Drum-Spuren mit ihren Reglern. Sie stehen hinter den
+  Werk-Kits in der Kit-Liste und lassen sich nur auf D1–D8 laden. Kits, die mit v0.9.189 oder älter gespeichert wurden,
+  enthalten die acht Spuren nicht.
+
+Ein Soundwechsel behält die Steps der Spur. **SAVE halten** macht ihn rückgängig (auch ein Kit, mit allen acht Spuren).
 
 ### Werks-Sounds der Phreak-Engines
 
@@ -490,7 +502,18 @@ Ein Drum-Part mit 8 Lanes im Drum-Raster. Jede Lane hat ihre eigene **MACHINE** 
 ist Part 1 ein RACK (RACK KIT), dann STAB, CMPLX und ANALOG.
 
 **Machines:** KICK (die Resonator-Kick von KICK), KICK2 (moderne Sinus-Kick mit Pitch-Sweep, Klick und Drive), 808,
-SNARE, CLAP, TOM, HAT C, HAT O, CYM, BELL, RIM, CONGA, CLAVE.
+SNARE, CLAP, TOM, HAT C, HAT O, CYM, BELL, RIM, CONGA, CLAVE. Phreak 2 hat sechs weitere, TUNE geht dort ±24 Halbtöne:
+
+| Machine | Was | Regler nach TUNE und DECAY |
+|---|---|---|
+| KICK3 | harte Techno-Kick: verzerrter Sinus, der oben stehen bleibt | SWEEP, P.DEC, DIST, HOLD (bis 400 ms), DUCK |
+| SNAR2 | Snare mit Rauschfahne dahinter, ohne Hall-Effekt | TONE, SNAP, SPACE (Länge und Pegel der Fahne), BEND, DRIVE |
+| METAL | FM und Ringmodulation: Amboss, Rohr, Gong | RATIO, FM, RING, F.DEC, DRIVE |
+| STRNG | gezupfte Saite (Karplus-Strong), stimmt auf den Ton | TONE, PICK, BEND, BUZZ, DRIVE |
+| CRUSH | Rauschen oder Rechteck, grob abgetastet | RATE, BITS, SWEEP, TONAL, CUT |
+| FOLD | gefalteter Sinus: Bongos, Knurren, Laser | FOLD, F.DEC, SYMM, SWEEP, DRIVE |
+
+Von STRNG klingen höchstens vier Saiten zugleich; eine fünfte löst die älteste ab.
 
 **Welche Lane die Regler zeigen:** die ausgewählte Lane, wie im Raster (schwarze Tasten 1–8 in SEQ TOOLS oder auf dem
 Raster). Spielst du auf einer RACK-Spur eine Taste, wird ihre Lane ausgewählt. Regler, MIDI-CC und Editor ändern immer
@@ -505,10 +528,10 @@ diese Lane.
 - Jede Lane spielt einstimmig; alle 8 Lanes klingen gleichzeitig. HAT C würgt HAT O ab.
 - **KICK** hat auch den Kompressor der KICK-Engine, je Lane einen eigenen: DYN, BASS, GAIN auf MORE 2. Der LEVEL der Lane kommt
   danach und ändert den Klang nicht.
-- **DUCK** (KICK, KICK2): drückt die anderen Parts bei jedem Schlag dieser Lane herunter (Rückkehr ~290 ms).
+- **DUCK** (KICK, KICK2, KICK3): drückt die anderen Parts bei jedem Schlag dieser Lane herunter (Rückkehr ~290 ms).
 - Lane-Mutes: EDIT halten, schwarze Tasten 1–8 (wie bei DRUM).
-- Presets: RACK KIT, DUB KIT, HARD KIT – alle **trocken** (DLY, REV, DIST, CHO auf 0); Effekte drehst du selbst auf MIX und FX
-  dazu. Ein Kit tauscht nur die Sounds: LEN, DIV und CHANCE der Lanes (SEQ > LENGTH) bleiben. Die Lanes werden in Projekten gespeichert (in User-Presets noch nicht).
+- Kits: RACK KIT, DUB KIT, HARD KIT, STEEL KIT, CRUSH KIT – alle **trocken** (DLY, REV, DIST, CHO auf 0); Effekte drehst du selbst auf MIX und FX
+  dazu. Ein Kit tauscht nur die Sounds: LEN, DIV und CHANCE der Lanes (SEQ > LENGTH) bleiben. Die Lanes werden in Projekten und in User-Presets gespeichert.
 
 ### Drei LFOs **Phreak (LFO 2 und LFO 3)**
 

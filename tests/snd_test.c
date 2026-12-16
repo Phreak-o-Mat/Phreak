@@ -1,0 +1,253 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (C) 2026 Phreak-o-Mat */
+/* Phreak 2: a D track's sound browser (eng_rack_snd.c; ui.c snd_*, kit_*), the kits with OCT- + PRESETS, their undo, user
+ * kits with their lanes (upreset.c up_lanes), and the newer machines (eng_rack_x.c).
+ * Run by tests/run_tests.sh (needs build/gen from one firmware build). */
+#define UI_TEST_NO_MAIN 1
+#include "ui_test.c"
+
+static int bad_sn;
+static void check_sn(const char *what, int ok)
+{
+    printf("snd: %-106s %s\n", what, ok ? "ok" : "FAIL");
+    bad_sn += !ok;
+}
+static void fresh_sn(void)
+{
+    ui_power_on();
+    eng_lock_test = 1;                                 /* (Phreak's layout: the host's power-on is Felucca's) */
+    song.g[G_CLOCK] = 0;
+    song.sel = 0;
+    ui.lane = 0;
+    set_engine_of(&trk[0], ENGI_RACK);
+    trk[0].engine = trk[0].eng_req;
+    rack_init();
+    rk_snd_clear(0);
+    rk_bank = 0;
+    rack_mirror(&trk[0]);
+    undo.trk = undo.keep = 0;
+    oct_used = 0;
+    song.octave = 0;
+    go_home();
+    frames(64);
+}
+static void pick(uint32_t l) { ui.lane = (uint8_t)l; frame(); }
+
+static int32_t sn_buf[44100 * 2];
+static uint32_t ring_sn(uint32_t l, uint32_t vel, uint32_t nb)   /* lane l struck, nb blocks of the RACK alone */
+{
+    uint32_t b, i, n = 0;
+    int32_t y[CTL];
+    trk_note_on(&trk[0], DRUM_LANE_NOTE[l], vel);
+    for (b = 0; b < nb && n + CTL <= NELEM(sn_buf); b++) {
+        memset(y, 0, sizeof y);
+        rack_bus_clear(0);
+        for (i = 0; i < NVOICE; i++) {
+            voice_t *v = &trk[0].v[i];
+            vmod_t m;
+            memset(&m, 0, sizeof m);
+            m.amp0 = m.amp1 = 32767;
+            m.pitch16 = v->pitch_cur;
+            if (v->active && rack_amp(&trk[0], v, 32767))
+                rack_render(&trk[0], v, y, CTL, &m);
+        }
+        for (i = 0; i < CTL; i++)
+            sn_buf[n++] = y[i];
+    }
+    return n;
+}
+static int32_t peak_sn(uint32_t a, uint32_t b)
+{
+    int32_t m = 0;
+    for (; a < b; a++)
+        m = abs(sn_buf[a]) > m ? abs(sn_buf[a]) : m;
+    return m;
+}
+
+int main(void)
+{
+    uint32_t i, k, n, ok;
+    char w[200];
+    track_t *t = &trk[0];
+    {   /* the list */
+        uint32_t seen = 0, m = RM_COUNT;
+        for (i = 0, ok = 1; i < RK_NSND; i++) {
+            uint8_t v[RK_NV];
+            memset(v, 0xEE, sizeof v);
+            rk_snd_values(i, v);
+            for (k = 0; k < RK_LEN; k++)
+                ok &= k >= RK_LEVEL && k <= RK_REV ? v[k] == 0xEEu : v[k] < 128u;
+            for (; k < RK_NV; k++)
+                ok &= v[k] == 0xEEu;                   /* (LENGTH's: not a sound's) */
+            ok &= v[0] < RM_COUNT && v[1] < 128u && str_len(rk_snd_name(i)) <= 12u;
+            if (rk_snd_m(i) != m) { m = rk_snd_m(i); ok &= !((seen >> m) & 1u); seen |= 1u << m; }   /* a machine in one piece */
+        }
+        snprintf(w, sizeof w, "the list: %u sounds, every machine once, in one piece, values in range", (unsigned)RK_NSND);
+        check_sn(w, ok && seen == (1u << RM_COUNT) - 1u);
+    }
+    {   /* the knob on HOME: the selected lane alone */
+        uint8_t was[NLANE][RK_NV];
+        fresh_sn();
+        pick(2);
+        rack_lane[0][2][RK_PAN] = 30; rack_lane[0][2][RK_DLY] = 44; rack_lane[0][2][RK_LEN] = 7; rack_lane[0][2][RK_FTYPE] = VF_LP24;
+        rack_lane[0][2][RK_ADEC] = 50; t->p[P_LN0 + 2] = 77; drum_mute[0] = 1u << 4;
+        rack_mirror(t); frame();
+        memcpy(was, rack_lane[0], sizeof was);
+        turn(EN_PRESET, 1); frame(); frame();
+        ok = snd_cur() == rk_snd_first(RM_CLAP) && rack_lane[0][2][0] == RM_CLAP && rack_lane[0][2][RK_PAN] == 30u &&
+             rack_lane[0][2][RK_DLY] == 44u && rack_lane[0][2][RK_LEN] == 7u && t->p[P_LN0 + 2] == 77 &&
+             rack_lane[0][2][RK_FTYPE] == VF_OFF && rack_lane[0][2][RK_ADEC] == 127u && drum_mute[0] == 1u << 4;
+        for (i = 0; i < NLANE; i++)
+            if (i != 2u) ok &= !memcmp(was[i], rack_lane[0][i], RK_NV);
+        check_sn("PRESETS on a D track: its machine's first sound into that lane alone; MIX, LENGTH, the mutes stay", ok);
+        turn(EN_PRESET, 1); frame(); frame();
+        ok = snd_cur() == rk_snd_first(RM_CLAP) + 1u && t->p[P_E2] == rack_lane[0][2][2];
+        turn(EN_PRESET, -1); frame(); turn(EN_PRESET, -1); frame(); frame();
+        ok &= snd_cur() == rk_snd_first(RM_CLAP) - 1u && rack_lane[0][2][0] == rk_snd_m(rk_snd_first(RM_CLAP) - 1u);
+        check_sn("  on and back, past the machine's ends into its neighbours; the knobs show it", ok);
+        undo_swap(); frame();
+        ok = !memcmp(was, rack_lane[0], sizeof was) && t->p[P_E0] == was[2][0] && snd_cur() == RK_NSND;
+        undo_swap(); frame();
+        ok &= snd_cur() == rk_snd_first(RM_CLAP) - 1u;
+        check_sn("  SAVE held: the lane as before the first turn (and again: the sound)", ok);
+        pick(5); ok = snd_cur() == RK_NSND;
+        undo_swap(); frame();
+        ok &= !memcmp(was, rack_lane[0], sizeof was) && t->p[P_E0] == was[5][0] && t->p[P_E1] == was[5][1];
+        check_sn("  the same with another lane selected meanwhile: each lane its own values", ok);
+        pick(0); turn(EN_PRESET, 1); frame(); frame();
+        ok = snd_cur() == 0u && rack_lane[0][0][1] == (uint8_t)KICK_PRESETS[0].e[0] && rack_lane[0][0][RKK_DUCK + 1] == (uint8_t)KICK_PRESETS[0].e[14] &&
+             rack_lane[0][0][16] == (uint8_t)KICK_PRESETS[0].e[7];
+        check_sn("  KICK's sounds: the KICK engine's presets, all fifteen values", ok);
+    }
+    {   /* the PRESETS page */
+        fresh_sn(); pick(1);
+        for (i = 0; i < NPAGES; i++) if (PAGES[i].graph == GR_BROWSE) ui.page = (uint8_t)i;
+        ui.home = 0; frame();
+        turn(EN_K2, 1); frame(); frame();
+        ok = rack_lane[0][1][0] == RM_SNAR2 && snd_cur() == rk_snd_first(RM_SNAR2);
+        turn(EN_K1, 1); frame(); frame();
+        ok &= snd_cur() == rk_snd_first(RM_SNAR2) + 1u;
+        turn(EN_K2, -1); frame(); frame();
+        ok &= snd_cur() == rk_snd_first(RM_SNARE);
+        turn(EN_K3, 1); frame();
+        turn(EN_K4, 1); frame(); frame();
+        ok &= kit_view() && t->preset == 1u && !memcmp(rack_lane[0], RACK_KITS[1].l, sizeof rack_lane[0]) && snd_cur() == RK_NSND;
+        frames(1500);
+        ok &= !kit_view() && t->eng_req == ENGI_RACK;
+        check_sn("the PRESETS page: KNOB 1 the sound, 2 the machine, 4 the kit (its list while it turns)", ok);
+    }
+    {   /* OCT- + PRESETS */
+        fresh_sn();
+        song.octave = 1;
+        btn_down(B_OCTDN); frame();
+        ok = song.octave == 0;
+        turn(EN_PRESET, 1); frame(); frame();
+        ok &= song.octave == 1 && t->preset == 1u && !memcmp(rack_lane[0], RACK_KITS[1].l, sizeof rack_lane[0]);
+        turn(EN_PRESET, 1); frame();
+        btn_up(B_OCTDN); frame(); frame();
+        ok &= song.octave == 1 && t->preset == 2u;
+        undo_swap(); frame();
+        ok &= !memcmp(rack_lane[0], RACK_KITS[0].l, sizeof rack_lane[0]) && t->preset == 0u;
+        check_sn("OCT- held + PRESETS: the kits, the octave as it was; SAVE held: the kit before, every lane", ok);
+        track_select(2); frame(); k = trk[2].eng_req; n = trk[2].preset;
+        btn_down(B_OCTDN); frame(); turn(EN_PRESET, -1); frame(); btn_up(B_OCTDN); frame(); frame();
+        ok = song.sel == 2u && trk[2].eng_req == k && trk[2].preset == n && t->preset == RACK_NKIT - 1u &&
+             !memcmp(rack_lane[0], RACK_KITS[RACK_NKIT - 1u].l, sizeof rack_lane[0]);
+        check_sn("  on an S track too: the D tracks' kit, the S track and its sound stay", ok);
+        btn_down(B_OCTDN); frame(); btn_up(B_OCTDN); frame();
+        ok = song.octave == 0;
+        for (i = 0; i < NPAGES; i++) if (PAGES[i].graph == GR_USER) ui.page = (uint8_t)i;
+        ui.home = 0; frame();
+        btn_down(B_OCTDN); frame(); turn(EN_PRESET, 1); frame(); btn_up(B_OCTDN); frame(); frame();
+        ok &= song.octave == 0 && !ui.home && t->preset == 0u;
+        btn_down(B_OCTDN); frame(); btn_up(B_OCTDN); frame(); frame();
+        ok &= ui.home;
+        check_sn("  OCT- alone as ever (the octave; BACK on an action page), not after a kit", ok);
+        song.octave = 0;
+    }
+    {   /* user kits */
+        uint8_t want[NLANE][RK_NV];
+        int16_t lv[NLANE];
+        fresh_sn();
+        srand(7);
+        for (i = 0; i < NLANE; i++) {
+            for (k = 1; k < RK_LEN; k++)
+                rack_lane[0][i][k] = (uint8_t)(rand() & 127);
+            rack_lane[0][i][0] = (uint8_t)(rand() % RM_COUNT);
+            rack_lane[0][i][RK_FTYPE] = (uint8_t)(rand() % VF_NTYPE);
+            rack_lane[0][i][RK_LEVEL] = rack_lane[0][i][27] = 0;   /* (27: no knob) */
+            t->p[P_LN0 + i] = lv[i] = (int16_t)(40 + i);
+        }
+        rack_mirror(t); frame();
+        memcpy(want, rack_lane[0], sizeof want);
+        up_store(4, "MY KIT");
+        ok = up_rec(4)->rsv0[0] == 1u && up_rec(4)->fm6_has == 0u;
+        {   /* (as it comes back from flash) */
+            up_rec_norm(up_rec(4));
+        }
+        apply_preset(1); frame();
+        ok &= memcmp(want, rack_lane[0], sizeof want) != 0;
+        apply_preset(RACK_NKIT - 1u); frame();
+        btn_down(B_OCTDN); frame(); turn(EN_PRESET, 1); frame(); btn_up(B_OCTDN); frame(); frame();
+        for (i = 0; i < NLANE; i++) {
+            ok &= t->p[P_LN0 + i] == lv[i];
+            for (k = 0; k < RK_LEN; k++)
+                ok &= rack_lane[0][i][k] == want[i][k];
+        }
+        ok &= user_of(t) == 4u;
+        check_sn("a user kit (SAVE > USER on a D track): all eight lanes and their LEVELs back; after the kits in their list", ok);
+        song.sel = 1; ok = !up_listed(4);
+        {   uint32_t tot, e; preset_all_pos(&tot); for (i = 0; i < tot; i++) { e = preset_all_at(i, &k); ok &= !(e == NENGINES && k == 4u); } }
+        n = trk[1].eng_req; up_ui(0, 4); ok &= trk[1].eng_req == n;
+        check_sn("  not for S1..S3: not in their list, LOAD refuses it", ok);
+        up_put(4, 0);
+    }
+    {   /* the newer machines: velocity, the string's pitch, five strings */
+        int32_t hi, lo;
+        for (k = RM_KICK3, ok = 1; k < RM_COUNT; k++) {
+            fresh_sn();
+            rk_snd_put(t, 2, rk_snd_first(k));
+            memset(t->v, 0, sizeof t->v); memset(ENG_MEM(0), 0, sizeof(drum_lane_t) * DV_NLANE);
+            hi = peak_sn(0, ring_sn(2, 127, 300));
+            memset(t->v, 0, sizeof t->v); memset(ENG_MEM(0), 0, sizeof(drum_lane_t) * DV_NLANE);
+            lo = peak_sn(0, ring_sn(2, 40, 300));
+            ok &= hi > 3000 && lo > 200 && lo * 2 < hi;
+        }
+        check_sn("KICK3 SNAR2 METAL STRNG CRUSH FOLD: a soft hit is softer", ok);
+        fresh_sn();
+        {
+            double r[700], best = 0, ct;
+            rk_snd_put(t, 2, rk_snd_first(RM_STRNG));
+            rack_lane[0][2][2] = 127; rack_lane[0][2][5] = rack_lane[0][2][6] = rack_lane[0][2][7] = 0;
+            rack_mirror(t);
+            memset(t->v, 0, sizeof t->v);
+            ring_sn(2, 110, 800);
+            for (i = 200; i < 700u; i++) {
+                double s = 0, a = 1;
+                for (k = 8000; k < 16000u; k++) { s += (double)sn_buf[k] * sn_buf[k + i]; a += (double)sn_buf[k + i] * sn_buf[k + i]; }
+                r[i] = s / sqrt(a);
+                if (r[i] > best && i < 400u) { best = r[i]; n = i; }
+            }
+            ct = 1200 * log2(44100.0 / (n + 0.5 * (r[n - 1] - r[n + 1]) / (r[n - 1] - 2 * r[n] + r[n + 1])) / 146.83);
+            snprintf(w, sizeof w, "STRNG in tune: D3 %+.1f cents", ct);
+            check_sn(w, fabs(ct) < 5);
+        }
+        fresh_sn();
+        memset(t->v, 0, sizeof t->v); memset(ENG_MEM(0), 0, sizeof(drum_lane_t) * DV_NLANE);
+        for (i = 0; i < 6u; i++) { rk_snd_put(t, i, rk_snd_first(RM_STRNG)); rack_lane[0][i][2] = 127; }
+        rack_mirror(t);
+        for (i = 0, ok = 1; i < 6u; i++) ring_sn(i, 110, 4);
+        for (i = 0; i < 200u; i++) { ring_sn(i % 6u, 100, 8); ok &= peak_sn(0, 8 * CTL) < 200000; }
+        for (i = 0, n = 0; i < NVOICE; i++) n += t->v[i].active;
+        check_sn("six lanes of STRNG share four strings: the oldest gives way, none hangs", ok && n <= 4u);
+    }
+    {   /* locks on a newer machine's values name them */
+        const param_desc_t *d;
+        fresh_sn();
+        for (k = RM_KICK3, ok = 1; k < RM_COUNT; k++)
+            for (i = 3; i < 8u; i++) { rack_lane[0][0][0] = (uint8_t)k; d = rk_lock_desc(t, 0, NSTEP, i); ok &= d && str_len(d->label) >= 2u && str_len(d->label) <= 5u; }
+        check_sn("their knobs have names", ok);
+    }
+    printf(bad_sn ? "sound browser tests FAILED\n" : "sound browser tests passed\n");
+    return bad_sn != 0;
+}

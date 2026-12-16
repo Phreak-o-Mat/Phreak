@@ -814,6 +814,12 @@ static void sound_name(const track_t *t, char *b)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
     b[0] = 0;
+#if FELUCCA_STAB
+    if (t == &trk[0] && d_track() && snd_cur() < RK_NSND) {   /* (Phreak 2) a D track: its own sound, once one is loaded */
+        str_cpy(b, rk_snd_name(snd_cur()), 16);
+        return;
+    }
+#endif
     if (user_of(t) < UP_SLOTS) {
         up_name(user_of(t), b);
         return;
@@ -1169,6 +1175,25 @@ static void draw_columns(void)
         draw_column(3, "MUTE", t->p[P_MUTE] ? "ON" : "OFF", "", t->p[P_MUTE] ? T_ACCENT : VAL(3u), -1, ICON_AUTO);
         return;
     }
+#if FELUCCA_STAB
+    if (cur_page()->graph == GR_BROWSE && d_track()) {   /* (Phreak 2) a D track: the machines' sounds, the kits */
+        uint32_t n = snd_cur(), m = snd_machine(), i, f = rk_snd_first(m), total;
+        char u[8], tag[4], nm[13];
+        for (i = f; i < RK_NSND && rk_snd_m(i) == m; i++)
+            ;
+        if (n < RK_NSND) fmt_int(val, (int32_t)(n - f) + 1);   /* (its place among the machine's) */
+        else str_cpy(val, "--", 8);
+        str_cpy(u, "/", 8);
+        fmt_int(u + 1, (int32_t)(i - f));
+        draw_column(0, "No.", val, u, VAL(0u), -1, ICON_NONE);
+        draw_column(1, "MCHN", N_RACK_M[m], "", VAL(1u), -1, engine_icon("DRUM"));
+        draw_column(2, "", "", "", T_THEME, -1, ICON_AUTO);
+        kit_name(eng_list_pos_of(&trk[0], &total), tag, nm);
+        fmt_int(u + 1, (int32_t)total);
+        draw_column(3, "KIT", tag, tag[0] == 'U' ? "" : u, VAL(3u), -1, ICON_X_FOLDER);
+        return;
+    }
+#endif
     if (cur_page()->graph == GR_BROWSE) {
         uint32_t total, cur = preset_pos(&total);
         char u[8];

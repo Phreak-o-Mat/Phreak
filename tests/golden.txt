@@ -62,6 +62,8 @@ preset/KICK/07_DUB 07de6771d805ddac
 preset/RACK/00_RACK_KIT d884ec0ee01a1b00
 preset/RACK/01_DUB_KIT 13bf19f585d28e7c
 preset/RACK/02_HARD_KIT 3d5912fd9f740710
+preset/RACK/03_STEEL_KIT 26ea10e9f4df6ed8
+preset/RACK/04_CRUSH_KIT 6314eeb0b4fd135c
 drums/drum_gm_kit a88dcac7803e88d4
 drums/kit_80 e3de7e091a481244
 drums/kit_10 0cd4e95937dc519c

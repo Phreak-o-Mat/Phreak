@@ -36,7 +36,7 @@ static const char *const PRESET_CAT_STAB[5] = {
     "LBBKUP",                    /* CMPLX: RAW FM, SQR BASS, WEST FOLD, CHEBY, RING BELL, DETUNE */
     "DDDD",                      /* TDRUM: TECHNO, HARD, DUB, TIGHT */
     "DDDDDDDD",                  /* KICK: BOOM, PUNCH, SUB, CLUB, DRIVE, TECHNO, RUMBLE, DUB */
-    "DDD",                       /* RACK: RACK KIT, DUB KIT, HARD KIT */
+    "DDDDD",                     /* RACK: RACK KIT, DUB KIT, HARD KIT, STEEL KIT, CRUSH KIT */
 };
 #endif
 static uint32_t preset_cat(uint32_t e, uint32_t k)    /* factory preset k of engine e */

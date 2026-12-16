@@ -13,7 +13,7 @@
  *     none; flags[i] accent slide tie ratchet as the factory PATTERNS[]), kind 1 a DRUM grid (note[i][0] the lanes
  *     struck, flags[i] their accents);
  *   an FM6 sound's own patch (eng_fm6.c fm6_pack, 128 bytes; none (fm6_has 0): SLOT F n loads that factory patch,
- *     OWN the init voice).
+ *     OWN the init voice); a RACK kit: its eight lanes there (Phreak 2, up_lanes).
  * Loading one loads the sound only; its pattern is offered by SAVE > PHRASES ("U07", up_pat_load).
  * A bank whose magic, record size or slot count differ reads as empty; so does a record of another version (a later
  * firmware's: its bytes kept until its bank is written again). Felucca's user presets (UPB1, elsewhere in flash) are
@@ -238,6 +238,27 @@ static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
     return 0;
 }
 
+#if FELUCCA_STAB && !defined UP_HOST
+/* (Phreak 2) a RACK sound's lanes (eng_rack_snd.c rk_lanes_pack, RK_PACK bytes), rsv0[0] 1: the first 128 bytes in fm6[],
+ * which no kit needs, the rest over the engine's values v[128..] (they only mirror the lane that was selected) */
+_Static_assert(RK_PACK <= FM6_PACKED + 64u && RK_PACK > FM6_PACKED, "a kit's lanes fit a user preset");
+static int up_lanes(const up_rec_t *r, uint8_t *b)       /* -> b; 0: none */
+{
+    if (r->engine != ENGI_RACK || r->rsv0[0] != 1u)
+        return 0;
+    memcpy(b, r->fm6, FM6_PACKED);
+    memcpy(b + FM6_PACKED, &r->v[128], RK_PACK - FM6_PACKED);
+    return 1;
+}
+static void up_lanes_put(up_rec_t *r, const uint8_t *b)
+{
+    memcpy(r->fm6, b, FM6_PACKED);
+    memcpy(&r->v[128], b + FM6_PACKED, RK_PACK - FM6_PACKED);
+    r->fm6_has = 0;
+    r->rsv0[0] = 1;
+}
+#endif
+
 #ifndef UP_HOST
 #include "fm6_vbank.c"                         /* FM6's voice bank (SLOT B1..B32, 1.4.1) */
 
@@ -420,6 +441,13 @@ static int up_store_cat(uint32_t k, const char *name, uint32_t cat)
         fm6_pack(fm6_patch[(uint32_t)(TSEL - trk) % NTRK], r.fm6);
         r.fm6_has = 1;
     }
+#if FELUCCA_STAB
+    if (r.engine == ENGI_RACK) {                        /* (Phreak 2) a kit: its lanes with it */
+        uint8_t b[RK_PACK];
+        rk_lanes_pack(rack_ti(TSEL), b);
+        up_lanes_put(&r, b);
+    }
+#endif
     return up_put(k, &r);
 }
 
@@ -442,24 +470,32 @@ static int up_rename(uint32_t k, const char *name) { return up_rename_cat(k, nam
 /* slot k -> the selected part's sound: engine and every parameter except the track's own (param_kept:
  * the mix, ARP, SCL, the pattern parameters, the SLICER). The steps stay: the record's pattern is
  * loaded only from SAVE > PHRASES (up_pat_load). 0 ok, 1 empty */
-static int up_load(uint32_t k)
+static int up_load_to(track_t *t, uint32_t k)
 {
     const up_rec_t *r;
     int16_t v[P_COUNT];
     uint32_t i;
-    track_t *t = TSEL;
     if (!up_used(k))
         return 1;
     r = up_rec(k);
     up_values(r, v);
     load_begin(t, UNDO_SOUND);                          /* (ui.c: the copy for SAVE held = undo) */
-    panic_req |= (uint8_t)(1u << song.sel);
+    panic_req |= (uint8_t)(1u << (t - trk));
     fm1_irq_off();                                      /* the audio ISR must not see half a sound */
     t->eng_req = eng_ok(r->engine) ? r->engine : 0u;    /* (a removed engine's sound: ANALOG) */
     for (i = 0; i < P_COUNT; i++)
         if (!param_kept(i))
             t->p[i] = v[i];
     t->preset = 0;
+#if FELUCCA_STAB
+    if (t->eng_req == ENGI_RACK) {                      /* (Phreak 2) a kit: its lanes; one saved without (up to 0.9.189): */
+        uint8_t b[RK_PACK];                             /* they stay */
+        if (up_lanes(r, b))
+            rk_lanes_unpack(rack_ti(t), b);
+        rk_ro.mask = 0;
+        rack_mirror(t);
+    }
+#endif
     fm1_irq_on();
     upf_track_load(t, k);                               /* FM6: the preset's own patch */
     t->user = (uint8_t)(k + 1u);
@@ -468,6 +504,7 @@ static int up_load(uint32_t k)
     ui.force = 1;
     return 0;
 }
+static int up_load(uint32_t k) { return up_load_to(TSEL, k); }
 
 /* the patterns of the user presets (SAVE > PHRASES lists them after the factory ones, ui.c pat_count) */
 static int up_has_pat(uint32_t k) { return up_used(k) && !up_pat_empty(up_rec(k)); }
@@ -535,11 +572,12 @@ static void up_pat_load(track_t *t, uint32_t k)
 /* the engine a used slot's sound plays on (a removed engine's: ANALOG, as up_load) */
 static uint32_t up_engine(uint32_t k) { return eng_ok(up_rec(k)->engine) ? up_rec(k)->engine : 0u; }
 
-static uint32_t up_count(void)                 /* used slots */
+static int up_listed(uint32_t k);               /* ui.c: used, and one the selected track may load */
+static uint32_t up_count(void)                 /* listed slots */
 {
     uint32_t k, n = 0;
     for (k = 0; k < UP_SLOTS; k++)
-        n += (uint32_t)up_used(k);
+        n += (uint32_t)up_listed(k);
     return n;
 }
 
@@ -547,16 +585,16 @@ static uint32_t up_nth(uint32_t n)             /* slot of the n-th used one (n <
 {
     uint32_t k;
     for (k = 0; k < UP_SLOTS; k++)
-        if (up_used(k) && !n--)
+        if (up_listed(k) && !n--)
             return k;
     return 0;
 }
 
-static uint32_t up_rank(uint32_t slot)         /* used slots before it */
+static uint32_t up_rank(uint32_t slot)         /* listed slots before it */
 {
     uint32_t k, n = 0;
     for (k = 0; k < slot && k < UP_SLOTS; k++)
-        n += (uint32_t)up_used(k);
+        n += (uint32_t)up_listed(k);
     return n;
 }
 
@@ -576,6 +614,10 @@ static void up_ui_named(uint32_t op, uint32_t k, const char *name, uint32_t cat)
         return;
     }
     if (op == 0u) {
+        if (!up_listed(k)) {                             /* (Phreak 2) a kit on an S track, a synth sound on a D track */
+            ui_message(song.sel ? "A KIT: D1-D8 ONLY" : "A SYNTH: S1-S3 ONLY");
+            return;
+        }
         up_load(k);
         if (up_has_pat(k))                              /* SAVE > PHRASES starts at its pattern */
             ui.ppick = (uint8_t)(NPATTERNS + up_pat_rank(k));

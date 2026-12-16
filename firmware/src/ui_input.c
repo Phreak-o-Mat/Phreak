@@ -1062,6 +1062,19 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
     if (pg->graph == GR_BROWSE) {                         /* KNOB 1: one preset, KNOB 2: the next / previous engine */
+#if FELUCCA_STAB
+        if (d_track() && slot) {                          /* (Phreak 2) a D track: 2 the machine, 4 the kit */
+            if (slot == 1u)
+                snd_machine_step(steps);
+            else if (slot == 3u)
+                kit_step(steps);
+            if (slot == 3u) {
+                ui.hot_col = 3;                           /* (kit_view: the kits' list while it turns) */
+                ui.hot_t = 40;
+            }
+            return;
+        }
+#endif
         if (slot == 0u) {
             preset_step(steps);
         } else if (slot == 1u) {
@@ -1215,6 +1228,8 @@ static int cg_page(void)                        /* (Phreak) a CHORD GEN page: OC
 {
     return !ui.home && !ui.menu && cur_page()->graph == GR_CGEN;
 }
+static uint8_t oct_used;                         /* (Phreak 2) OCT- + PRESETS loaded a kit: OCT-'s own work is undone */
+static int8_t oct_was;                           /* .. the octave before OCT- went down */
 static uint32_t oct_taps(uint32_t pressed, int here)
 {
     static uint8_t down, chord;
@@ -1229,6 +1244,10 @@ static uint32_t oct_taps(uint32_t pressed, int here)
     if (chord) {
         tap = 0;
         chord = now != 0u;
+    }
+    if (oct_used) {                                       /* (Phreak 2) OCT- held while PRESETS turned: no tap */
+        tap &= ~1u;
+        oct_used = (uint8_t)(now & 1u);
     }
     return tap;
 }
@@ -1580,6 +1599,8 @@ static void ui_input(void)
     if (((pressed >> panel.btn[B_REC]) & 1u) && ui.ly == LAYER_REC)
         ui.rec_t0 |= 2u;                                /* (REC is its layer's button now: its tap is layer_tap's) */
     layer_oct_open(pressed);                            /* (OCT± with a SET layer's button down: it opens now) */
+    if ((pressed >> panel.btn[B_OCTDN]) & 1u)
+        oct_was = (int8_t)song.octave;
     oct = oct_taps(pressed, ui.menu || ui.confirm || act_cols() || name_on() || layer_set_open() || ui.ml.on || cg_page());
     oct = layer_oct(pressed, oct);                      /* (a SET layer's OCT-: put back) */
     if (cg_page() && !layer_held()) {                   /* (Phreak) CHORD GEN ROTATE: one OCT held, the other pressed */
@@ -1826,8 +1847,17 @@ static void ui_input(void)
      * pass runs, so one landing after the layer's read went to the page as well: KNOB 1..4 edited the layer's control
      * and the page under it (HOME's sound, motion recorded), PRESETS could load a sound. They stay for the next pass */
     kq |= lay;
-    if (!lay && (s = panel_enc(EN_PRESET)) != 0)
+    if (!lay && (s = panel_enc(EN_PRESET)) != 0) {
+#if FELUCCA_STAB
+        if (vt_on() && ((fm1_in.buttons >> panel.btn[B_OCTDN]) & 1u)) {   /* (Phreak 2) OCT- held: the kits, on every page */
+            if (!oct_used)
+                song.octave = oct_was;
+            oct_used = 1;
+            kit_step(s);
+        } else
+#endif
         presets_turn(s);
+    }
     if (!lay && (s = panel_enc(EN_ALGO)) != 0) {   /* ALGORITHM: the selected track, on every page */
 #if FELUCCA_STAB
         if (vt_on())                                /* (Phreak 2) D1..D8, S1..S3 */

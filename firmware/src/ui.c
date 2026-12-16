@@ -24,6 +24,7 @@ static uint32_t up_pat_count(void);
 static uint32_t up_pat_nth(uint32_t n);
 static uint32_t up_pat_rank(uint32_t slot);
 static void up_pat_load(track_t *t, uint32_t k);
+static int up_load_to(track_t *t, uint32_t k);
 static void up_auto_name(char *b, uint32_t e, uint32_t k);   /* naming (ui_name.c) */
 static void up_ui_named(uint32_t op, uint32_t k, const char *name, uint32_t cat);
 static uint32_t up_cat(uint32_t k);
@@ -894,7 +895,8 @@ static struct {
     int16_t p[P_COUNT];
     step_t step[NSTEP];
 #if FELUCCA_STAB
-    uint8_t rq[NLANE][4];        /* (Phreak 2) a RACK's lanes' LEN DIV SHIFT CHANCE, as LEN DIV .. of the track (UNDO_PAT) */
+    uint8_t rk[NLANE][RK_NV];    /* (Phreak 2) a RACK's lanes: 0..27 its sounds (UNDO_SOUND), 28..31 LEN DIV SHIFT CHANCE, as */
+    uint8_t rs[NLANE];           /* .. LEN DIV .. of the track (UNDO_PAT); the sounds' numbers (rk_snd) */
 #endif
     motion_store_t motion_backup; /* one track only, swaps with the shared event pool on undo */
     uint32_t after;              /* track_sig right after the last load */
@@ -904,7 +906,21 @@ static struct {
     uint32_t t_ms;               /* time of the last load (the editor's SETs after it belong to it) */
 } undo __attribute__((section(".pool")));   /* (main loop only: off the audio code's .bss) */
 #if FELUCCA_STAB
-static void undo_lanes(const track_t *t) { rk_seq_get(t, undo.rq); }
+static void undo_lanes(const track_t *t)
+{
+    memcpy(undo.rk, rack_lane[rack_ti(t)], sizeof undo.rk);
+    memcpy(undo.rs, rk_snd[rack_ti(t)], sizeof undo.rs);
+}
+static void undo_lanes_swap(track_t *t, uint32_t from, uint32_t to)   /* every lane's values from .. to - 1 */
+{
+    uint32_t l, i;
+    for (l = 0; l < NLANE; l++)
+        for (i = from; i < to; i++) {
+            uint8_t *p = &rack_lane[rack_ti(t)][l][i], x = *p;
+            *p = undo.rk[l][i];
+            undo.rk[l][i] = x;
+        }
+}
 #else
 #define undo_lanes(t) ((void)0)
 #endif
@@ -1164,6 +1180,17 @@ static void undo_swap(void)
                 t->p[i] = undo.p[i];
                 undo.p[i] = v;
             }
+#if FELUCCA_STAB
+        undo_lanes_swap(t, 0, RK_LEN);            /* (Phreak 2) a kit's or a drum sound's lanes */
+        for (i = 0; i < NLANE; i++) {
+            uint8_t v = rk_snd[rack_ti(t)][i];
+            rk_snd[rack_ti(t)][i] = undo.rs[i];
+            undo.rs[i] = v;
+        }
+        rk_ro.mask = 0;
+        if (rack_track(t))
+            rack_mirror(t);                       /* (the knobs: the lane selected now) */
+#endif
     }
     if (undo.what & UNDO_PAT) {
         uint32_t ps = pat_sig[trk_index(t)];
@@ -1184,12 +1211,7 @@ static void undo_swap(void)
             undo.p[i] = v;
         }
 #if FELUCCA_STAB
-        {
-            uint8_t q[NLANE][4];
-            rk_seq_get(t, q);
-            rk_seq_put(t, undo.rq);
-            memcpy(undo.rq, q, sizeof q);
-        }
+        undo_lanes_swap(t, RK_LEN, RK_NV);
 #endif
         for (i = 0; i < NSTEP; i++) {
             step_t s = t->step[i];
@@ -1355,14 +1377,16 @@ static int eng_allowed(uint32_t e)
     (void)e;
     return 1;
 }
-static int up_allowed(void)                              /* user presets in the list: not on a D track (their engine) */
-{
+static int d_track(void)                                 /* a D track is selected: PRESETS lists its machines' sounds (snd_*), */
+{                                                        /* OCT- held or KNOB 4 the kits (kit_*) */
 #if FELUCCA_STAB
-    return !((TRK_DEF_NEW || eng_lock_test) && trk[0].eng_req % NENGINES == ENGI_RACK && song.sel == 0u);
+    return (TRK_DEF_NEW || eng_lock_test) && trk[0].eng_req % NENGINES == ENGI_RACK && song.sel == 0u;
 #else
-    return 1;
+    return 0;
 #endif
 }
+/* user preset k is listed for the selected track: used, its engine one the track may load (a kit: the D tracks only) */
+static int up_listed(uint32_t k) { return up_used(k) && eng_allowed(up_engine(k)); }
 #define preset_shown(e) (eng_allowed(e) ? ENGINES[e]->npresets : 0u)
 static uint32_t eng_step_ok(uint32_t e, int32_t dir)    /* eng_step past the engines the track may not load */
 {
@@ -1610,9 +1634,9 @@ static uint32_t preset_all_pos(uint32_t *total)          /* list index of the se
             cur = n + preset_rank(en, preset_orig(en, TSEL->preset % (en->npresets ? en->npresets : 1u)));
         n += preset_shown(e);
     }
-    if (user_of(TSEL) < UP_SLOTS && up_allowed())
+    if (user_of(TSEL) < UP_SLOTS && up_listed(user_of(TSEL)))
         cur = n + up_rank(user_of(TSEL));
-    *total = n + (up_allowed() ? up_count() : 0u);
+    *total = n + up_count();
     return cur;
 }
 
@@ -1715,6 +1739,8 @@ static void settings_later_poll(void)                  /* ui_input, every pass *
 }
 static void preset_mark(int on)
 {
+    if (d_track())                                   /* (no stars on the machines' sounds) */
+        return;
     uint32_t k = user_of(TSEL);
     if (favorite_set(k < UP_SLOTS ? NENGINES : TSEL->eng_req, k < UP_SLOTS ? k : TSEL->preset, on)) {
         ui.force = 1;
@@ -1759,11 +1785,11 @@ static void preset_go(uint32_t n)                    /* load list index n into t
 
 /* the EDIT layer's KNOB 2 (ui_layer.c): the selected track's engine only: its factory presets, then the used user presets
  * made with it (slot order). List index of the current sound; *total the length */
-static uint32_t eng_list_pos(uint32_t *total)
+static uint32_t eng_list_pos_of(const track_t *t, uint32_t *total)
 {
-    const engine_t *en = ENGINES[TSEL->eng_req % NENGINES];
-    uint32_t e = TSEL->eng_req % NENGINES, np = preset_shown(e), u = user_of(TSEL), k, n = 0;
-    uint32_t cur = np ? preset_rank(en, preset_orig(en, TSEL->preset % en->npresets)) : 0u;   /* (#124: the aliases
+    const engine_t *en = ENGINES[t->eng_req % NENGINES];
+    uint32_t e = t->eng_req % NENGINES, np = en->npresets, u = user_of(t), k, n = 0;
+    uint32_t cur = np ? preset_rank(en, preset_orig(en, t->preset % en->npresets)) : 0u;   /* (#124: the aliases
                                         * skipped, as on PRESETS: SAMPLE 1 loads as 0, so counting it stuck KNOB 2) */
     for (k = 0; k < UP_SLOTS; k++)
         if (up_used(k) && up_engine(k) == e) {
@@ -1775,30 +1801,117 @@ static uint32_t eng_list_pos(uint32_t *total)
     return cur;
 }
 
-static void eng_list_step(int32_t direction)         /* the next / previous sound of the engine (wraps) */
+static uint32_t eng_list_pos(uint32_t *total) { return eng_list_pos_of(TSEL, total); }
+/* entry n of t's engine: its factory preset, -1; or *k the user preset's slot, 1 */
+static int eng_list_at(const track_t *t, uint32_t n, uint32_t *k)
 {
-    uint32_t total, cur = eng_list_pos(&total), e = TSEL->eng_req % NENGINES, np = preset_shown(e), k, n;
+    uint32_t e = t->eng_req % NENGINES, np = ENGINES[e]->npresets;
+    if (n < np) {
+        for (*k = 0; preset_orig(ENGINES[e], *k) != *k || n--; ++*k)   /* the n-th shown preset */
+            ;
+        return -1;
+    }
+    n -= np;
+    for (*k = 0; *k < UP_SLOTS; ++*k)
+        if (up_used(*k) && up_engine(*k) == e && !n--)
+            return 1;
+    return 0;
+}
+static void eng_list_step_of(track_t *t, int32_t direction)   /* the next / previous sound of the engine (wraps) */
+{
+    uint32_t total, cur = eng_list_pos_of(t, &total), k;
+    int r;
     if (total < 2u)
         return;
-    n = (cur + (direction > 0 ? 1u : total - 1u)) % total;
-    if (n < np) {
-        for (k = 0; preset_orig(ENGINES[e], k) != k || n--; k++)   /* the n-th shown preset */
-            ;
-        apply_preset(k);
-    } else {
-        n -= np;
-        for (k = 0; k < UP_SLOTS; k++)
-            if (up_used(k) && up_engine(k) == e && !n--) {
-                up_load(k);
-                break;
-            }
-    }
-    preset_hinted();
+    r = eng_list_at(t, (cur + (direction > 0 ? 1u : total - 1u)) % total, &k);
+    if (r < 0)
+        apply_preset_to(t, k);
+    else if (r > 0)
+        up_load_to(t, k);
+    if (t == TSEL)
+        preset_hinted();
+    ui.force = 1;
 }
+static void eng_list_step(int32_t direction) { eng_list_step_of(TSEL, direction); }
+
+#if FELUCCA_STAB
+/* (Phreak 2) a D track's PRESETS: the sounds of RACK's machines, one list machine by machine (eng_rack_snd.c), into the
+ * selected lane alone. Its place in the list; RK_NSND: the lane plays none of them (a kit's, a machine turned by hand) */
+static uint32_t snd_cur(void) { return rk_snd_of(0, ui.lane); }
+static uint32_t snd_machine(void) { return rack_m(rack_lane[0][ui.lane % NLANE]); }
+static void snd_go(uint32_t n)
+{
+    track_t *t = &trk[0];
+    uint8_t mu = drum_mute[0];
+    if (rk_ro.mask)
+        rk_ro_back();                                  /* (live recording's moved knobs: first as they were) */
+    load_begin(t, UNDO_SOUND);
+    drum_mute[0] = mu;                               /* (one lane's sound: the mutes stay) */
+    fm1_irq_off();                                   /* (the audio ISR: the old sound or the new one) */
+    rk_snd_put(t, ui.lane, n);
+    fm1_irq_on();
+    load_end(t);
+    sync_reload = 1;
+    ui.force = 1;
+}
+static void snd_step(int32_t direction)              /* the next / previous sound; from none: the machine's first, or the */
+{                                                    /* last one before it */
+    uint32_t c = snd_cur(), f = rk_snd_first(snd_machine());
+    if (c >= RK_NSND)
+        c = direction > 0 ? f : (f + RK_NSND - 1u) % RK_NSND;
+    else
+        c = (c + (direction > 0 ? 1u : RK_NSND - 1u)) % RK_NSND;
+    snd_go(c);
+}
+static void snd_machine_step(int32_t direction)      /* the next / previous machine of the list: its first sound */
+{
+    uint32_t m = snd_machine(), n = rk_snd_first(m);
+    do
+        n = (n + (direction > 0 ? 1u : RK_NSND - 1u)) % RK_NSND;
+    while (rk_snd_m(n) == m);
+    snd_go(rk_snd_first(rk_snd_m(n)));
+}
+/* the kits: RACK's presets, then the user presets saved from a D track; into the D tracks, whatever is selected */
+static void kit_name(uint32_t n, char *tag, char *nm)   /* tag holds 4, nm 13 */
+{
+    uint32_t k;
+    if (eng_list_at(&trk[0], n, &k) > 0) {
+        up_slot_label(tag, k);
+        up_name(k, nm);
+    } else {
+        tag[0] = (char)('0' + (n + 1u) / 10u % 10u);
+        tag[1] = (char)('0' + (n + 1u) % 10u);
+        tag[2] = 0;
+        str_cpy(nm, ENG_RACK.presets[k % ENG_RACK.npresets].name, 13);
+    }
+}
+static void kit_step(int32_t direction)
+{
+    char tag[4], nm[13];
+    uint32_t total;
+    if (rk_ro.mask)
+        rk_ro_back();
+    eng_list_step_of(&trk[0], direction);
+    kit_name(eng_list_pos_of(&trk[0], &total), tag, nm);
+    ui_say("KIT ", nm);
+}
+/* the PRESETS page shows the kits: OCT- held, or KNOB 4 just turned */
+static int kit_view(void)
+{
+    return ((fm1_in.buttons >> panel.btn[B_OCTDN]) & 1u) || (ui.hot_t && ui.hot_col == 3u);
+}
+#endif
 
 static void preset_step(int32_t direction)
 {
-    uint32_t total, cur = preset_pos(&total);
+    uint32_t total, cur;
+#if FELUCCA_STAB
+    if (d_track()) {
+        snd_step(direction);
+        return;
+    }
+#endif
+    cur = preset_pos(&total);
     if (!total) { ui_message(list_mode() == 1u ? "NO FAVORITES" : "NO SOUNDS IN LIST"); return; }
     preset_go(cur >= total ? (direction > 0 ? 0 : total - 1) :
               (cur + (direction > 0 ? 1u : total - 1u)) % total);

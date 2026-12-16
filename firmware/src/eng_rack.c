@@ -8,7 +8,8 @@
  *   KICK   SWEEP PUNCH CHAR CLICK DUCK  (TONE: SWEEP; the rest of KICK's sound: its TECHNO preset)
  *   KICK2  SWEEP P.DEC DRIVE CLICK DUCK
  *   drums  TONE  <extra> DRIVE ACC -    (extra: SNAP, SPREAD, BEND, NOISE, STRIKE, GRIT as drum_voice.c's)
- * DUCK (KICK, KICK2): the other parts pulled down at the lane's hits (fx.c duck_tick; D.REL ~290 ms). LEVEL: the
+ * The newer ones (KICK3 SNAR2 METAL STRNG CRUSH FOLD): eng_rack_x.c.
+ * DUCK (KICK, KICK2, KICK3): the other parts pulled down at the lane's hits (fx.c duck_tick; D.REL ~290 ms). LEVEL: the
  * LANES pages (P_LN0..7, as DRUM). The lanes' mutes: EDIT's black keys (drum_mute, as DRUM).
  *
  * The EDIT pages show the selected lane (ui.lane: the grid's lane, the black keys 1..8 in SEQ TOOLS and on the grid;
@@ -20,7 +21,9 @@
  * << 8); the drums' state in the part's lanes (drum_lane_t, as DRUM), KICK's and KICK2's in the voice (s[], ph[0]).
  * A closed hat chokes every lane playing an open hat. */
 enum { RM_KICK, RM_KICK2, RM_808, RM_SNARE, RM_CLAP, RM_TOM, RM_HATC, RM_HATO, RM_CYM, RM_BELL, RM_RIM, RM_CONGA,
-       RM_CLAVE, RM_COUNT };
+       RM_CLAVE,
+       RM_KICK3, RM_SNAR2, RM_METAL, RM_STRNG, RM_CRUSH, RM_FOLD,   /* (Phreak 2) eng_rack_x.c's */
+       RM_COUNT };                                    /* (projects hold the number: new ones at the end) */
 #define RK_NV 32u
 /* (Phreak 2) a lane's values 8..15: its FILTER page (8 TYPE as vfilt.c's, 9 CUT, 10 RES, 11 ENV + 64) and MIX page (12
  * LEVEL: not stored here, the part's P_LN0 + lane; 13 PAN + 64, 14 DLY, 15 REV) */
@@ -39,9 +42,10 @@ static uint8_t rk_bank;                               /* the window the knobs sh
 #define RKB , 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 127, 0, 0, 0, 0, 0   /* (16..31: no MORE 2 / 3; ENV: no attack, no decay) */
 #define RKB_K(click) , click, 85, 55, 44, 64, 0, 0, 64, 0, 0, 127, 0, 0, 0, 0, 0   /* KICK's: TECHNO's rest */
 static const char *const N_RACK_M[RM_COUNT] = {"KICK", "KICK2", "808", "SNARE", "CLAP", "TOM", "HAT C", "HAT O",
-                                               "CYM", "BELL", "RIM", "CONGA", "CLAVE"};
+                                               "CYM", "BELL", "RIM", "CONGA", "CLAVE", "KICK3", "SNAR2", "METAL", "STRNG",
+                                               "CRUSH", "FOLD"};
 static const char *const RACK_ABBR[RM_COUNT] = {"BD", "B2", "88", "SD", "CP", "TM", "CH", "OH", "CY", "CB", "RS",
-                                                "CG", "CL"};
+                                                "CG", "CL", "B3", "S2", "MT", "ST", "CR", "FD"};
 static const uint8_t RM_ROLE[RM_COUNT] = {0, 0, DVT_ROUND, DVT_SNARE, DVT_CLAP, DVT_TOM, DVT_HATC, DVT_HATO, DVT_CYM,
                                           DVT_BELL, DVT_RIM, DVT_CONGA, DVT_CLAVE};
 static uint8_t rack_lane[NTRK][NLANE][RK_NV];   /* each track's lanes (a RACK track's; the others keep the default) */
@@ -63,6 +67,7 @@ static motion_store_t motion;                       /* (motion.c's) */
 static uint32_t rk_lkm[NTRK][NLANE];
 static uint8_t rk_lkv[NTRK][NLANE][RK_LEN];
 static uint8_t rk_armed[NTRK];
+static uint8_t rk_snd[NTRK][NLANE];                 /* the sound a lane loaded last (eng_rack_snd.c; + 1, 0 none) */
 static kick_part_t rk_kp[NTRK][NLANE];              /* a KICK lane's dynamics (DYN BASS GAIN, eng_kick.c kick_comp) */
 static struct {                                     /* live recording: the values turned, as they were (rk_ro_back) */
     uint32_t mask, ms;
@@ -72,7 +77,7 @@ static struct {                                     /* live recording: the value
 static int rack_track(const track_t *t) { return t->engine == ENGI_RACK || t->eng_req == ENGI_RACK; }
 static uint32_t rack_ti(const track_t *t) { return (uint32_t)(t - trk) % NTRK; }
 static uint32_t rack_m(const uint8_t *l) { return l[0] < RM_COUNT ? l[0] : 0u; }
-static int rm_drum(uint32_t m) { return m >= RM_808; }
+static int rm_drum(uint32_t m) { return m >= RM_808 && m <= RM_CLAVE; }
 
 /* the kits (RACK's presets): 8 lanes of {MACHINE, TUNE, DECAY, TONE, 4..7} */
 typedef struct { uint8_t l[NLANE][RK_NV]; } rack_kit_t;
@@ -86,6 +91,12 @@ static const rack_kit_t RACK_KITS[] = {
     {{{RM_KICK2, 66, 56, 84, 30, 90, 70, 0 RKX RKB}, {RM_SNARE, 66, 52, 80, 84, 40, 110, 0 RKX RKB}, {RM_CLAP, 66, 52, 76, 72, 30, 110, 0 RKX RKB},
       {RM_HATC, 66, 30, 84, 80, 20, 110, 0 RKX RKB}, {RM_HATO, 66, 56, 84, 80, 20, 110, 0 RKX RKB}, {RM_TOM, 66, 52, 70, 60, 40, 110, 0 RKX RKB},
       {RM_KICK, 19, 84, 28, 52, 96, 72, 0 RKX RKB_K(50)}, {RM_CYM, 66, 56, 76, 64, 20, 110, 0 RKX RKB}}},          /* HARD KIT */
+    {{{RM_KICK3, 66, 56, 70, 30, 70, 30, 0 RKX RKB}, {RM_SNAR2, 62, 64, 70, 90, 60, 20, 60 RKX RKB}, {RM_METAL, 64, 50, 70, 74, 60, 40, 20 RKX RKB},
+      {RM_HATC, 72, 30, 84, 84, 30, 110, 0 RKX RKB}, {RM_HATO, 68, 60, 84, 84, 30, 110, 0 RKX RKB}, {RM_METAL, 56, 46, 52, 46, 90, 30, 10 RKX RKB},
+      {RM_STRNG, 60, 44, 110, 120, 40, 100, 60 RKX RKB}, {RM_METAL, 40, 104, 44, 60, 40, 96, 0 RKX RKB}}},     /* STEEL KIT */
+    {{{RM_KICK2, 62, 60, 64, 36, 90, 50, 0 RKX RKB}, {RM_CRUSH, 64, 60, 60, 30, 40, 30, 110 RKX RKB}, {RM_SNAR2, 78, 36, 90, 40, 40, 110, 40 RKX RKB},
+      {RM_CRUSH, 64, 34, 110, 40, 0, 0, 127 RKX RKB}, {RM_CRUSH, 70, 76, 110, 30, 0, 0, 120 RKX RKB}, {RM_FOLD, 70, 52, 70, 46, 20, 20, 0 RKX RKB},
+      {RM_FOLD, 44, 60, 100, 60, 40, 30, 30 RKX RKB}, {RM_CRUSH, 76, 52, 90, 60, 90, 127, 120 RKX RKB}}},      /* CRUSH KIT */
 };
 #define RACK_NKIT (sizeof RACK_KITS / sizeof RACK_KITS[0])
 
@@ -162,6 +173,8 @@ static void rack_mirror(track_t *t)
 static void rack_kit_load(track_t *t, uint32_t kit)
 {
     rack_kit_put(rack_ti(t), kit);
+    memset(rk_snd[rack_ti(t)], 0, sizeof rk_snd[0]);    /* (no lane plays one of the browser's sounds) */
+    rk_ro.mask = 0;                                     /* (nor do a recording's moved knobs come back into the kit) */
     rack_mirror(t);
 }
 /* live recording moved a lane's knobs (seq_lane.c rk_lock_rec: each turn became locks of the hits it was turned over):
@@ -296,6 +309,14 @@ static const param_desc_t RD_X[7] = {RD_("SNAP"), RD_("SPRD"), RD_("BEND"), RD_(
 static const param_desc_t RD_DRUM[3] = {RD_("DRIVE"), RD_("ACC"), {"-", F_PCT, 0, 127, 0, 0, 0}};
 static const param_desc_t RD_ENV[4] = {{"ATK", F_PCT, 0, 127, 0, 0, 0}, {"HOLD", F_PCT, 0, 127, 0, 0, 0},
                                        {"DEC", F_PCT, 0, 127, 127, 0, 0}, {"-", F_PCT, 0, 127, 0, 0, 0}};
+static const param_desc_t RD_KX[6][5] = {        /* (Phreak 2) eng_rack_x.c's machines, from KICK3: values 3..7 */
+    {RD_("SWEEP"), RD_("P.DEC"), RD_("DIST"), RD_("HOLD"), RD_("DUCK")},
+    {RD_("TONE"), RD_("SNAP"), RD_("SPACE"), RD_("BEND"), RD_("DRIVE")},
+    {RD_("RATIO"), RD_("FM"), RD_("RING"), RD_("F.DEC"), RD_("DRIVE")},
+    {RD_("TONE"), RD_("PICK"), RD_("BEND"), RD_("BUZZ"), RD_("DRIVE")},
+    {RD_("RATE"), RD_("BITS"), RD_("SWEEP"), RD_("TONAL"), RD_("CUT")},
+    {RD_("FOLD"), RD_("F.DEC"), RD_("SYMM"), RD_("SWEEP"), RD_("DRIVE")},
+};
 static const param_desc_t RD_NONE = {"-", F_PCT, 0, 127, 0, 0, 0};
 static int rack_has_more2(uint32_t m) { return m == RM_KICK; }   /* (machines with MORE 2 / MORE 3) */
 static const param_desc_t *rack_desc_at(uint32_t m, uint32_t k, uint32_t bank)   /* knob k of machine m's window bank; 0: */
@@ -309,6 +330,8 @@ static const param_desc_t *rack_desc_at(uint32_t m, uint32_t k, uint32_t bank)  
         return &RD_KICK[k - 1u];
     if (k < 3u || k >= 8u)
         return 0;
+    if (m >= RM_KICK3)
+        return &RD_KX[m - RM_KICK3][k - 3u];
     if (m == RM_KICK2) {
         if (k == 3u)
             return &RD_SWEEP;
@@ -403,6 +426,8 @@ static __attribute__((noinline)) void k2_render(voice_t *v, const uint8_t *l, in
     v->s[2] = ce;
 }
 
+#include "eng_rack_x.c"                       /* (Phreak 2) KICK3 SNAR2 METAL STRNG CRUSH FOLD */
+
 static void rack_note_on(track_t *t, voice_t *v)
 {
     drum_lane_t *K = rack_lanes_of(t), *L;
@@ -453,11 +478,16 @@ static void rack_note_on(track_t *t, voice_t *v)
             if (!l[RKK_DUCK])                            /* (kick_note_on's DUCK: the lane's) */
                 kick_duck_hit &= (uint8_t)~(1u << (t - trk));
         } else {
-            k2_note_on(v);
+            if (rm_x(m))
+                rx_note_on(v, m);
+            else
+                k2_note_on(v);
+            if (l[7] && m != RM_KICK2 && m != RM_KICK3)  /* (value 7: only the kicks' is DUCK) */
+                return;
             if (l[7] && t < &trk[NPART])
                 kick_duck_hit |= (uint8_t)(1u << (t - trk));
         }
-        if (t < &trk[NPART])
+        if (t < &trk[NPART] && (!rm_x(m) || m == RM_KICK3))
             rack_duck[t - trk] = m == RM_KICK ? l[RKK_DUCK] : l[7];
     }
 }
@@ -565,6 +595,10 @@ static __attribute__((noinline)) void rack_voice(track_t *t, voice_t *v, int32_t
         k2_render(v, l, L->st, out, n, &ml);
         return;
     }
+    if (rm_x(mc)) {
+        rx_render(mc, v, l, L->st, out, n, &ml);
+        return;
+    }
     {
         dv_param_t k;
         int32_t acc = clamp(l[6] * v->vel * 4, 0, 65536), drv = l[5], g = 0, mk = 0;
@@ -653,6 +687,8 @@ static const preset_t RACK_PRESETS[] = {
     {"RACK KIT", {RM_KICK, 64, 72, 70, 62, 56, 24, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0), PAT(12)},   /* (the */
     {"DUB KIT", {RM_KICK, 60, 88, 44, 30, 32, 6, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0), PAT(12)},    /* sends: */
     {"HARD KIT", {RM_KICK2, 66, 56, 84, 30, 90, 70, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0), PAT(12)},  /* none, dry) */
+    {"STEEL KIT", {RM_KICK3, 66, 56, 70, 30, 70, 30, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0), PAT(12)},   /* (Phreak 2: the */
+    {"CRUSH KIT", {RM_KICK2, 62, 60, 64, 36, 90, 50, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0), PAT(12)},   /* newer machines) */
 };
 _Static_assert(sizeof RACK_PRESETS / sizeof RACK_PRESETS[0] == RACK_NKIT, "a kit a preset");
 
@@ -705,3 +741,5 @@ static const param_desc_t *rk_lock_desc(const track_t *t, uint32_t l, uint32_t s
     d = d ? d : &ENG_RACK.edit[i];
     return d->label && d->label[0] != '-' ? d : 0;
 }
+
+#include "eng_rack_snd.c"                     /* (Phreak 2) the machines' sounds: the sound browser of a D track */

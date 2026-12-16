@@ -92,6 +92,8 @@ static const char *help_page(void)
     if (grid_on() && !detail_on() && !poly_on())
         return H_GRID;
     t = cur_page()->title;
+    if (d_track() && cur_page()->graph == GR_BROWSE)   /* (Phreak 2) */
+        return "[K2]MACHINE[K4]KIT[OCT-]KITS";
     if (sel_mode() != SEL_BPM && str_eq(t, "CLOCK"))   /* (1.5.5: SELECT steps the pages; 1.5.6: or plays) */
         return "[K1]TEMPO[GLO]HOLD: TAP";
     for (i = 0; i < NELEM(HELP_PAGE); i++)

@@ -112,6 +112,7 @@
 # POLYMETER (tests/poly_test.c, Phreak 2): seq_lane.c, a RACK's lanes with a LEN, DIV, CHANCE of their own (SEQ > LENGTH):
 #                   the same blocks as seq_step when told the track's, LEN / DIV against it (20 minutes, MIDI clock), turned
 #                   while playing, live recording, projects, kits, phrases, UNDO, SEQ TOOLS; the kits without effects.
+# SOUND BROWSER (tests/snd_test.c, Phreak 2): a D track's PRESETS (eng_rack_snd.c), kits, user kits, eng_rack_x.c's machines
 # LANE LOCKS (tests/llock_test.c, Phreak 2): a D track's parameter locks (motion.c llk_*): on its own steps, locked = set
 #                   sample for sample, the grid's knobs, UNDO, SEQ TOOLS, live recording, projects, MIDI CC 16..31 / 40..51.
 # CHORD GEN (tests/cgen_test.c, Phreak): src/cgen.c, each track's chord generator (SEQ: CHORD GEN 1..3): RATE on the grid,
@@ -397,6 +398,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "POLYMETER (Phreak 2): a RACK lane's own LEN DIV SHIFT CHANCE, the same blocks as seq_step, MIDI clock, projects, tools; dry kits" "$OUT/poly_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/llock_test" tests/llock_test.c -lm
     run "LANE LOCKS (Phreak 2): a D track's parameter locks in its own LEN, every value, the grid, tools, REC, projects, MIDI CC, AUTOMATION" "$OUT/llock_test"
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/snd_test" tests/snd_test.c -lm
+    run "SOUND BROWSER (Phreak 2): a D track's machines' sounds, the kits with OCT- + PRESETS, user kits, undo, the newer machines" "$OUT/snd_test"
     $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/lfo3_test" tests/lfo3_test.c -lm
     run "three LFOs (Phreak): waves, STEP, MODE ONE, SYNC, TRIG BAR, DEST / DEPTH, the matrix's LFO2 / LFO3, user presets" "$OUT/lfo3_test"
     $CC -O2 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/cgen_test" tests/cgen_test.c -lm -lpthread

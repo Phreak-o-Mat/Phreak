@@ -721,6 +721,7 @@ static int project_restore_runtime(const project_t *input)
 #if FELUCCA_STAB
         memcpy(rack_lane[k], p->rack[k], sizeof rack_lane[k]);   /* (Phreak: RACK's lanes; its knobs P_E0..P_E7 as saved) */
         rack_sel[k] = p->rack_sel[k] % NLANE;
+        rk_snd_clear(k);
         if (e == ENGI_RACK && p->sel == k)
             ui.lane = rack_sel[k];
 #endif

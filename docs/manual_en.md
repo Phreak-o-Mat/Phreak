@@ -242,7 +242,7 @@ TRACK DUCK D.REL), **ENV** on a D track is that sound's level envelope (ATK 0–
 the top: no decay of its own), FILTER
 (TYPE as STAB's, CUTOFF, RESO, ENV: how far each hit opens it) and MIX (LEVEL, PAN, DLY, REV, per track; the picture
 shows all eight on the panorama and their sends). Black key 1–8 plays D1–D8 and selects it, 9–11 jump (silently) to S1–S3; FX on a D track shows the
-track's DIST, CHO and the drum track's DLY, REV (MIX's); a D track has no LANES or VOICE pages; on D1–D8 PRESETS loads RACK kits only, S1–S3 cannot load RACK,
+track's DIST, CHO and the drum track's DLY, REV (MIX's); a D track has no LANES or VOICE pages; on D1–D8 PRESETS steps through the machines' sounds, OCT− held + PRESETS through the kits (chapter 6), S1–S3 cannot load RACK,
 DRUM or TDRUM (KICK stays); a key played selects its
 lane. **Hold GLO + black key 1–11** to mute / unmute D1–D8 / S1–S3 (latched; the key is lit while
 the track sounds); GLO + C4 clears all mutes. **HOME** shows the eight drums as pads (short name, Dn, a dot
@@ -289,7 +289,18 @@ TUNE (master tuning ±50 cents) is in MENU > AUDIO.
   old projects still play them). KNOB 1 ENG, KNOB 2
   the sound number, KNOB 3 FAV. On a DRUM / TDRUM track the black keys mute the kit's lanes.
 
-A sound change keeps the track's steps. **SAVE held** undoes it.
+**On a D track (RACK) Phreak 2:**
+
+- **PRESETS** loads a sound into the selected drum track alone: one list over every machine (its own machine's sounds
+  first, then the next one's). MIX (LEVEL, PAN, DLY, REV), LENGTH, locks and mutes stay; the track's FILTER and ENV go off,
+  so the sound plays as designed.
+- **OCT− held + PRESETS** loads a whole **kit**, on every page, from S1–S3 too. The octave stays as it was.
+- **SAVE > PRESETS**: KNOB 1 the sound, KNOB 2 the machine, KNOB 4 the kit (while it turns, or OCT− is held, the list shows
+  the kits).
+- **Your own kits:** SAVE > USER on a D track stores all eight drum tracks with their knobs. They follow the factory kits in
+  the kit list and load on D1–D8 only. Kits saved with v0.9.189 or older do not hold the eight tracks.
+
+A sound change keeps the track's steps. **SAVE held** undoes it (a kit too, with all eight tracks).
 
 ### Factory sounds of Phreak's engines
 
@@ -480,7 +491,18 @@ A drum part of 8 lanes on the drum grid. Each lane has its own **MACHINE** and i
 RACK (RACK KIT), then STAB, CMPLX and ANALOG.
 
 **Machines:** KICK (KICK's resonator kick), KICK2 (a modern sine kick with pitch sweep, click and drive), 808, SNARE,
-CLAP, TOM, HAT C, HAT O, CYM, BELL, RIM, CONGA, CLAVE.
+CLAP, TOM, HAT C, HAT O, CYM, BELL, RIM, CONGA, CLAVE. Phreak 2 adds six, their TUNE goes ±24 semitones:
+
+| Machine | What | Knobs after TUNE and DECAY |
+|---|---|---|
+| KICK3 | a hard techno kick: a distorted sine held at the top | SWEEP, P.DEC, DIST, HOLD (up to 400 ms), DUCK |
+| SNAR2 | a snare with a tail of noise behind it, no reverb effect | TONE, SNAP, SPACE (the tail's length and level), BEND, DRIVE |
+| METAL | FM and ring modulation: anvil, pipe, gong | RATIO, FM, RING, F.DEC, DRIVE |
+| STRNG | a plucked string (Karplus-Strong), in tune | TONE, PICK, BEND, BUZZ, DRIVE |
+| CRUSH | noise or a square, coarsely sampled | RATE, BITS, SWEEP, TONAL, CUT |
+| FOLD | a folded sine: bongos, growls, lasers | FOLD, F.DEC, SYMM, SWEEP, DRIVE |
+
+At most four STRNG strings ring at once; a fifth takes the oldest one's place.
 
 **Which lane the knobs show:** the selected lane, as on the grid (black keys 1–8 in SEQ TOOLS or on the grid). Playing a
 key on a RACK track selects its lane. Knobs, MIDI CC and the editor always move that lane.
@@ -494,10 +516,10 @@ key on a RACK track selects its lane. Knobs, MIDI CC and the editor always move 
 - Each lane plays one voice; all 8 lanes ring together. HAT C chokes HAT O.
 - **KICK** has the KICK engine's compressor too, one per lane: DYN, BASS, GAIN on MORE 2. The lane's LEVEL comes after it
   and does not change the sound.
-- **DUCK** (KICK, KICK2): pulls the other parts down at each hit of that lane (back in ~290 ms).
+- **DUCK** (KICK, KICK2, KICK3): pulls the other parts down at each hit of that lane (back in ~290 ms).
 - Lane mutes: hold EDIT, black keys 1–8 (as DRUM).
-- Presets: RACK KIT, DUB KIT, HARD KIT, all **dry** (DLY, REV, DIST, CHO at 0); add effects yourself on MIX and FX. A kit
-  changes the sounds only: the lanes' LEN, DIV and CHANCE (SEQ > LENGTH) stay. The lanes are saved in projects (not yet in user presets).
+- Kits: RACK KIT, DUB KIT, HARD KIT, STEEL KIT, CRUSH KIT, all **dry** (DLY, REV, DIST, CHO at 0); add effects yourself on MIX and FX. A kit
+  changes the sounds only: the lanes' LEN, DIV and CHANCE (SEQ > LENGTH) stay. The lanes are saved in projects and in user presets.
 
 ### Three LFOs **Phreak (LFO 2 and LFO 3)**
 

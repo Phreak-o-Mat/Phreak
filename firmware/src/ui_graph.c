@@ -1057,6 +1057,10 @@ static uint32_t graph_signature(void)
         h = (h ^ (uint32_t)t->p[i]) * 16777619u;
     h ^= (uint32_t)TSEL->preset * 7u + (uint32_t)song.g[G_SLOT] * 13u + TSEL->user * 257u + up_gen * 7919u + ui.uslot * 104729u +
          ui.ppick * 1299709u;
+#if FELUCCA_STAB
+    if (pg->graph == GR_BROWSE && d_track())         /* (Phreak 2) the lane's sound, its machine; the kits' list */
+        h = (h ^ (snd_cur() | snd_machine() << 8 | (uint32_t)kit_view() << 16 | (uint32_t)ui.lane << 20)) * 16777619u;
+#endif
     if (pg->graph == GR_CGEN) {                      /* (Phreak) CHORD GEN: its settings, dice, place, chord */
         const cgen_t *g = &cgs[song.sel % NTRK];
         for (i = 0; i < CG_N; i++)
@@ -1194,10 +1198,51 @@ static void panel_alert(uint32_t id, const char *a)
 
 /* preset browser: the global list (every engine), the current one selected; tag DIM, name TEXT,
  * favourites starred (the accent), the selected row's suggested pattern at its right */
+#if FELUCCA_STAB
+/* (Phreak 2) .. of a D track: the machines' sounds (tag: the machine), round the one the lane plays, or round its machine's
+ * first with none selected; kit_view: the kits */
+static void graph_browse_d(void)
+{
+    uint32_t total, cur, at, k;
+    int32_t row;
+    int kits = kit_view();
+    char tag[6], nm[16];
+    if (kits) {
+        at = cur = eng_list_pos_of(&trk[0], &total);
+    } else {
+        total = RK_NSND;
+        cur = snd_cur();
+        at = cur < total ? cur : rk_snd_first(snd_machine());
+    }
+    for (row = 0; row < 7; row++) {
+        uint32_t first = at > 3u ? at - 3u : 0u, n;      /* (few kits: from the top; the sounds: round and round) */
+        int32_t y = LIST_Y(row);
+        if (total > 7u)
+            n = (at + total * 4u + (uint32_t)row - 3u) % total;
+        else if ((n = (total == 7u || first + 7u > total ? 0u : first) + (uint32_t)row) >= total)
+            continue;
+        if (kits)
+            kit_name(n, tag, nm);
+        else {
+            k = rk_snd_m(n);
+            str_cpy(tag, RACK_ABBR[k], sizeof tag);
+            str_cpy(nm, rk_snd_name(n), sizeof nm);
+        }
+        list_row(y, n == cur, tag, T_DIM, nm, T_TEXT, 232);
+    }
+}
+#endif
 static void graph_browse(void)
 {
-    uint32_t total, cur = preset_pos(&total), e, k;
+    uint32_t total, cur, e, k;
     int32_t row;
+#if FELUCCA_STAB
+    if (d_track()) {
+        graph_browse_d();
+        return;
+    }
+#endif
+    cur = preset_pos(&total);
     if (!total) {
         char b[24];
         if (list_mode() == 1u) {

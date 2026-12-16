@@ -199,7 +199,7 @@ int main(void)
             host_preset(&trk[0], ENGI_RACK, k);
             ok &= !memcmp(rack_lane[0], RACK_KITS[k].l, sizeof rack_lane[0]);
         }
-        check_rk("the presets load their kits into the lanes (RACK KIT, DUB KIT, HARD KIT)", ok && RACK_NKIT == 3u);
+        check_rk("the presets load their kits into the lanes (RACK, DUB, HARD, STEEL, CRUSH KIT)", ok && RACK_NKIT == 5u);
     }
     {   /* projects */
         static project_t a;
