@@ -46,7 +46,8 @@ You need an FM-1, a USB-C **data** cable and a Phreak package (`phreak_<version>
 1. Back up your projects and sounds. Installing firmware is at your own risk.
 2. Install the package, for example with `python3 tools/fm1_install.py phreak_<version>.fwsc`
    (needs `pip3 install mido python-rtmidi`).
-3. To go back, install the official V15 or V16 file the same way.
+3. If the screen stays black once the installer is done, switch the FM-1 off and on again.
+4. To go back, install the official V15 or V16 file the same way.
 
 Phreak's package identity is `FM-1_939`. Projects are stored in Phreak's own format; Felucca does not read them.
 

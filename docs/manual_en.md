@@ -1047,7 +1047,8 @@ CPU load and AUDIO: how long the last audio block took to render and the longest
 | No sound from MIDI | MENU > MIDI > MIDI IN: channel routing |
 | The controller does not learn a knob | Turn the knob on the FM-1 while the controller is in learn mode (Phreak sends the CC) |
 | Recording does not start | REC on SEQ > STEP arms step recording; on other pages it records live |
-| FM-1 does not start after an install | Recovery with the FM-1 Transporter |
+| The screen stays black after an install | Wait a minute, then switch the FM-1 off and on again |
+| FM-1 still does not start after an install | Install again if the installer still finds it (an interrupted update goes on); otherwise recovery with the FM-1 Transporter or FM1 Buddy's Unbrick |
 
 ---
 

@@ -1071,7 +1071,8 @@ pro Block). Im Browser-Emulator stehen dort „EMU“: Seine Uhr ist simuliert, 
 | Kein Ton über MIDI | MENU > MIDI > MIDI IN: Kanal-Routing prüfen |
 | Controller lernt einen Regler nicht | Den Regler am FM-1 drehen, während der Controller im Learn-Modus ist (Phreak sendet die CC) |
 | Aufnahme startet nicht | REC auf SEQ > STEP schaltet die Step-Aufnahme scharf; auf anderen Seiten nimmt es live auf |
-| FM-1 startet nach einer Installation nicht | Rettung mit dem FM-1 Transporter |
+| Das Display bleibt nach einer Installation schwarz | Eine Minute warten, dann den FM-1 aus- und wieder einschalten |
+| FM-1 startet auch danach nicht | Noch einmal installieren, falls der Installer ihn noch findet (ein abgebrochenes Update geht weiter); sonst Rettung mit dem FM-1 Transporter oder mit „Unbrick“ im FM1 Buddy |
 
 ---
 

@@ -465,6 +465,41 @@ static uint32_t slot_read_to(uint32_t k, void *dst)
 #endif
     return n > 0 ? (uint32_t)n : 0u;
 }
+/* slot k without a copy in RAM (the editor's backup): where its stored bytes are, their length (0: an empty slot) and
+ * CRC-32, checked now; then any n of them from off (inside len) -> dst; 0 read */
+typedef struct { uint32_t at, len, crc; } slot_at_t;
+#if !FELUCCA_FLASH
+static uint32_t st_crc32(const void *p, uint32_t n);   /* storage.c */
+#endif
+static __attribute__((unused)) void slot_find(uint32_t k, slot_at_t *s)
+{
+    s->at = s->len = s->crc = 0;
+    k %= PROJ_SLOTS;
+#if FELUCCA_FLASH
+    if (flash_ok) {
+        st_hdr_t h;
+        int cur = st_current(OBJ_PROJECT0 + k, &h);
+        if (cur < 0 || !h.len || h.len > PROJ_STORE_MAX)
+            return;
+        s->at = st_sector(OBJ_PROJECT0 + k, (uint32_t)cur) + ST_PAYLOAD_OFF;
+        s->len = h.len;
+        s->crc = h.crc;
+    }
+#else
+    s->at = k;
+    s->len = proj_ram_len[k];
+    s->crc = st_crc32(proj_ram[k], s->len);
+#endif
+}
+static __attribute__((unused)) int slot_part(const slot_at_t *s, uint32_t off, void *dst, uint32_t n)
+{
+#if FELUCCA_FLASH
+    return st_read(s->at + off, dst, n);
+#else
+    memcpy(dst, proj_ram[s->at] + off, n);
+    return 0;
+#endif
+}
 static uint32_t slot_read(uint32_t k)        /* .. -> proj_wire */
 {
     proj_wire_gen++;

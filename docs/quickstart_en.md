@@ -16,7 +16,7 @@ cd ~/Phreak && git pull && ./build.sh
 python3 tools/fm1_install.py build/phreak_*.fwsc
 ```
 
-At power-on the Phreak logo flies in; any button skips it.
+If the screen stays black once the installer is done, switch the FM-1 off and on again. At power-on the Phreak logo flies in; any button skips it.
 
 ## 2. Find your way around
 

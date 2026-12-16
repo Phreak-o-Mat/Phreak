@@ -10,9 +10,10 @@
  */
 static const uint8_t ED_BK_IDS[17] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 32, 33, 34};
 #define ED_BK_SLOT(id) ((id) >= 2u && (id) <= 5u ? (id) - 2u : (id) >= 10u && (id) <= 13u ? (id) - 6u : 255u)
-static uint8_t ed_bk_slot[PROJ_STORE_MAX] __attribute__((section(".pool")));   /* the slot a GET reads (flash) */
-static uint8_t ed_bk_slot_id = 255u;         /* the id ed_bk_slot holds, 255 none */
-static uint32_t ed_bk_slot_len;
+/* the project slot a GET reads: no copy of it in RAM (Phreak: 12 KB of the pool saved), its place in the flash, checked
+ * once (slot_find), and then the 256 bytes asked for (slot_part). A save of the slot meanwhile writes the other copy */
+static slot_at_t ed_bk_slot;
+static uint8_t ed_bk_slot_id = 255u;         /* the id ed_bk_slot is, 255 none */
 #define ED_BK_N ((uint32_t)sizeof ED_BK_IDS)
 #define ED_BK_MAX ((uint32_t)sizeof proj_wire_u)
 #define ED_BK_RAW ((uint8_t *)&proj_wire_u)  /* reuse the existing serialized main-loop scratch */
@@ -35,18 +36,20 @@ static void ed_bk_pack(const uint8_t *p, uint32_t n)
         p += k; n -= k;
     }
 }
+/* object id: its length and where it is in RAM, ED_BK_FLASH for a project slot (ed_bk_slot); 0 = no such object */
+static const uint8_t ED_BK_FLASH[1];
 static const uint8_t *ed_bk_object(uint32_t id, uint32_t *len)
 {
     *len = 0;
     if (id == 0u) { *len = proj_wire_len; return ED_BK_RAW; }
     if (id == 1u) { *len = sizeof ed_bk_settings; return (const uint8_t *)&ed_bk_settings; }
-    if (ED_BK_SLOT(id) < PROJ_SLOTS) {              /* a project slot: read from flash, kept for the next GET */
+    if (ED_BK_SLOT(id) < PROJ_SLOTS) {              /* a project slot: where it is, kept for the next GET */
         if (ed_bk_slot_id != id) {
-            ed_bk_slot_len = slot_read_to(ED_BK_SLOT(id), ed_bk_slot);
+            slot_find(ED_BK_SLOT(id), &ed_bk_slot);
             ed_bk_slot_id = (uint8_t)id;
         }
-        *len = ed_bk_slot_len;
-        return ed_bk_slot;
+        *len = ed_bk_slot.len;
+        return ED_BK_FLASH;
     }
     if (id == 6u || id == 7u) {
         if (up_bank[id - 6u].magic == UP_BANK_MAGIC) *len = sizeof up_bank[0];
@@ -193,7 +196,7 @@ static int ed_backup_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
         if (!rc) for (uint32_t i = 0; i < ED_BK_N; i++) {
             uint32_t len;
             const uint8_t *p = ed_bk_object(ED_BK_IDS[i], &len);
-            ed_b(ED_BK_IDS[i]); ed_bk_u32(len); ed_bk_u32(st_crc32(p, len));
+            ed_b(ED_BK_IDS[i]); ed_bk_u32(len); ed_bk_u32(p == ED_BK_FLASH ? ed_bk_slot.crc : st_crc32(p, len));
             fm1_wdt_feed();
         }
         return 1;
@@ -204,8 +207,11 @@ static int ed_backup_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
         const uint8_t *p = n ? ed_bk_object(a[0], &len) : 0;
         uint32_t rc = (!ed_bk_valid || ed_bk_usb != usb.resets || (n && !a[0] && ed_bk_gen != proj_wire_gen)) ? 5u : transport_busy() ? 3u :
             n != 8u || a[5] > 15u || !p || !count || count > 256u || off > len || count > len - off ? 1u : 0u;
+        if (!rc && p == ED_BK_FLASH) {                /* (count is at most 256) */
+            if (slot_part(&ed_bk_slot, off, ed_smp_buf, count)) rc = 5u;
+        }
         ed_b(n ? a[0] : 127u); ed_b(rc); ed_bk_u32(off); ed_b(rc ? 0u : count & 127u); ed_b(rc ? 0u : count >> 7);
-        if (!rc) ed_bk_pack(p + off, count);
+        if (!rc) ed_bk_pack(p == ED_BK_FLASH ? ed_smp_buf : p + off, count);
         return 1;
     }
     if (cmd == ED_BACKUP_PUT) {
