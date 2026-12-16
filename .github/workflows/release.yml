@@ -1,0 +1,23 @@
+# Builds the package from this repository and signs it, so the Firmware Hub can show it as built from source.
+#   a tag v*                        builds and publishes the release of that tag, with phreak_X.Y.Z.fwsc
+#   Actions > release > Run workflow   a test build: no release, the package is in the run's artifacts
+# The steps are in the shared workflow (the Hub accepts @v1 of it); the build command is tools/ci_build.sh.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    uses: zvenson/fm1-build/.github/workflows/build.yml@v1
+    permissions:
+      contents: write        # the release
+      id-token: write        # the signature
+      attestations: write
+    with:
+      build: ./tools/ci_build.sh
+      packages: build/phreak_*.fwsc

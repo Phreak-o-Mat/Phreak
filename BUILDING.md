@@ -66,6 +66,12 @@ package identity is Phreak's own, `FM-1_606`, in every build); the package is `b
 (`phreak_1.8.1-app.bin`), `SHA256SUMS`, the sample attribution, `LICENSE`, `LICENSING.md` and
 `LICENSES/` (the package contains Apache-2.0 SDK files, so the licence texts travel with it).
 
+### On GitHub
+
+A pushed tag (`git tag v0.9.200 && git push origin v0.9.200`) makes GitHub build `phreak_0.9.200.fwsc`, sign it and
+publish it as the release of that tag (`.github/workflows/release.yml`). Use the version that a build at home shows.
+Actions > release > Run workflow is a test build without a release.
+
 Build options (environment, `0` or `1`; defaults in `firmware/src/felucca.c`, `core.h` and `icons.c`):
 
 | Flag | Default | |
