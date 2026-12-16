@@ -454,6 +454,8 @@ on top: **ATK** fades the hit in (softer kicks), **DEC** falls to **SUS** (SUS 1
 sounds; lower SUS with a short DEC gives a shorter, tighter kick), **REL** is the fall after the key (with RESO 127,
 or when shorter than the ring). A soft limiter on the output is always on.
 
+The KICK presets are dry (DLY, REV, DIST, CHO at 0); only RUMBLE brings its reverb.
+
 **Tip:** for a deep, solid kick start with TECHNO or DUB, set FREQ to the key of your track (around F1–A1), DYN 80–100
 and BASS 50–70. If the kick is hard to hear on small headphones, raise FREQ.
 

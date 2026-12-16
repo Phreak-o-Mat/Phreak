@@ -315,6 +315,14 @@ int main(void)
             ok &= !trk[0].p[P_DIST] && !trk[0].p[P_CHOR] && !trk[0].p[P_DLY] && !trk[0].p[P_REV] && !trk[0].p[P_ITYPE];
         }
         check_pl("every kit dry: no DLY, REV, DIST, CHORUS, INSERT", ok);
+        for (ok = 1, k = 0; k < 8u; k++) {
+            fresh_pl();
+            set_engine_of(&trk[1], ENGI_KICK);
+            trk[1].engine = trk[1].eng_req;
+            apply_preset_to(&trk[1], k);
+            ok &= !trk[1].p[P_DIST] && !trk[1].p[P_CHOR] && !trk[1].p[P_DLY] && !trk[1].p[P_REV] == (k != 6u);
+        }
+        check_pl("KICK's presets dry too, RUMBLE alone with its REV", ok);
     }
     printf(bad_pl ? "polymeter tests FAILED\n" : "polymeter tests passed\n");
     return bad_pl != 0;

@@ -464,6 +464,8 @@ voller Ausklang wie bei den Werks-Sounds; niedriges SUS mit kurzem DEC ergibt ei
 der Ausklang nach dem Loslassen (bei RESO 127 oder wenn kürzer als der Ausklang). Ein weicher Limiter am Ausgang ist
 immer an.
 
+Die KICK-Presets sind trocken (DLY, REV, DIST, CHO auf 0); nur RUMBLE bringt seinen Hall mit.
+
 **Tipp:** Für eine tiefe, satte Kick mit TECHNO oder DUB anfangen, FREQ auf die Tonart deines Tracks stellen (etwa
 F1–A1), DYN 80–100 und BASS 50–70. Hörst du die Kick auf kleinen Kopfhörern kaum, FREQ höher stellen.
 
