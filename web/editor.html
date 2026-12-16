@@ -2473,11 +2473,15 @@ function divLength(n) {
   return !m ? null : m[2] === "BAR" ? +m[1] : m[2] === "T" ? 2 / 3 / +m[1] : (m[3] ? 1.5 : 1) * +m[1] / +m[2];
 }
 const RTYPE_SHOWN = ["ROOM", "ROOM2", "PLATE", "HALL", "SHIMR"];   /* (Phreak) the reverbs as the device steps them */
+const MACH_SHOWN = ["KICK", "KICK2", "KICK3", "808", "TOM", "FOLD", "SNARE", "SNAR2", "CLAP", "HAT C", "HAT O", "CYM", "CRUSH", "RIM", "METAL", "BELL",
+  "CONGA", "CLAVE", "STRNG"];   /* (Phreak 2) RACK's machines, by kind (eng_rack.c RM_ORDER) */
 function enumShown(d) {
   const vals = [];
   for (let v = d.min; v <= d.max; v++) vals.push(v);
   if (d.names && d.names.length === 5 && RTYPE_SHOWN.every(n => d.names.includes(n)))
     return RTYPE_SHOWN.map(n => d.names.indexOf(n) + d.min);
+  if (d.names && d.names.length === MACH_SHOWN.length && MACH_SHOWN.every(n => d.names.includes(n)))
+    return MACH_SHOWN.map(n => d.names.indexOf(n) + d.min);
   const len = d.fmt === F.ENUM && d.names ? d.names.map(divLength) : [null];
   return len.includes(null) ? vals : vals.sort((a, b) => len[b - d.min] - len[a - d.min] || a - b);
 }

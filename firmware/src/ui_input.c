@@ -116,7 +116,7 @@ static int mom_turn(uint32_t k, int32_t s)
         if (i == 0u)
             ui_message("MOMENTARY  [OCT+] KEEP");
     }
-    *vp = (int16_t)param_turn(d, *vp, accel(EN_K1 + k, s, d->fmt == F_ENUM ? 0 : d->max - d->min));
+    *vp = (int16_t)param_turn(d, *vp, accel(EN_K1 + k, s, knob_range(d)));
     return 1;
 }
 
@@ -480,11 +480,26 @@ static void ui_leds(void)
  * the turn goes on (both under ACC_GAP ms) in one direction: a slow turn, the first two detents of a turn, a single
  * quick detent (a bounce) and a reversal are one step per detent, and the sign is always the detents'.
  * ui.enc_t[role]: bits 0..23 the ms of its last read, bit 24 its direction (+1), 25..31 its ms per detent (127 slow) */
+static uint8_t oct_used;                         /* (Phreak 2) OCT- held + PRESETS (a kit) or a knob (turbo): its own work is undone */
+static int8_t oct_was;                           /* .. the octave before OCT- went down */
+static int oct_hold(void)                        /* OCT- is down: a turn now is its combination, not the octave's or BACK's */
+{
+    if (!((fm1_in.buttons >> panel.btn[B_OCTDN]) & 1u))
+        return 0;
+    if (!oct_used)
+        song.octave = oct_was;
+    oct_used = 1;
+    return 1;
+}
+/* (Phreak 2) TURBO: OCT- held, KNOB 1..4 cross their whole range in 16 detents (lists of up to 33: an entry a detent, as ever) */
+#define TURBO_N 16
 #define ACC_GAP 40u
 #define ACC_RATE 50u
 static int32_t accel(uint32_t role, int32_t s, int32_t range)
 {
     uint32_t now = fm1_ms & 0xFFFFFFu, st = ui.enc_t[role], up = s > 0, pi = st >> 25, a, i, m = 1;
+    if (s && role >= EN_K1 && role <= EN_K4 && oct_hold())
+        return range > TURBO_N || range < -32 ? s * (((range < 0 ? -range : range) + TURBO_N / 2) / TURBO_N) : s;
     if (!(ui_prefs & PREF_ACCEL) || range <= 32 || !s)
         return s;
     a = (uint32_t)(s < 0 ? -s : s);
@@ -789,7 +804,7 @@ static void lock_turn(uint32_t k, int32_t s, uint64_t held)
     }
 #endif
     d = track_desc(t, id);
-    s = accel(EN_K1 + k, s, d->fmt == F_ENUM ? 0 : d->max - d->min);
+    s = accel(EN_K1 + k, s, knob_range(d));
     motion_undo_take(t, 0x100u | k);                    /* (1.1.5: SAVE held takes the locks back) */
     for (i = 0; i < NSTEP; i++) {
         int16_t v;
@@ -1128,7 +1143,7 @@ static void edit_param(uint32_t slot, int32_t steps)
     d = page_desc(pg, slot, &vp);
     if (!d || !vp || d->max == d->min)
         return;
-    v = param_turn(d, *vp, accel(EN_K1 + slot, steps, d->fmt == F_ENUM ? 0 : d->max - d->min));
+    v = param_turn(d, *vp, accel(EN_K1 + slot, steps, knob_range(d)));
     if (vp == &TSEL->p[P_ATSNS] && !*vp && v)             /* AFTERTOUCH on (1.8): the engine's routing, if none */
         at_turn_on(TSEL);
     *vp = (int16_t)v;
@@ -1228,8 +1243,6 @@ static int cg_page(void)                        /* (Phreak) a CHORD GEN page: OC
 {
     return !ui.home && !ui.menu && cur_page()->graph == GR_CGEN;
 }
-static uint8_t oct_used;                         /* (Phreak 2) OCT- + PRESETS loaded a kit: OCT-'s own work is undone */
-static int8_t oct_was;                           /* .. the octave before OCT- went down */
 static uint32_t oct_taps(uint32_t pressed, int here)
 {
     static uint8_t down, chord;
@@ -1245,7 +1258,7 @@ static uint32_t oct_taps(uint32_t pressed, int here)
         tap = 0;
         chord = now != 0u;
     }
-    if (oct_used) {                                       /* (Phreak 2) OCT- held while PRESETS turned: no tap */
+    if (oct_used) {                                       /* (Phreak 2) OCT- held while PRESETS or a knob turned: no tap */
         tap &= ~1u;
         oct_used = (uint8_t)(now & 1u);
     }
@@ -1849,12 +1862,9 @@ static void ui_input(void)
     kq |= lay;
     if (!lay && (s = panel_enc(EN_PRESET)) != 0) {
 #if FELUCCA_STAB
-        if (vt_on() && ((fm1_in.buttons >> panel.btn[B_OCTDN]) & 1u)) {   /* (Phreak 2) OCT- held: the kits, on every page */
-            if (!oct_used)
-                song.octave = oct_was;
-            oct_used = 1;
+        if (vt_on() && oct_hold())                      /* (Phreak 2) OCT- held: the kits, on every page */
             kit_step(s);
-        } else
+        else
 #endif
         presets_turn(s);
     }
@@ -1891,6 +1901,7 @@ static void ui_input(void)
         uint64_t held;
         if ((s = panel_enc(EN_K1 + k)) == 0)
             continue;
+        (void)oct_hold();                               /* (Phreak 2: OCT- + a knob: no octave, no BACK) */
         if (mom_down())                                 /* (LFO + a knob, MOMENTARY or not: LFO's release opens no page) */
             ui.pg_down &= (uint16_t)~(1u << panel.btn[B_LFO]);
         if ((held = lock_held()) != 0u) {               /* a step held on STEP: KNOB k locks (parameter locks) */
@@ -1914,7 +1925,7 @@ static void ui_input(void)
         if (ui.home) {
             int16_t *vp;
             const param_desc_t *d = home_param(k, &vp);
-            *vp = (int16_t)param_turn(d, *vp, accel(EN_K1 + k, s, d->fmt == F_ENUM ? 0 : d->max - d->min));
+            *vp = (int16_t)param_turn(d, *vp, accel(EN_K1 + k, s, knob_range(d)));
             motion_capture(home_trk(k), (uint32_t)(vp - home_trk(k)->p), *vp);   /* (LEVELS: that track's, as MIXER) */
             ml_knob(home_trk(k), (uint32_t)(vp - home_trk(k)->p));
         } else {

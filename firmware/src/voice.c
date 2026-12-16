@@ -490,7 +490,9 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         v->fine = CDP[(v - t->v) % NVOICE] * cg_set[(t - trk) % NTRK][CG_CDET] * 47 / 1270;   /* +-20 cents) */
     }                                                   /* sounding: the attack starts from the current level */
     e->note_on(t, v);
-    if (sounding && !e->sampled) {                     /* retrigger / steal: keep phases and filter */
+    if (sounding && !e->sampled && !(e == ENGINES[ENGI_RACK] && v->ph[2] != ph2)) {   /* retrigger / steal: keep phases and filter */
+                                                        /* (Phreak 2: not a RACK voice that now plays another lane or machine: */
+                                                        /* ph[2] names them, and nothing of the old sound is the new one's) */
         v->ph[0] = ph0;                                 /* states (resetting them clicks) */
         v->ph[1] = ph1;
         v->ph[2] = ph2;

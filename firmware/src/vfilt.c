@@ -6,6 +6,7 @@
  *
  *   EDIT 3 FILTER   CUTOFF (0..127, F_CUTOFF), RESO (0..127), ENV (-64..63: the envelope's sweep, up to the whole
  *                   range up or down), DRIVE (0..127: tanh before the filter, 1x .. 8x; 0 none)
+ *   (the parameters' order; on the pages TYPE CUTOFF RESO DRIVE and ENV ATK DEC REL: params.c page_id)
  *   EDIT 4 F.ENV    ATK, DEC, REL (the amplitude envelope's times, its tables: voice.c), TYPE
  *
  *   TYPE  OFF   none (the engine's sound as it is)

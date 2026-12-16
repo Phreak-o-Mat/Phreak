@@ -249,13 +249,13 @@ static int oct_press(void)
     t->p[P_ATK] = 50;
     btn_down(B_OCTDN); frame();
     turn(EN_K1, 2);
-    ok = t->p[P_ATK] == 52 && !str_eq(ui.msg, "ATK DEFAULT");
+    ok = t->p[P_ATK] == 66 && !str_eq(ui.msg, "ATK DEFAULT");
     btn_up(B_OCTDN); frame();
-    ok &= song.octave == -1;
+    ok &= song.octave == 0;
     song.octave = 0;
     go_title("EDIT 2");
     ok &= str_eq(help_page(), "[K1-4]SOUND[EDIT]HOLD: ENGINES");
-    bad += check("  OCT- held + KNOB: an ordinary turn (no default), the octave as pressed; EDIT 2's hint as EDIT 1's", ok);
+    bad += check("  OCT- held + KNOB: TURBO (Phreak 2; no default), the octave as before; EDIT 2's hint as EDIT 1's", ok);
 
     hold(B_HOME);
     ok = ui.menu != 0;

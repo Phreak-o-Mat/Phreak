@@ -283,6 +283,80 @@ int main(void)
         check_sn(w, ok && !silent && !loud && !hang);
         song.sel = 0;
     }
+    {   /* the machines' order, and a machine turned while the old one still rings: the next hit plays the new one */
+        const param_desc_t *d = &ENG_RACK.edit[0];
+        uint32_t seen = 0, m = RM_COUNT, q;
+        int32_t o[2 * CTL], v = RM_KICK;
+        for (i = 0, n = 0, ok = 1; i < RK_NSND; i++)
+            if (rk_snd_m(i) != m) ok &= (m = rk_snd_m(i)) == RM_ORDER[n++ % RM_COUNT];
+        for (i = 0; i < RM_COUNT; i++) { ok &= v == RM_ORDER[i]; seen |= 1u << v; v = param_turn(d, v, 1); }
+        check_sn("MCHN steps as the browser lists: kicks, snares, clap, hats and noise, the rest; every one once",
+                 ok && n == RM_COUNT && seen == (1u << RM_COUNT) - 1u && v == RM_ORDER[RM_COUNT - 1u]);
+        for (q = 0, ok = 1; q < 2u; q++) {
+            fresh_sn();
+            song.master_q12 = MASTER_FULL;
+            for (i = 0; i < NSTEP; i++) for (k = 0; k < NTRK; k++) step_clear(&trk[k].step[i]);
+            for (i = 0; i < NPAGES; i++) if (str_eq(PAGES[i].title, "EDIT 1")) ui.page = (uint8_t)i;
+            ui.home = 0; frame(); frames(64);
+            for (i = 0; i < RM_COUNT; i++) {
+                rack_lane[0][0][6] = 100; rack_lane[0][0][2] = 100; rack_mirror(t); frame();   /* (long ones) */
+                if (q) trk_note_on(t, DRUM_LANE_NOTE[0], 110); else input_on(t, DRUM_LANE_NOTE[0], 110);
+                for (k = 0; k < 40u; k++) { events_block(CTL); mix_block(o, CTL); }
+                for (k = 0, n = 0; k < NVOICE; k++)
+                    if (t->v[k].active && (t->v[k].ph[2] & 7u) == 0u) { n++; ok &= t->v[k].ph[2] >> 8 == RM_ORDER[i]; }
+                ok &= n == 1u;
+                if (!q) input_off(t, DRUM_LANE_NOTE[0]);
+                turn(EN_K1, 1); frames(30);
+            }
+        }
+        check_sn("  turned with MCHN while the last hit rings: the next hit is the new machine, all of them", ok);
+    }
+    {   /* TURBO: OCT- held, the knobs run */
+        fresh_sn();
+        for (i = 0; i < NPAGES; i++) if (str_eq(PAGES[i].title, "EDIT 1")) ui.page = (uint8_t)i;
+        ui.home = 0; song.octave = 1; rack_lane[0][0][0] = RM_KICK2; rack_mirror(t); t->p[P_E1] = 0; frame();
+        turn(EN_K2, 1); ok = t->p[P_E1] == 1;
+        btn_down(B_OCTDN); frame(); ok &= song.octave == 0;
+        turn(EN_K2, 1); ok &= t->p[P_E1] == 9 && song.octave == 1;
+        for (i = 0; i < 16u; i++) turn(EN_K2, 1);
+        ok &= t->p[P_E1] == 127;
+        turn(EN_K2, -1); ok &= t->p[P_E1] == 119;
+        k = (uint32_t)t->p[P_E0]; turn(EN_K1, 1); ok &= enum_rank(&ENG_RACK.edit[0], t->p[P_E0]) == enum_rank(&ENG_RACK.edit[0], (int32_t)k) + 1;
+        btn_up(B_OCTDN); frame(); frame();
+        ok &= song.octave == 1 && !ui.home;
+        turn(EN_K2, -1); ok &= t->p[P_E1] == 118;
+        check_sn("TURBO: OCT- held + KNOB 1..4: a whole range in 16 detents, lists step by step; the octave stays", ok);
+        for (i = 0; i < NPAGES; i++) if (PAGES[i].graph == GR_CGEN) { ui.page = (uint8_t)i; break; }
+        song.sel = 1; cg_set[1][CG_LOCK] = 0; ui.home = 0; frame(); k = (uint32_t)cg_set[1][CG_LOCK];
+        btn_down(B_OCTDN); frame(); turn(EN_K3, 1); btn_up(B_OCTDN); frame(); frame();
+        ok = (uint32_t)cg_set[1][CG_LOCK] == k && song.octave == 1;
+        btn_down(B_OCTDN); frame(); btn_up(B_OCTDN); frame(); frame();
+        ok &= (uint32_t)cg_set[1][CG_LOCK] != k;
+        check_sn("  on CHORD GEN too, without its LOCK; OCT- alone locks as ever", ok);
+        song.sel = 0; song.octave = 0;
+    }
+    {   /* the filter's page: TYPE beside CUTOFF RESO DRIVE */
+        uint32_t p3 = 0, p4 = 0;
+        int16_t *vp;
+        for (i = 0; i < NPAGES; i++) { if (str_eq(PAGES[i].title, "EDIT 3")) p3 = i; if (str_eq(PAGES[i].title, "EDIT 4")) p4 = i; }
+        fresh_sn(); song.sel = 1;
+        for (k = 0, n = 0, ok = 1; k < NENGINES; k++) {
+            if (!ENGINES[k] || ENGINES[k]->edit[15].names != N_VF_TYPE) continue;
+            n++;
+            set_engine_of(&trk[1], k); trk[1].p[VF_TYPE] = VF_OFF; trk[1].p[VF_CUT] = 100;
+            ui.home = 0; ui.page = (uint8_t)p3; frame();
+            ok &= str_eq(page_desc(&PAGES[p3], 0, &vp)->label, "TYPE") && str_eq(page_desc(&PAGES[p3], 1, &vp)->label, "CUTOFF") &&
+                  str_eq(page_desc(&PAGES[p3], 2, &vp)->label, "RESO") && str_eq(page_desc(&PAGES[p3], 3, &vp)->label, "DRIVE") &&
+                  str_eq(page_desc(&PAGES[p4], 0, &vp)->label, "ENV") && str_eq(page_desc(&PAGES[p4], 1, &vp)->label, "ATK") &&
+                  str_eq(page_desc(&PAGES[p4], 2, &vp)->label, "DEC") && str_eq(page_desc(&PAGES[p4], 3, &vp)->label, "REL");
+            turn(EN_K1, 1); turn(EN_K2, -1);
+            ok &= trk[1].p[VF_TYPE] == 1 && trk[1].p[VF_CUT] == 99;
+        }
+        check_sn("STAB CMPLX METAL LOFI: EDIT 3 TYPE CUTOFF RESO DRIVE, EDIT 4 ENV ATK DEC REL; the knobs turn them", ok && n == 4u);
+        set_engine_of(&trk[1], ENGI_STAB + 3u);
+        check_sn("  KICK's EDIT 3 as before", str_eq(page_desc(&PAGES[p3], 0, &vp)->label, "DYN"));
+        song.sel = 0;
+    }
     printf(bad_sn ? "sound browser tests FAILED\n" : "sound browser tests passed\n");
     return bad_sn != 0;
 }

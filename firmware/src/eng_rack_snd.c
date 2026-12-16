@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 Phreak-o-Mat */
-/* (Phreak 2) The sounds of RACK's machines, one list machine by machine (included by eng_rack.c): the PRESETS knob and
+/* (Phreak 2) The sounds of RACK's machines, one list machine by machine in RM_ORDER's order (included by eng_rack.c): the PRESETS knob and
  * page of a D track (ui.c preset_step, ui_graph.c). A sound is a lane's MACHINE and its values; loading one sets the
  * lane's FILTER OFF and its ENV to none (it sounds as designed) and leaves its MIX (LEVEL PAN DLY REV), its LENGTH and its
  * locks alone. KICK's are the KICK engine's presets, every value of them. Dry, as the kits. */
@@ -29,6 +29,18 @@ static const rk_snd_t RK_SND[] = {                  /* (KICK's, in front of thes
     S_(RM_808, "LONG SUB",       52, 108, 56, 50, 0, 100, 0),
     S_(RM_808, "SHORT",          70, 36, 70, 70, 20, 100, 0),
     S_(RM_808, "DIRTY",          58, 84, 70, 76, 90, 110, 0),
+    /* Felucca's drums:        TUNE DEC TONE extra DRIVE ACC */
+    S_(RM_TOM, "TOM",            64, 64, 64, 40, 0, 100, 0),
+    S_(RM_TOM, "LOW TOM",        44, 78, 56, 48, 0, 100, 0),
+    S_(RM_TOM, "ELECTRIC",       70, 60, 72, 110, 30, 110, 0),
+    /*                         TUNE DEC FOLD F.DEC SYMM SWEEP DRIVE */
+    S_(RM_FOLD, "WEST COAST",    64, 60, 70, 46, 20, 10, 0),
+    S_(RM_FOLD, "BONGO",         80, 44, 40, 24, 10, 30, 0),
+    S_(RM_FOLD, "TWIST",         58, 70, 110, 70, 50, 20, 10),
+    S_(RM_FOLD, "KNOCK",         44, 46, 60, 20, 0, 70, 30),
+    S_(RM_FOLD, "GROWL",         36, 84, 127, 100, 70, 0, 60),
+    S_(RM_FOLD, "LASER",         92, 50, 80, 60, 30, 127, 0),
+    /* Felucca's drums:        TUNE DEC TONE extra DRIVE ACC */
     S_(RM_SNARE, "CLASSIC",      64, 64, 64, 64, 0, 100, 0),
     S_(RM_SNARE, "TIGHT",        72, 40, 74, 70, 20, 110, 0),
     S_(RM_SNARE, "DARK",         54, 72, 40, 52, 10, 100, 0),
@@ -40,13 +52,11 @@ static const rk_snd_t RK_SND[] = {                  /* (KICK's, in front of thes
     S_(RM_SNAR2, "NOISE WALL",   62, 64, 70, 100, 96, 10, 90),
     S_(RM_SNAR2, "ZAP",          78, 36, 90, 40, 40, 127, 40),
     S_(RM_SNAR2, "WOOD",         74, 40, 50, 24, 30, 60, 0),
+    /* Felucca's drums:        TUNE DEC TONE extra DRIVE ACC */
     S_(RM_CLAP, "CLAP",          64, 64, 64, 64, 0, 100, 0),
     S_(RM_CLAP, "TIGHT",         70, 40, 72, 40, 10, 110, 0),
     S_(RM_CLAP, "WIDE",          58, 92, 58, 100, 0, 100, 0),
     S_(RM_CLAP, "CRUNCH",        66, 60, 80, 70, 90, 115, 0),
-    S_(RM_RIM, "RIM",            64, 64, 64, 64, 0, 100, 0),
-    S_(RM_RIM, "LOW STICK",      44, 74, 52, 56, 0, 100, 0),
-    S_(RM_RIM, "HARD RIM",       76, 52, 84, 84, 60, 115, 0),
     S_(RM_HATC, "CLOSED",        64, 48, 70, 64, 0, 100, 0),
     S_(RM_HATC, "TICK",          78, 18, 90, 60, 0, 100, 0),
     S_(RM_HATC, "DARK",          50, 52, 40, 70, 0, 100, 0),
@@ -58,9 +68,17 @@ static const rk_snd_t RK_SND[] = {                  /* (KICK's, in front of thes
     S_(RM_CYM, "CRASH",          64, 64, 64, 64, 0, 100, 0),
     S_(RM_CYM, "RIDE",           74, 48, 56, 40, 0, 100, 0),
     S_(RM_CYM, "TRASH",          56, 56, 84, 90, 70, 110, 0),
-    S_(RM_BELL, "COWBELL",       64, 64, 64, 64, 0, 100, 0),
-    S_(RM_BELL, "LOW BELL",      46, 88, 54, 56, 0, 100, 0),
-    S_(RM_BELL, "CLANK",         80, 40, 84, 90, 60, 110, 0),
+    /*                         TUNE DEC RATE BITS SWEEP TONAL CUT */
+    S_(RM_CRUSH, "BIT HAT",      64, 34, 110, 40, 0, 0, 127),
+    S_(RM_CRUSH, "BIT SNARE",    64, 60, 60, 30, 40, 30, 110),
+    S_(RM_CRUSH, "FALLING",      56, 84, 40, 50, 110, 20, 100),
+    S_(RM_CRUSH, "ARCADE",       76, 52, 90, 60, 90, 127, 120),
+    S_(RM_CRUSH, "GRAVEL",       44, 76, 20, 20, 20, 0, 90),
+    S_(RM_CRUSH, "STATIC",       90, 100, 80, 10, 0, 0, 80),
+    /* Felucca's drums:        TUNE DEC TONE extra DRIVE ACC */
+    S_(RM_RIM, "RIM",            64, 64, 64, 64, 0, 100, 0),
+    S_(RM_RIM, "LOW STICK",      44, 74, 52, 56, 0, 100, 0),
+    S_(RM_RIM, "HARD RIM",       76, 52, 84, 84, 60, 115, 0),
     /*                         TUNE DEC RATIO FM RING F.DEC DRIVE */
     S_(RM_METAL, "ANVIL",        64, 62, 70, 74, 60, 40, 20),
     S_(RM_METAL, "GONG",         36, 112, 44, 60, 40, 96, 0),
@@ -68,9 +86,10 @@ static const rk_snd_t RK_SND[] = {                  /* (KICK's, in front of thes
     S_(RM_METAL, "RAIL",         72, 70, 96, 90, 80, 70, 50),
     S_(RM_METAL, "GLASS",        92, 60, 84, 40, 10, 50, 0),
     S_(RM_METAL, "SCRAP",        50, 40, 110, 120, 100, 60, 80),
-    S_(RM_TOM, "TOM",            64, 64, 64, 40, 0, 100, 0),
-    S_(RM_TOM, "LOW TOM",        44, 78, 56, 48, 0, 100, 0),
-    S_(RM_TOM, "ELECTRIC",       70, 60, 72, 110, 30, 110, 0),
+    /* Felucca's drums:        TUNE DEC TONE extra DRIVE ACC */
+    S_(RM_BELL, "COWBELL",       64, 64, 64, 64, 0, 100, 0),
+    S_(RM_BELL, "LOW BELL",      46, 88, 54, 56, 0, 100, 0),
+    S_(RM_BELL, "CLANK",         80, 40, 84, 90, 60, 110, 0),
     S_(RM_CONGA, "CONGA",        64, 64, 64, 64, 0, 100, 0),
     S_(RM_CONGA, "LOW CONGA",    46, 76, 56, 50, 0, 100, 0),
     S_(RM_CONGA, "SLAP",         76, 40, 84, 96, 30, 110, 0),
@@ -84,20 +103,6 @@ static const rk_snd_t RK_SND[] = {                  /* (KICK's, in front of thes
     S_(RM_STRNG, "RUBBER",       44, 60, 56, 50, 70, 20, 30),
     S_(RM_STRNG, "TIN DRUM",     72, 44, 110, 120, 40, 100, 60),
     S_(RM_STRNG, "LOW STRING",   38, 100, 84, 70, 0, 30, 40),
-    /*                         TUNE DEC FOLD F.DEC SYMM SWEEP DRIVE */
-    S_(RM_FOLD, "WEST COAST",    64, 60, 70, 46, 20, 10, 0),
-    S_(RM_FOLD, "BONGO",         80, 44, 40, 24, 10, 30, 0),
-    S_(RM_FOLD, "TWIST",         58, 70, 110, 70, 50, 20, 10),
-    S_(RM_FOLD, "KNOCK",         44, 46, 60, 20, 0, 70, 30),
-    S_(RM_FOLD, "GROWL",         36, 84, 127, 100, 70, 0, 60),
-    S_(RM_FOLD, "LASER",         92, 50, 80, 60, 30, 127, 0),
-    /*                         TUNE DEC RATE BITS SWEEP TONAL CUT */
-    S_(RM_CRUSH, "BIT HAT",      64, 34, 110, 40, 0, 0, 127),
-    S_(RM_CRUSH, "BIT SNARE",    64, 60, 60, 30, 40, 30, 110),
-    S_(RM_CRUSH, "FALLING",      56, 84, 40, 50, 110, 20, 100),
-    S_(RM_CRUSH, "ARCADE",       76, 52, 90, 60, 90, 127, 120),
-    S_(RM_CRUSH, "GRAVEL",       44, 76, 20, 20, 20, 0, 90),
-    S_(RM_CRUSH, "STATIC",       90, 100, 80, 10, 0, 0, 80),
 };
 #undef S_
 #define RK_NKSND ((uint32_t)NELEM(KICK_PRESETS))

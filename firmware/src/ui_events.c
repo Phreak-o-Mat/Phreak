@@ -387,7 +387,7 @@ static void ev_llk_knob(track_t *t, uint32_t slot, int32_t s, uint32_t j)
         if (ni != i)
             v = rk_base(t, l, ni);
     } else if ((pd = ev_llk(t, j, &sv)) != 0) {
-        v = rk_lstored(i, param_turn(pd, sv, accel(EN_K1 + slot, s, pd->fmt == F_ENUM ? 0 : pd->max - pd->min)));
+        v = rk_lstored(i, param_turn(pd, sv, accel(EN_K1 + slot, s, knob_range(pd))));
     }
     if (nst == st && ni == i && v == motion.lv[j])
         return;
@@ -480,7 +480,7 @@ static void ev_knob(uint32_t slot, int32_t s)
         ui.ev_id = (uint8_t)to;
     } else {                                            /* the value */
         d = track_desc(t, id);
-        s = accel(EN_K1 + slot, s, d->fmt == F_ENUM ? 0 : d->max - d->min);
+        s = accel(EN_K1 + slot, s, knob_range(d));
         motion_undo_take(t, 0x200u | slot | i << 4);   /* (a knob turned on, this record) */
         (void)motion_move(t, i, step, id, (int16_t)param_turn(d, e->value, s));
     }

@@ -143,6 +143,7 @@ page of the same button. Held, most of them open a quick layer (section 16).
 |---|---|
 | **OCT−** / **OCT+** | Octave down / up. On action pages, in dialogs and in the menu: OCT− back / cancel, OCT+ do it |
 | **OCT− + OCT+** | Octave reset |
+| **OCT− held + KNOB 1–4** | **Turbo** (Phreak 2): a knob's whole range in 16 detents, about 8 steps a detent; long lists (KICK's FREQ) jump by 3, short ones go entry by entry. On every page, with a step held (lock) too. The octave stays as it was |
 
 ### Keys
 
@@ -353,8 +354,8 @@ unless stated; ± means bipolar (−64 … +63).
 |---|---|
 | EDIT 1 (CHIP) | CHIP (4BIT, 4B/2, 8BIT, 1BIT, STEP), WAVE (PLS, TRI, SAW, NOIS, WRAM), DUTY, CRSH |
 | EDIT 2 (MOTN) | SWP (sweep), VIB, ARP (OFF, OCT, MAJ, MIN), TONE |
-| EDIT 3 (FILTER) **Phreak** | CUTOFF, RESO, ENV, DRIVE: STAB's multimode filter |
-| EDIT 4 (F.ENV) **Phreak** | ATK, DEC, REL, TYPE (OFF, LP24, LP12, LP6, BP, HP); the LOFI presets have OFF |
+| EDIT 3 (FILTER) **Phreak** | TYPE (OFF, LP24, LP12, LP6, BP, HP), CUTOFF, RESO, DRIVE: STAB's multimode filter |
+| EDIT 4 (F.ENV) **Phreak** | ENV, ATK, DEC, REL: its envelope; the LOFI presets have TYPE OFF |
 
 ### NOISE – noise and texture
 
@@ -394,8 +395,8 @@ ring modulation and drive, then the voice filter.
 | | 2 | RING | Crossfade to carrier × modulator |
 | | 3 | DRIVE | tanh drive up to 8× |
 | | 4 | NOISE | White noise in the voice (before DRIVE, through the envelope and filter): air and grit |
-| EDIT 3 (FILTER) | 1–4 | CUTOFF, RESO, ENV, DRIVE | The voice filter (below) |
-| EDIT 4 (F.ENV) | 1–4 | ATK, DEC, REL, TYPE | Its envelope and type |
+| EDIT 3 (FILTER) | 1–4 | TYPE, CUTOFF, RESO, DRIVE | The voice filter (below) |
+| EDIT 4 (F.ENV) | 1–4 | ENV, ATK, DEC, REL | How far its envelope moves the cutoff, and its times |
 
 STAB's filter works on the whole chord at once: the notes of a stab sweep together and the filter's DRIVE saturates
 the chord as one sound (the dirtier stab).
@@ -512,7 +513,9 @@ A drum part of 8 lanes on the drum grid. Each lane has its own **MACHINE** and i
 RACK (RACK KIT), then STAB, CMPLX and ANALOG.
 
 **Machines:** KICK (KICK's resonator kick), KICK2 (a modern sine kick with pitch sweep, click and drive), 808, SNARE,
-CLAP, TOM, HAT C, HAT O, CYM, BELL, RIM, CONGA, CLAVE. Phreak 2 adds six, their TUNE goes ±24 semitones:
+CLAP, TOM, HAT C, HAT O, CYM, BELL, RIM, CONGA, CLAVE. MCHN and the sound browser show them by kind: what makes a kick
+(KICK, KICK2, KICK3, 808, TOM, FOLD), then SNARE, SNAR2, CLAP, then hats and noise (HAT C, HAT O, CYM, CRUSH), then RIM,
+METAL, BELL, CONGA, CLAVE, STRNG. Phreak 2 adds six, their TUNE goes ±24 semitones:
 
 | Machine | What | Knobs after TUNE and DECAY |
 |---|---|---|

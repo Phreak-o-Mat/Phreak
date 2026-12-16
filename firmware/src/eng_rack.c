@@ -46,6 +46,11 @@ static const char *const N_RACK_M[RM_COUNT] = {"KICK", "KICK2", "808", "SNARE", 
                                                "CRUSH", "FOLD"};
 static const char *const RACK_ABBR[RM_COUNT] = {"BD", "B2", "88", "SD", "CP", "TM", "CH", "OH", "CY", "CB", "RS",
                                                 "CG", "CL", "B3", "S2", "MT", "ST", "CR", "FD"};
+/* (Phreak 2) the order the MCHN knob and the sound browser show them in: what makes a kick, the snares, the clap, hats and
+ * noise, the rest (the numbers stay: projects hold them) */
+static const uint8_t RM_ORDER[RM_COUNT] = {RM_KICK, RM_KICK2, RM_KICK3, RM_808, RM_TOM, RM_FOLD, RM_SNARE, RM_SNAR2, RM_CLAP,
+                                           RM_HATC, RM_HATO, RM_CYM, RM_CRUSH, RM_RIM, RM_METAL, RM_BELL, RM_CONGA, RM_CLAVE,
+                                           RM_STRNG};
 static const uint8_t RM_ROLE[RM_COUNT] = {0, 0, DVT_ROUND, DVT_SNARE, DVT_CLAP, DVT_TOM, DVT_HATC, DVT_HATO, DVT_CYM,
                                           DVT_BELL, DVT_RIM, DVT_CONGA, DVT_CLAVE};
 static uint8_t rack_lane[NTRK][NLANE][RK_NV];   /* each track's lanes (a RACK track's; the others keep the default) */

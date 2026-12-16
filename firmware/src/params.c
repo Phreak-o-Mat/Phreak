@@ -370,6 +370,10 @@ static const uint8_t DTIME_ORDER[13] = {9, 8, 7, 6, 12, 0, 10, 1, 11, 4, 2, 5, 3
 static const uint8_t RTYPE_ORDER[5] = {0, 4, 1, 2, 3};   /* (Phreak) ROOM ROOM2 PLATE HALL SHIMR (stored as before) */
 static const uint8_t *enum_order(const param_desc_t *d)
 {
+#if FELUCCA_STAB
+    if (d->names == N_RACK_M)                         /* (Phreak 2) RACK's machines: by kind (eng_rack.c RM_ORDER) */
+        return RM_ORDER;
+#endif
     return d->names == N_DIV ? DIV_ORDER : d->names == N_SLDIV ? SLDIV_ORDER : d->names == N_DTIME ? DTIME_ORDER :
            d->names == N_RTYPE ? RTYPE_ORDER : 0;
 }
@@ -394,6 +398,9 @@ static int32_t param_turn(const param_desc_t *d, int32_t v, int32_t steps)
     }
     return enum_step(d, v, clamp(v + steps, d->min, d->max));
 }
+
+/* a knob's range for accel (ui_input.c): a list's is negative (no acceleration; TURBO past 32 entries: KICK's FREQ) */
+static int32_t knob_range(const param_desc_t *d) { return d->fmt == F_ENUM ? d->min - d->max : d->max - d->min; }
 
 static uint8_t fmt_named;        /* the last param_format was a name (F_ENUM, even "4"): ui_draw.c's digits do not roll it */
 
@@ -625,9 +632,23 @@ static const param_desc_t CGP[CG_N] = {        /* (the defaults: the browser pro
 };
 static int16_t cg_set[NTRK][CG_N];   /* each track's (cgen.c cgen_defaults at power-on and for a project without them) */
 
+/* the parameter on knob `slot` of a page. (Phreak 2) The engines with vfilt.c's filter (STAB CMPLX METAL LOFI): EDIT 3 FILTER
+ * shows TYPE CUTOFF RESO DRIVE, EDIT 4 F.ENV its ENV ATK DEC REL (TYPE beside CUTOFF: switching the filter on takes no other
+ * page); the parameters themselves, and so sounds, projects and CCs, stay where they were */
+static uint32_t page_id(const page_t *pg, uint32_t slot)
+{
+    uint32_t id = pg->id[slot & 3u];
+#if FELUCCA_STAB
+    static const uint8_t VFP[8] = {P_E15, P_E8, P_E9, P_E11, P_E10, P_E12, P_E13, P_E14};
+    if (pg->scope == SC_ENGINE && pg->graph == GR_NONE && id >= P_E8 && id <= P_E15 &&
+        ENGINES[TSEL->eng_req % NENGINES]->edit[15].names == N_VF_TYPE)
+        return VFP[id - P_E8];
+#endif
+    return id;
+}
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
 {
-    uint32_t id = pg->id[slot];
+    uint32_t id = page_id(pg, slot);
     if (id == 0xFFu) {
         *valp = 0;
         return 0;

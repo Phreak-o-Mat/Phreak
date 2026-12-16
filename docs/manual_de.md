@@ -149,6 +149,7 @@ nächste Seite derselben Taste. Gehalten öffnen die meisten einen Schnell-Layer
 |---|---|
 | **OCT−** / **OCT+** | Oktave runter / hoch. Auf Aktionsseiten, in Dialogen und im Menü: OCT− zurück / abbrechen, OCT+ ausführen |
 | **OCT− + OCT+** | Oktave zurücksetzen |
+| **OCT− halten + KNOB 1–4** | **Turbo** (Phreak 2): der ganze Regelweg in 16 Rasten, also etwa 8 Schritte pro Raste; lange Listen (FREQ der KICK) springen um 3, kurze Listen gehen Eintrag für Eintrag. Geht auf jeder Seite, auch mit gehaltenem Step (Lock). Die Oktave bleibt dabei, wie sie war |
 
 ### Tasten
 
@@ -362,8 +363,8 @@ sind 0–127, wenn nicht anders angegeben; ± heißt bipolar (−64 … +63).
 |---|---|
 | EDIT 1 (CHIP) | CHIP (4BIT, 4B/2, 8BIT, 1BIT, STEP), WAVE (PLS, TRI, SAW, NOIS, WRAM), DUTY, CRSH |
 | EDIT 2 (MOTN) | SWP (Sweep), VIB, ARP (OFF, OCT, MAJ, MIN), TONE |
-| EDIT 3 (FILTER) **Phreak** | CUTOFF, RESO, ENV, DRIVE: das Multimode-Filter von STAB |
-| EDIT 4 (F.ENV) **Phreak** | ATK, DEC, REL, TYPE (OFF, LP24, LP12, LP6, BP, HP); die LOFI-Presets haben OFF |
+| EDIT 3 (FILTER) **Phreak** | TYPE (OFF, LP24, LP12, LP6, BP, HP), CUTOFF, RESO, DRIVE: das Multimode-Filter von STAB |
+| EDIT 4 (F.ENV) **Phreak** | ENV, ATK, DEC, REL: seine Hüllkurve; die LOFI-Presets haben TYPE OFF |
 
 ### NOISE – Rauschen und Texturen
 
@@ -403,8 +404,8 @@ danach Fold, Ringmodulation und Drive, dann das Voice-Filter.
 | | 2 | RING | Überblendung zu Träger × Modulator |
 | | 3 | DRIVE | tanh-Drive bis 8× |
 | | 4 | NOISE | Weißes Rauschen in der Stimme (vor DRIVE, durch Hüllkurve und Filter): Luft und Grit |
-| EDIT 3 (FILTER) | 1–4 | CUTOFF, RESO, ENV, DRIVE | Das Voice-Filter (siehe unten) |
-| EDIT 4 (F.ENV) | 1–4 | ATK, DEC, REL, TYPE | Seine Hüllkurve und sein Typ |
+| EDIT 3 (FILTER) | 1–4 | TYPE, CUTOFF, RESO, DRIVE | Das Voice-Filter (siehe unten) |
+| EDIT 4 (F.ENV) | 1–4 | ENV, ATK, DEC, REL | Wie weit seine Hüllkurve den Cutoff bewegt, und ihre Zeiten |
 
 Das Filter von STAB arbeitet auf dem ganzen Akkord auf einmal: Die Töne eines Stabs werden gemeinsam gefiltert, und das
 DRIVE des Filters sättigt den Akkord als einen Klang (der dreckigere Stab).
@@ -524,7 +525,9 @@ Ein Drum-Part mit 8 Lanes im Drum-Raster. Jede Lane hat ihre eigene **MACHINE** 
 ist Part 1 ein RACK (RACK KIT), dann STAB, CMPLX und ANALOG.
 
 **Machines:** KICK (die Resonator-Kick von KICK), KICK2 (moderne Sinus-Kick mit Pitch-Sweep, Klick und Drive), 808,
-SNARE, CLAP, TOM, HAT C, HAT O, CYM, BELL, RIM, CONGA, CLAVE. Phreak 2 hat sechs weitere, TUNE geht dort ±24 Halbtöne:
+SNARE, CLAP, TOM, HAT C, HAT O, CYM, BELL, RIM, CONGA, CLAVE. MCHN und der Sound-Browser zeigen alle nach Art sortiert: erst was
+eine Kick macht (KICK, KICK2, KICK3, 808, TOM, FOLD), dann SNARE, SNAR2, CLAP, dann Hi-Hats und Rauschen (HAT C, HAT O, CYM,
+CRUSH), dann RIM, METAL, BELL, CONGA, CLAVE, STRNG. Phreak 2 hat sechs weitere, TUNE geht dort ±24 Halbtöne:
 
 | Machine | Was | Regler nach TUNE und DECAY |
 |---|---|---|

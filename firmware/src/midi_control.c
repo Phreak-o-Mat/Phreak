@@ -251,7 +251,7 @@ static int32_t mcc_scale_in(const param_desc_t *d, uint32_t value)
 }
 static uint32_t mcc_scale_out(const param_desc_t *d, int32_t v)
 {
-    if (d->names == N_RTYPE)
+    if (d->names == N_RTYPE || d->names == N_RACK_M)
         v = enum_rank(d, v);
     return d->max > d->min ? (uint32_t)clamp(((v - d->min) * 127 + (d->max - d->min) / 2) / (d->max - d->min), 0, 127) : 0u;
 }
@@ -269,6 +269,8 @@ static int midi_cc_rack(track_t *t, uint32_t i, uint32_t value)   /* i: the lane
     if (!d)
         return 1;                                       /* (the machine has none there) */
     v = d->min + ((int32_t)value * (d->max - d->min) + 63) / 127;
+    if (d->names == N_RACK_M)                           /* (the machines as the knob steps them, and as mcc_scale_out sends) */
+        v = RM_ORDER[v];
     if (i >> 4 == rk_bank) {                            /* on the knobs now: as a knob (rack_ui_sync takes it) */
         if (t->p[P_E0 + (i & 15u)] != v) {
             t->p[P_E0 + (i & 15u)] = (int16_t)v;
