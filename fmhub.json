@@ -5,5 +5,7 @@
   "kinds": ["synth", "drums", "chords"],
   "devices": ["m-vave-fm-1"],
   "cheat": "https://github.com/Phreak-o-Mat/Phreak/blob/main/docs/cheatsheet_en.pdf",
+  "image": "docs/card.png",
+  "color": "#4A8DFF",
   "sounds": "none"
 }

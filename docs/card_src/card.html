@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!-- The Firmware Hub's card picture, docs/card.png (960 x 960). SPDX-License-Identifier: GPL-3.0-only
+     google-chrome --headless --window-size=960,960 --screenshot=docs/card.png docs/card_src/card.html -->
+<html><head><meta charset="utf-8"><style>
+@font-face { font-family: IT; src: url("../../assets/fonts/InterTight[wght].ttf"); font-weight: 100 900; }
+* { margin: 0; box-sizing: border-box; }
+html, body { width: 960px; height: 960px; overflow: hidden; background: #050607; }
+body { position: relative; background: radial-gradient(ellipse 620px 250px at 50% 190px, #1f2a26 0%, #0b0e0d 55%, #050607 100%); }
+svg { position: absolute; left: 0; top: 0; }
+.line { position: absolute; left: 130px; right: 130px; top: 338px; height: 6px; border-radius: 3px;
+        background: linear-gradient(90deg, #b9c0c8, #4a8cff 50%, #b9c0c8); box-shadow: 0 0 34px 4px #4a8cff66; }
+.scr { position: absolute; left: 220px; top: 396px; width: 520px; height: 520px; border-radius: 30px; background: #000;
+       border: 2px solid #3a3f47; padding: 18px; box-shadow: 0 0 90px #4a8cff2e; }
+.scr img { width: 480px; height: 480px; image-rendering: pixelated; display: block; }
+</style></head><body>
+<svg width="960" height="360"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#dfe8e0"/><stop offset=".5" stop-color="#cfdad2"/><stop offset=".52" stop-color="#fbfffb"/><stop offset="1" stop-color="#d3ddd5"/></linearGradient></defs>
+<g transform="translate(470 262) skewX(-9)" font-family="IT" font-weight="900" font-size="246" text-anchor="middle" letter-spacing="-4">
+<text x="12" y="12" fill="#000" stroke="#000" stroke-width="32" stroke-linejoin="round">Phreak</text>
+<text fill="#a9adb3" stroke="#a9adb3" stroke-width="26" stroke-linejoin="round">Phreak</text>
+<text fill="url(#g)">Phreak</text></g></svg>
+<div class="line"></div>
+<div class="scr"><img src="screen.png"></div>
+</body></html>
