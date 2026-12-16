@@ -802,12 +802,13 @@ static uint8_t persist_pending;                 /* 1 requested, 2 waiting after 
 static uint32_t persist_retry_ms;
 #endif
 
+static uint32_t flash_id;                         /* (ui_menu.c shows it; declared again for builds without the menu) */
 static void persist_boot(void)                    /* before settings_init / panel_init */
 {
 #if FELUCCA_FLASH
     persist_t *p = &persist_tmp;
     uint32_t f = irq_save();
-    uint32_t flash_id = FL_FAR(fl_jedec_ram)();
+    flash_id = FL_FAR(fl_jedec_ram)();
     flash_ok = flash_id == 0x856014u || flash_id == 0xB36014u; /* known 1 MiB parts, else RAM-only */
     irq_restore(f);
     if (!flash_ok)

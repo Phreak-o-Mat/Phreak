@@ -1,0 +1,8 @@
+{
+  "what": "Dub techno and drum machine firmware: stabs, chord and metal voices, an eight-lane drum rack with its own machines and step locks, a chord generator, dub delay and three LFOs. Based on Felucca.",
+  "displayname": "Phreak",
+  "author": "Phreak-o-Mat",
+  "kinds": ["synth", "drums", "chords"],
+  "devices": ["m-vave-fm-1"],
+  "sounds": "none"
+}

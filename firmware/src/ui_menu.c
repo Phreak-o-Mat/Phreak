@@ -39,15 +39,14 @@ typedef struct { const char *text; uint8_t kind; } menu_credit_t;
 static const menu_credit_t MENU_CREDITS[] = {
     {"PHREAK", MC_TITLE},                  /* (Phreak's own: above) */
     {"Phreak-o-Mat / GPL-3.0", MC_TEXT},
-    {"STAB CMPLX KICK, CHORD GEN, the dub delay, three LFOs, the voice filter", MC_TEXT},
+    {"STAB CMPLX METAL KICK, the DRUM RACK and its machines, CHORD GEN, the dub delay, three LFOs, the voice filter", MC_TEXT},
     {"https://github.com/Phreak-o-Mat/Phreak", MC_URL},
     {"", MC_TEXT},
     {"FELUCCA", MC_TITLE},                 /* the firmware Phreak is built on */
     {"H\xFCgelton Instruments", MC_TEXT},
     {"Leo Kuroshita", MC_TEXT},
     {"The DRUM engine: GPL-3.0", MC_TEXT},
-    {"The Sample Pack: CC0", MC_TEXT},
-    {"Felucca-Engines (ANALOG LOFI TRIO WHEEL NOISE PHASE): MIT", MC_TEXT},
+    {"Felucca-Engines (ANALOG LOFI NOISE PHASE): MIT", MC_TEXT},
     {"Fukiai icon font: MIT", MC_TEXT},
     {"https://github.com/hugelton/Felucca", MC_URL},
     {"", MC_TEXT},
@@ -55,39 +54,15 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"The hardware layer: Leo Kuroshita, Charles Vestal, Kerem Kilic and others (its NOTICE) / MPL-2.0", MC_TEXT},
     {"https://github.com/hugelton/felucca-bsp", MC_URL},
     {"", MC_TEXT},
-    {"KLATTSCH", MC_TITLE},
-    {"Tony Gies / MIT", MC_TEXT},
-    {"https://github.com/tgies/klattsch", MC_URL},
-    {"", MC_TEXT},
-    {"DAISYSP", MC_TITLE},
-    {"Electrosmith, Emilie Gillet", MC_TEXT},
-    {"MIT", MC_TEXT},
-    {"https://github.com/electro-smith/DaisySP", MC_URL},
-    {"", MC_TEXT},
     {"DEXED + MSFA", MC_TITLE},
     {"Pascal Gauthier, Google Inc.", MC_TEXT},
     {"msfa: Apache-2.0, Dexed: GPL-3.0", MC_TEXT},
     {"https://github.com/asb2m10/dexed", MC_URL},
     {"", MC_TEXT},
-    {"RINGS", MC_TITLE},
-    {"Emilie Gillet / MIT", MC_TEXT},
-    {"https://github.com/pichenettes/eurorack", MC_URL},
-    {"", MC_TEXT},
     {"INTER TIGHT", MC_TITLE},
     {"The Inter Project Authors", MC_TEXT},
     {"SIL Open Font License 1.1", MC_TEXT},
     {"https://github.com/rsms/inter-tight", MC_URL},
-    {"", MC_TEXT},
-    {"VSCO-2 CE + VCSL", MC_TITLE},
-    {"Versilian Studios / CC0 1.0", MC_TEXT},
-    {"https://github.com/sgossner/VSCO-2-CE", MC_URL},
-    {"https://github.com/sgossner/VCSL", MC_URL},
-    {"", MC_TEXT},
-    {"VOICE", MC_TITLE},
-    {"Dennis H. Klatt (1980)", MC_TEXT},
-    {"https://doi.org/10.1121/1.383940", MC_URL},
-    {"Hillenbrand, Getty, Clark and Wheeler (1995)", MC_TEXT},
-    {"https://doi.org/10.1121/1.411872", MC_URL},
 };
 
 static int32_t menu_text(const char *s, int32_t y, uint16_t col, int draw)
@@ -120,6 +95,8 @@ static int32_t menu_text(const char *s, int32_t y, uint16_t col, int draw)
     return y;
 }
 
+static uint32_t flash_id;                /* (Phreak) the flash chip's JEDEC id (project.c persist_boot; 0: not read) */
+
 static int32_t menu_document(int32_t y, int draw)
 {
     uint32_t i;
@@ -133,8 +110,18 @@ static int32_t menu_document(int32_t y, int draw)
         cv_text(6, y + 118, &AF_S, "(C) 2026 Leo Kuroshita,", T_TEXT);
         cv_text(6, y + 136, &AF_S, "H\xFCgelton Instruments", T_TEXT);
         cv_text(6, y + 156, &AF_S, "GPL-3.0-only", T_TEXT);
-        cv_text(6, y + 180, &AF_S, "github.com/Phreak-o-Mat", T_MID);
+        cv_text(6, y + (flash_id ? 198 : 180), &AF_S, "github.com/Phreak-o-Mat", T_MID);
         draw_about_qr(158, y + 122);
+        if (flash_id) {   /* (Phreak) which flash chip this FM-1 has (project.c persist_boot): newer units, from autumn 2026, the UC25 */
+            char a[32];
+            uint32_t k, n;
+            str_cpy(a, "Flash chip ", sizeof a);
+            n = str_len(a);
+            for (k = 0; k < 6u; k++)
+                a[n + k] = "0123456789ABCDEF"[(flash_id >> (20u - 4u * k)) & 15u];
+            str_cpy(a + n + 6u, flash_id == 0xB36014u ? " (new)" : flash_id == 0x856014u ? " (old)" : " ?", 8);
+            cv_text(6, y + 180, &AF_S, a, T_MID);
+        }
     }
     y = menu_text("CREDITS", y + 216, T_THEME, draw) + 8;
     for (i = 0; i < NELEM(MENU_CREDITS); i++) {
@@ -147,7 +134,7 @@ static int32_t menu_document(int32_t y, int draw)
         else y = menu_text(text, y, c->kind == MC_TITLE ? T_THEME : c->kind == MC_URL ? T_MID : T_TEXT, draw);
     }
     y = menu_text("LICENSES + SOURCE", y + 12, T_THEME, draw);
-    y = menu_text("Phreak and Felucca: GPL-3.0-only; Felucca-Engines MIT; felucca-bsp MPL-2.0; the Sample Pack CC0", y, T_TEXT, draw);
+    y = menu_text("Phreak and Felucca: GPL-3.0-only; Felucca-Engines MIT; felucca-bsp MPL-2.0", y, T_TEXT, draw);
     y = menu_text("Fonts and icons: their licences travel with the source and the release files.", y, T_TEXT, draw);
     y = menu_text("NO WARRANTY", y, T_TEXT, draw);
     y = menu_text("Full notices in source:", y + 8, T_TEXT, draw);
