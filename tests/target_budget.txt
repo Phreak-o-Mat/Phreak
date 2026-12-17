@@ -25,6 +25,7 @@ slicer_track 558
 stab_render 119
 cmplx_render 213
 metal_render 140
+acid_render 1386
 kick_render_e 193
 rack_render 33
 rack_voice 417

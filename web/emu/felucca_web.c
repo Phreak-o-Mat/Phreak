@@ -247,12 +247,14 @@ static void cdc_task(void) {}
 #endif
 /* main.c's calls into the USB driver (registers): nothing here (usb.c's own functions stay as they are) */
 #define usb_poll() ((void)0)
+#define usb_rx_watch() ((void)0)          /* (Phreak: usb_watch.h) */
 #define usb_start() ((void)0)
 #define usb_retry(ms) ((void)(ms))
 #define usb_detach() ((void)0)
 #include "../../firmware/src/master.c"
 #include "../../firmware/src/main.c"
 #undef usb_poll
+#undef usb_rx_watch
 #undef usb_start
 #undef usb_retry
 #undef usb_detach
