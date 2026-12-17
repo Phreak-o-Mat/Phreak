@@ -81,6 +81,7 @@ static const char *const HELP_LAYER[LAYER_N] = {
     "[K1]ENGINE[K2]SOUND[K3]FAV", "[K1]LENGTH[K3]SWING[K4]GATE", "[K1]CLICK[K2]COUNT-IN[K3]LEVEL",
 };
 
+static const char H_LINE[] = "[K1]DENSITY[K2]SLIDES[K3]ACCENTS[K4]NOTES";   /* .. LINE open (Phreak 2) */
 static const char H_EUCLID[] = "[K1]HITS[K2]STEPS[K3]ROTATE";   /* SEQ TOOLS' EUCLID open (1.5.5) */
 /* the hint of the page shown, 0 = none */
 static const char *help_page(void)

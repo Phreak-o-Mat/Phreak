@@ -266,6 +266,10 @@ static uint32_t trk_nvoice(const track_t *t)
 /* the part's voice mode: P_VOICE, POLY for an engine of hits (engine_t.oneshot: DRUM) */
 static uint32_t trk_vmode(const track_t *t)
 {
+#if FELUCCA_STAB
+    if (t->engine == ENGI_ACID)                         /* (Phreak 2) one voice: LEGATO (a SLIDE ties), MONO if set */
+        return t->p[P_VOICE] == V_MONO ? V_MONO : V_LEGATO;
+#endif
     return ENGINES[t->engine]->oneshot ? V_POLY : (uint32_t)t->p[P_VOICE];
 }
 

@@ -17,7 +17,8 @@ own on top. Phreak is in **beta** (v0.9.x): back up your projects before an upda
   five dry kits and your own. Every drum track has its own filter, envelope, level, pan, delay and reverb send
 - **Polymeter and locks:** every drum track has its own length, clock division, shift and chance, and its own parameter
   locks on every page
-- **Synth engines:** STAB (stabs and dub chords), CMPLX (a raw complex oscillator), METAL (bells, gongs, rails), plus
+- **Synth engines:** STAB (stabs and dub chords), CMPLX (a raw complex oscillator), METAL (bells, gongs, rails), ACID (a bass
+  line synth with accent, slide and a line generator), plus
   ANALOG, LOFI and NOISE; STAB, CMPLX and METAL share a multimode filter with its own envelope
 - **KICK:** a resonator kick with pitch envelope, saturation, compressor and sidechain DUCK, in the rack or on a synth track
 - **CHORD GEN:** a chord sequencer on every synth track (density, déjà vu, lock, voice leading), chords of up to six notes

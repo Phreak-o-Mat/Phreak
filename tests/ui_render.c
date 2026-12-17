@@ -734,7 +734,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_DETAIL, S_DETAIL_PLAYING, S_DETAIL_REST, S_DETAIL_DRUM, S_ROLL_MARKS, S_DRUM_MARKS, S_HELP_DETAIL,
        S_DETAIL_COND, S_DETAIL_FILL, S_AUTO_COND, S_GLO_FILL, S_SEQ_EUCLID, S_SEQ_EUCLID_DRUM, S_SEQ_EUCLID_64,
        S_MENU_SELECT, S_PROJECT_ERASE, S_CONFIRM_ERASE_PROJ, S_TOOLS_CLEAN, S_CONFIRM_CLEAN,
-       S_MENU_MIDI_TRACK, S_MENU_MIDI_TCH_UNUSED, S_MENU_MIDI_AUTO, S_HOME_TRACKS_MIDI, S_MIXER_MIDI, S_EDIT_PHASE_FOLD, S_STEP_REC, S_LIVE_REC, S_EDIT_STAB_FENV, S_EDIT_CMPLX_FENV, S_LFO2_STEP, S_LFO3_ONE, S_CHORD_SIX, S_EDIT_STAB_FENV0, S_CGEN, S_CGEN_OFF, S_PG_STAB, S_PG_STABF, S_PG_RACK, S_PG_RACKL, S_PG_CHO, S_PG_PING, S_VT_GLO, S_VT_S1, S_RK_FILTER, S_RK_MIX, S_VT_HOME, S_VT_MIXER, S_RK_ENV, S_RK_KICK, S_RK_KICK2, S_RK_LENGTH, S_RK_LENGTH_64, S_RK_GRID, S_RK_LOCK, S_RK_LOCK_HELD, S_RK_LOCK_LIST, S_RK_SOUNDS, S_RK_SOUNDS_NONE, S_RK_KITS, S_RK_METAL, S_RK_STRNG, S_METAL_HOME, S_METAL_EDIT, S_METAL_FLT, S_METAL_FENV, S_COUNT };
+       S_MENU_MIDI_TRACK, S_MENU_MIDI_TCH_UNUSED, S_MENU_MIDI_AUTO, S_HOME_TRACKS_MIDI, S_MIXER_MIDI, S_EDIT_PHASE_FOLD, S_STEP_REC, S_LIVE_REC, S_EDIT_STAB_FENV, S_EDIT_CMPLX_FENV, S_LFO2_STEP, S_LFO3_ONE, S_CHORD_SIX, S_EDIT_STAB_FENV0, S_CGEN, S_CGEN_OFF, S_PG_STAB, S_PG_STABF, S_PG_RACK, S_PG_RACKL, S_PG_CHO, S_PG_PING, S_VT_GLO, S_VT_S1, S_RK_FILTER, S_RK_MIX, S_VT_HOME, S_VT_MIXER, S_RK_ENV, S_RK_KICK, S_RK_KICK2, S_RK_LENGTH, S_RK_LENGTH_64, S_RK_GRID, S_RK_LOCK, S_RK_LOCK_HELD, S_RK_LOCK_LIST, S_RK_SOUNDS, S_RK_SOUNDS_NONE, S_RK_KITS, S_RK_METAL, S_RK_STRNG, S_ACID_EDIT, S_ACID_LINE, S_ACID_LINE64, S_METAL_HOME, S_METAL_EDIT, S_METAL_FLT, S_METAL_FENV, S_COUNT };
 /* screens of what Phreak removed (DIGITAL's, SAMPLE WHEEL GRAIN PHYS, SLICE's, the missing-sample message): skipped */
 static int song_gone(uint32_t s);
 #define S_GONE(s) ((s) == S_OP_ENV || ((s) >= S_ALG1 && (s) <= S_OP_LEVEL) || (s) == S_MESSAGE_NOFILE || \
@@ -769,7 +769,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "detail_cond", "detail_fill", "auto_cond", "layer_glo_fill", "layer_seq_euclid", "layer_seq_euclid_drum",
     "layer_seq_euclid_64",
     "menu_select", "project_erase", "confirm_erase_project", "tools_clean", "confirm_clean",
-    "menu_midi_track", "menu_midi_channels_unused", "menu_midi_auto_select", "home_tracks_midi", "mixer_midi", "edit_phase_fold", "step_rec", "live_rec", "edit_stab_fenv", "edit_cmplx_fenv", "lfo2_step", "lfo3_one", "chord_six", "edit_stab_fenv0", "chord_gen", "chord_gen_off", "pic_stab_home", "pic_stab_filter", "pic_rack", "pic_rack_lanes", "pic_chorus", "pic_dly_ping", "vt_glo", "vt_s1_filter", "rack_filter", "rack_mix", "vt_home", "vt_mixer", "rack_env", "rack_kick", "rack_kick_more2", "rack_length", "rack_length_64", "rack_grid", "rack_lock", "rack_lock_held", "rack_lock_list", "rack_sounds", "rack_sounds_none", "rack_kits", "rack_metal", "rack_strng", "metal_home", "metal_edit", "metal_filter", "metal_fenv"};
+    "menu_midi_track", "menu_midi_channels_unused", "menu_midi_auto_select", "home_tracks_midi", "mixer_midi", "edit_phase_fold", "step_rec", "live_rec", "edit_stab_fenv", "edit_cmplx_fenv", "lfo2_step", "lfo3_one", "chord_six", "edit_stab_fenv0", "chord_gen", "chord_gen_off", "pic_stab_home", "pic_stab_filter", "pic_rack", "pic_rack_lanes", "pic_chorus", "pic_dly_ping", "vt_glo", "vt_s1_filter", "rack_filter", "rack_mix", "vt_home", "vt_mixer", "rack_env", "rack_kick", "rack_kick_more2", "rack_length", "rack_length_64", "rack_grid", "rack_lock", "rack_lock_held", "rack_lock_list", "rack_sounds", "rack_sounds_none", "rack_kits", "rack_metal", "rack_strng", "acid_edit", "acid_line", "acid_line_64", "metal_home", "metal_edit", "metal_filter", "metal_fenv"};
 
 /* the STEP page's piano roll (ui_graph.c graph_roll) on track 1, stopped unless said: an empty pattern; ACID in
  * A minor; POLY chords (Am7 F C G, tied); a line with ties, slides and accents in C major; LEN 32 on its second
@@ -1251,6 +1251,13 @@ static void setup(int s)
         }
         break;
     }
+    case S_ACID_EDIT: eng(ENGI_ACID); go_title("EDIT 1"); break;
+    case S_ACID_LINE: case S_ACID_LINE64:            /* Phreak 2: SEQ TOOLS' LINE open */
+        eng(ENGI_ACID);
+        TSEL->p[P_SLEN] = s == S_ACID_LINE64 ? 64 : 16;
+        go_page(GR_ROLL); ui.layer = LAYER_SEQ; lys.trk = song.sel;
+        ln_open(TSEL); ln_.seed = 5; eu_render(TSEL); ui.msg_t = 0;
+        break;
     case S_METAL_HOME: eng(ENGI_METAL); ui.home = 1; break;
     case S_METAL_EDIT: eng(ENGI_METAL); go_title("EDIT 2"); break;
     case S_METAL_FLT: eng(ENGI_METAL); go_title("EDIT 3"); break;

@@ -5,6 +5,7 @@
  *   F3 CLEAR  G3 REVERSE  A3 SHIFT <  B3 SHIFT >       the whole sequence
  *   C4 RANDOM D4 COOK     E4 BEAT (DRUM)  F4 EUCLID      new / a little changed (EUCLID: 1.5.5, below)
  *   G4 CLEAR  A4 REVERSE  B4 FILL  C5 RANDOM             the selected lane (DRUM: ui.lane, black keys 1..8 pick it)
+ *   E4 LINE                                              (Phreak 2) a melodic track: a bass line thrown (below)
  *   G4 CHORDS <  A4 CHORDS >                             (Phreak) a melodic track: its CHORD GEN loop rotated (cgen_rotate)
  *   D5 DOUBLE E5 HALF                                    LEN x2 / half (1.5.5, below)
  * Each works on the selected track's steps 1..LEN (the steps past LEN stay) and is one undo: SAVE held swaps back
@@ -31,7 +32,8 @@ static int tl_cg(const track_t *t, uint32_t p)
 /* place p's action is there for this track (the lane row and BEAT: DRUM only) */
 static int tl_cell(const track_t *t, uint32_t p)
 {
-    return p < TL_N && (p < TL_BEAT || p == TL_EUCLID || p >= TL_DOUBLE || drum_track(t) || tl_cg(t, p));
+    return p < TL_N && (p < TL_BEAT || p == TL_EUCLID || p >= TL_DOUBLE || drum_track(t) || tl_cg(t, p) ||
+                        (p == TL_BEAT && !chord_kit(t)));   /* (Phreak 2: LINE) */
 }
 
 /* the undo copy of t as it is now (ui.c load_begin, but the automation is copied and stays): one action */
@@ -359,7 +361,8 @@ static void tl_cook_notes(track_t *t, uint32_t len, uint32_t g)
  * steps lose their locks when it is applied. The values stay for the next one (until the power goes). The track's steps
  * as it opened are its own copy (eu_from; the undo copy is the next load's, a MIDI Program Change or the editor's on
  * another track meanwhile), and it stays on the track it opened on */
-static struct { uint8_t on, hits, steps, rot, trk; } eu;
+static struct { uint8_t on, hits, steps, rot, trk; } eu;   /* (on: EU_LINE while LINE is open, below) */
+#define EU_LINE 2u
 static step_t eu_from[NSTEP] __attribute__((section(".pool")));   /* the steps as EUCLID opened (the pool: .bss is tight) */
 static track_t *eu_track(void) { return &trk[eu.trk % NTRK]; }
 static int eu_hit(uint32_t i)                           /* step i (0..) of the cycle repeated, turned by rot */
@@ -377,9 +380,89 @@ static const step_t *eu_src(uint32_t i)
 }
 /* the LEN it works in: a D track's own (Phreak 2), else the track's */
 static uint32_t eu_len(const track_t *t) { return drum_track(t) ? rk_lane_len(t, ui.lane) : tl_len(t); }
+/* (Phreak 2) LINE: E4 on a melodic track: an acid bass line thrown into steps 1..LEN, in the track's scale (ROOT, SCL; a
+ * chromatic one: the minor pentatonic). It opens as EUCLID does (its copy of the steps, OCT+ keeps, OCT- puts the old
+ * steps back, one undo); E4 again throws the next line. KNOB 1..4 shape the line without throwing it again: every step
+ * has its own dice (a hash of the line's number and the step), a knob moves the mark they have to stay under:
+ *   DENS   how many steps play (step 1 always; the beats more often)
+ *   SLIDE  how many glide into the next (only where that one plays)
+ *   ACC    how many are accented (the off-beats a little more)
+ *   RANGE  how many leave the root: for one of three notes of the scale, or an octave up or down
+ * The notes: the root most, three others picked for the line. Steps 9..16 mostly repeat 1..8, a later bar the one
+ * before it: a line, not noise. The root near A1 (28..39) */
+static struct { uint8_t set, v[4]; uint32_t seed; } ln_;
+static uint32_t ln_die(uint32_t i, uint32_t k)          /* step i's die k, 0..127 */
+{
+    uint32_t x = ln_.seed * 0x9E3779B1u + i * 0x85EBCA77u + k * 0xC2B2AE3Du + 1u;
+    x ^= x >> 15;
+    x *= 0x2C1B3C6Du;
+    x ^= x >> 12;
+    x *= 0x297A2D39u;
+    x ^= x >> 15;
+    return x & 127u;
+}
+static uint32_t ln_from(uint32_t i)                     /* the step whose dice step i plays */
+{
+    while (i >= 16u && ln_die(i, 7) < 108u)
+        i -= 16u;
+    return (i & 15u) >= 8u && ln_die(i, 7) < 90u ? i - 8u : i;
+}
+static int ln_on(uint32_t i)
+{
+    uint32_t j = ln_from(i);
+    return !i || ln_die(j, 0) < (uint32_t)ln_.v[0] * (j & 3u ? 100u : 130u) / 100u;
+}
+static int32_t ln_note(const track_t *t, uint32_t i)
+{
+    uint32_t mask = scale_mask(t) & 0xFFFu, j = ln_from(i), d, k, n = 0, at, deg[12];
+    int32_t r = 24 + t->p[P_ROOT] % 12;
+    r += r < 28 ? 12 : 0;
+    if (mask == 0xFFFu)
+        mask = 0x4A9u;                                  /* 0 3 5 7 10 */
+    for (k = 1; k < 12u; k++)
+        if ((mask >> k) & 1u)
+            deg[n++] = k;
+    if (ln_die(j, 3) < (uint32_t)ln_.v[3] && n) {       /* one of the line's three */
+        at = ln_die(100u + ln_die(j, 4) % 3u, 5) % n;
+        r += (int32_t)deg[at];
+    }
+    d = ln_die(j, 6);                                   /* an octave: up more than down */
+    return r + (d < ln_.v[3] * 45u / 100u ? (d % 10u < 7u ? 12 : r >= 36 ? -12 : 12) : 0);
+}
+static void ln_render(track_t *t)
+{
+    uint32_t len = tl_len(t), i;
+    for (i = 0; i < len; i++) {
+        step_t *s = &t->step[i];
+        uint32_t j = ln_from(i);
+        step_clear(s);
+        if (!ln_on(i))
+            continue;
+        s->time = ST_NOTE;
+        s->n = 1;
+        s->vel = 96;
+        s->note[0] = (uint8_t)ln_note(t, i);
+        if (ln_die(j, 1) < (uint32_t)ln_.v[2] + (ln_.v[2] && (j & 3u) == 2u ? 16u : 0u))
+            s->flags |= SF_ACCENT;
+        if (ln_die(j, 2) < ln_.v[1] && len > 1u && ln_on((i + 1u) % len))
+            s->flags |= SF_SLIDE;
+    }
+}
+static void ln_throw(void)
+{
+    static const uint8_t DEF[4] = {76, 36, 40, 60};
+    if (!ln_.set)
+        memcpy(ln_.v, DEF, sizeof DEF);
+    ln_.set = 1;
+    ln_.seed = rng();
+}
 static void eu_render(track_t *t)                       /* (t: ignored, EUCLID's own track) */
 {
     t = eu_track();
+    if (eu.on == EU_LINE) {
+        ln_render(t);
+        return;
+    }
     uint32_t len = eu_len(t), i, l = ui.lane % NLANE;
     memcpy(t->step, eu_from, sizeof t->step);
     if (drum_track(t)) {
@@ -417,6 +500,8 @@ static void eu_fit(const track_t *t)                    /* the values inside LEN
 }
 static void eu_say(void)                               /* "EUCLID 5/16" ("+2": turned) */
 {
+    if (eu.on == EU_LINE)
+        return;                                         /* (LINE: the steps and the knobs say it) */
     char b[24], n[4];
     str_cpy(b, "EUCLID ", sizeof b);
     fmt_int(n, eu.hits);
@@ -445,9 +530,29 @@ static void eu_open(track_t *t)
     eu_render(t);
     eu_say();
 }
+/* E4 on a melodic track: LINE open and the first line thrown; open already: the next one */
+static void ln_open(track_t *t)
+{
+    ln_throw();
+    if (eu.on != EU_LINE) {
+        tl_undo_take(t);
+        memcpy(eu_from, t->step, sizeof eu_from);
+        eu.trk = (uint8_t)trk_index(t);
+        eu_fit(t);
+        eu.on = EU_LINE;
+    }
+    eu_render(t);
+    ui_message("NEW LINE");
+}
 static void eu_knob(track_t *t, uint32_t k, int32_t s)
 {
     t = eu_track();
+    if (eu.on == EU_LINE) {
+        if (k < 4u)
+            ln_.v[k] = (uint8_t)clamp((int32_t)ln_.v[k] + s, 0, 127);
+        eu_render(t);
+        return;
+    }
     if (k == 0u)
         eu.hits = (uint8_t)clamp((int32_t)eu.hits + s, 0, eu.steps);
     else if (k == 1u)

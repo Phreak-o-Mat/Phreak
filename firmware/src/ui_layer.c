@@ -99,6 +99,7 @@ static int32_t ly_eng(uint32_t p)
 static const khint_t FX_LATCH_FOOT[3] = {{KC_KEYS, "ON / OFF"}, {KC_K14, "MACROS"}, {KC_OCTDN, "ALL OFF"}};
 static const khint_t FX_KEY_FOOT[3] = {{KC_PRESETS, "ASSIGN"}, {KC_EDIT, "DEFAULT"}, {KC_K14, "MACROS"}};   /* (a key held) */
 static const khint_t GLO_LOCK_FOOT[3] = {{KC_OCTDN, "UNDO"}, {KC_GLO, "DONE"}, {0, 0}};   /* (locked: PLAY plays, #183) */
+static const khint_t LN_FOOT[3] = {{KC_OCTUP, "KEEP"}, {KC_OCTDN, "CANCEL"}, {0, 0}};    /* (its LINE open) */
 static const khint_t EU_FOOT[3] = {{KC_OCTUP, "APPLY"}, {KC_OCTDN, "CANCEL"}, {0, 0}};   /* (SEQ TOOLS' EUCLID open) */
 /* the FX layer's key map (perform.c perf_map_of / perf_map_put: 16 x 5 bits; all 0, every older setting: the default
  * map) in 10 bytes no engine uses, kept with the settings */
@@ -411,6 +412,18 @@ static void tools_key(uint32_t p)
     char n[4];
     if (!tl_cell(TSEL, p))
         return;
+    if (p == TL_BEAT && !drum_track(TSEL)) {            /* (Phreak 2) LINE: thrown, again: the next one */
+        if (eu.on && eu.on != EU_LINE)
+            eu_close(TSEL, 1);
+        ln_open(TSEL);
+        if (!lys.loaded)
+            str_cpy(ui.msg2, "[SAVE] HOLD TO UNDO", sizeof ui.msg2);
+        lys.loaded = 1;
+        ui.force = 1;
+        return;
+    }
+    if (eu.on == EU_LINE)                               /* (another tool: the line stays) */
+        eu_close(TSEL, 1);
     if (eu.on) {                                        /* (EUCLID open: applied; F4 again does only that) */
         eu_close(TSEL, 1);
         if (p == TL_EUCLID) {
@@ -802,8 +815,9 @@ static uint32_t layer_oct(uint32_t pressed, uint32_t oct)
         lys.oct |= (uint8_t)(((pressed >> dn) & 1u) | ((pressed >> up) & 1u) << 1);
     mine = oct & lys.oct;
     if ((mine & 3u) && eu.on && lys.l == LAYER_SEQ) {   /* EUCLID open: OCT+ applies, OCT- cancels (only that) */
+        uint32_t line = eu.on == EU_LINE;
         eu_close(&trk[lys.trk % NTRK], mine & 2u);
-        ui_message(mine & 2u ? "EUCLID APPLIED" : "EUCLID CANCELLED");
+        ui_message(line ? (mine & 2u ? "LINE KEPT" : "LINE CANCELLED") : mine & 2u ? "EUCLID APPLIED" : "EUCLID CANCELLED");
         ui.force = 1;
         mine = 0;
     }
@@ -898,7 +912,7 @@ static uint32_t layer_leds(uint32_t *br)
             on = a->on(TSEL, a->arg) != 0u;             /* a HOLD one off breathes, none dark */
             can = a->kind == LK_HOLD;
         } else if (l == LAYER_SEQ) {                    /* the tools breathe (not while a song plays); DRUM: the lane */
-            on = (b && p < NLANE && drum_track(TSEL) && p == ui.lane) || (!b && p == TL_EUCLID && eu.on);   /* lit, the */
+            on = (b && p < NLANE && drum_track(TSEL) && p == ui.lane) || (!b && p == (eu.on == EU_LINE ? TL_BEAT : TL_EUCLID) && eu.on);   /* lit, the */
             can = b ? p < NLANE && drum_track(TSEL) : tl_cell(TSEL, p);
         } else if (l == LAYER_REC && !b && p < 4u) {    /* a setting on (LEVEL: the click on) lit, the rest breathe; */
             on = p == 1u ? rp_get(RP_CLICK) != 0u : p == 2u ? rp_get(RP_COUNTIN) != 0u :   /* CLEAR: something to */
@@ -1140,17 +1154,37 @@ static void layer_euclid(void)
         cv_rrect(x, y, 12, (int32_t)h, 2, c, T_SURF);
     }
 }
+/* (Phreak 2) LINE open: its steps as bars, the higher the note the higher; an accent: the accent's colour; a slide: a
+ * line on to the next step */
+static void layer_line(void)
+{
+    const track_t *t = TSEL;
+    uint32_t len = tl_len(t), i, rows = (len + 15u) / 16u;
+    int32_t h = rows > 2u ? (rows > 3u ? 24 : 32) : rows > 1u ? 50 : 104;
+    for (i = 0; i < len; i++) {
+        const step_t *s = &t->step[i];
+        int32_t x = 8 + 14 * (int32_t)(i % 16u), y0 = 6 + (h + 3) * (int32_t)(i / 16u), y;
+        cv_rrect(x, y0, 12, h, 2, T_RAISE, T_SURF);
+        if (!tl_gate(s))
+            continue;
+        y = clamp((int32_t)s->note[0] - 24, 0, 40) * (h - 8) / 40;
+        y = y0 + h - 6 - y;
+        cv_rect(x + 1, y, (s->flags & SF_SLIDE) && i % 16u != 15u ? 14 : 10, 5, s->flags & SF_ACCENT ? T_ACCENT : T_THEME);
+    }
+}
 static void layer_seq(void)
 {
     uint32_t p, st = LS_OFF, drum = (uint32_t)drum_track(TSEL);
     char n[3] = {0, 0, 0}, nm[8];
-    if (eu.on)
+    if (eu.on == EU_LINE)
+        layer_line();
+    else if (eu.on)
         layer_euclid();
     for (p = 0; p < TL_DOUBLE && !eu.on; p++) {
         if (!tl_cell(TSEL, p))
             continue;
         n[0] = W_NOTE[p];
-        str_cpy(nm, tl_cg(TSEL, p) ? "CHORDS" : TL_NAME[p], sizeof nm);
+        str_cpy(nm, tl_cg(TSEL, p) ? "CHORDS" : p == TL_BEAT && !drum ? "LINE" : TL_NAME[p], sizeof nm);
         if (tl_cg(TSEL, p)) {                           /* (Phreak) CHORD GEN ROTATE < > */
             lcell(LC_X(p % 4u), 4 + 32 * (int32_t)(p / 4u), 28, n, p == TL_LREV ? ICON_X_RIGHT : ICON_X_LEFT, 0, nm, st, 0);
             continue;
@@ -1159,7 +1193,7 @@ static void layer_seq(void)
             str_cpy(nm + str_len(nm), " ", 2);
             str_cpy(nm + str_len(nm), drum_lane_abbr(TSEL, ui.lane), sizeof nm - str_len(nm));
         }
-        lcell(LC_X(p % 4u), 4 + 32 * (int32_t)(p / 4u), 28, n, TL_ICON[p], 0, nm, st, 0);
+        lcell(LC_X(p % 4u), 4 + 32 * (int32_t)(p / 4u), 28, n, p == TL_BEAT && !drum ? ICON_PROB : TL_ICON[p], 0, nm, st, 0);
     }
     for (p = 0; drum && p < NLANE; p++) {               /* the lanes (black keys 1..8): 8 cells of 18 px, 2 px apart */
         int32_t x = 6 + 20 * (int32_t)p;
@@ -1248,6 +1282,13 @@ static void layer_cards(uint32_t l)
         }
     } else if (l == LAYER_EDIT) {
         engine_columns();
+    } else if (l == LAYER_SEQ && eu.on == EU_LINE) {    /* LINE: DENS SLIDE ACC RANGE */
+        static const char *const LN_N[4] = {"DENS", "SLIDE", "ACC", "RANGE"};
+        static const uint8_t LN_I[4] = {ICON_PULSE, ICON_GLIDE, ICON_ACCENT, ICON_PHASE};
+        for (c = 0; c < 4u; c++) {
+            fmt_int(val, ln_.v[c] * 100 / 127);
+            draw_column(c, LN_N[c], val, "%", VAL(c), ln_.v[c] * 1000 / 127, LN_I[c]);
+        }
     } else if (l == LAYER_SEQ && eu.on) {               /* EUCLID: HITS STEPS ROT, the lane (DRUM) */
         fmt_int(val, eu.hits);
         draw_column(0, "HITS", val, "", VAL(0u), eu.steps ? eu.hits * 1000 / eu.steps : 0, ICON_PULSE);
@@ -1304,7 +1345,8 @@ static void draw_layer(void)
         sig += (uint32_t)ui_rec_prefs * 31u + (uint32_t)rec_clearable() * 5u + song.sel * 977u;
     else if (l == LAYER_SEQ)
         sig += (uint32_t)drum_track(TSEL) * 31u + ui.lane * 5u + (uint32_t)TSEL->p[P_E0] * 131u + song.sel * 977u +
-               (eu.on ? 7u + eu.hits * 13u + eu.steps * 1031u + eu.rot * 65537u + (uint32_t)TSEL->p[P_SLEN] * 257u : 0u);
+               (eu.on == EU_LINE ? (uint32_t)steps_sig(TSEL) ^ (ln_.v[0] | ln_.v[1] << 8 | ln_.v[2] << 16 | (uint32_t)ln_.v[3] << 24) :
+                eu.on ? 7u + eu.hits * 13u + eu.steps * 1031u + eu.rot * 65537u + (uint32_t)TSEL->p[P_SLEN] * 257u : 0u);
     else
         sig += snd_id() * 31u + (uint32_t)preset_favorite() * 5u + up_gen * 101u +
                eqa_sig() * 2654435761u;
@@ -1330,9 +1372,9 @@ static void draw_layer(void)
     if (ui.force) {                                     /* the footer: what the keys, knobs and buttons do */
         cv_begin(240, H_FOOT, T_BG);
         const khint_t *ft = l == LAYER_FX && fx_key_held() ? FX_KEY_FOOT : l == LAYER_FX && perf_latch_on ? FX_LATCH_FOOT :
-                            l == LAYER_GLO && ui.lock == LAYER_GLO ? GLO_LOCK_FOOT : l == LAYER_SEQ && eu.on ? EU_FOOT :
+                            l == LAYER_GLO && ui.lock == LAYER_GLO ? GLO_LOCK_FOOT : l == LAYER_SEQ && eu.on ? (eu.on == EU_LINE ? LN_FOOT : EU_FOOT) :
                             LAYERS[l].foot;
-        int h = help_on() && help_row(l == LAYER_SEQ && eu.on ? H_EUCLID : HELP_LAYER[l], 21);   /* 1.5, HELP ON: a
+        int h = help_on() && help_row(l == LAYER_SEQ && eu.on ? (eu.on == EU_LINE ? H_LINE : H_EUCLID) : HELP_LAYER[l], 21);   /* 1.5, HELP ON: a
                                                          * second row, what this one does not say */
         cv_key_row(8, 232, h ? 2 : 9, ft, ft[2].act ? 3u : 2u, 7u, T_BG);
         cv_blit(0, Y_FOOT);

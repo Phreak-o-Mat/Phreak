@@ -1355,7 +1355,7 @@ static int test_categories(void)
     for (e = 0; e < NENGINES; e++) {
         const char *c = e < NELEM(PRESET_CAT) ? PRESET_CAT[e] : 0;
 #if FELUCCA_STAB
-        if (e >= ENGI_STAB && e < ENGI_STAB + 6u)   /* (Phreak: METAL the sixth) */
+        if (e >= ENGI_STAB && e < ENGI_STAB + 7u)   /* (Phreak: ACID the seventh) */
             c = PRESET_CAT_STAB[e - ENGI_STAB];
 #endif
         if (!eng_ok(e) || e == ENGI_DIGITAL) continue;    /* (DIGITAL: FELUCCA_FM4 builds only, its sounds no category) */
@@ -4382,11 +4382,11 @@ static int test_fm4_retired(void)
     bad += check("PRESETS KNOB 2: the engines in order, DIGITAL skipped, back to the first",
                  seen == all && TSEL->eng_req == 0u && eng_step(0, 1) == 3u && eng_step(3u, -1) == 0u &&
                  eng_step(ENGI_DRUM, 1) == 11u && eng_step(11u, 1) == (FELUCCA_STAB ? ENGI_RACK : 0u) &&
-                 eng_step(0, -1) == (FELUCCA_STAB ? ENGI_METAL : 11u));
+                 eng_step(0, -1) == (FELUCCA_STAB ? ENGI_ACID : 11u));
     {   /* the display order (engines.c ENGINE_ORDER): every engine one can pick once; the PRESETS list follows it */
         static const char *const ORDER[] = {   /* (Phreak) */
 #if FELUCCA_STAB
-                                            "RACK", "STAB", "CMPLX", "METAL", "ANALOG", "LOFI", "KICK", "TDRUM", "DRUM", "NOISE",
+                                            "RACK", "STAB", "CMPLX", "METAL", "ACID", "ANALOG", "LOFI", "KICK", "TDRUM", "DRUM", "NOISE",
 #else
                                             "ANALOG", "LOFI", "DRUM", "NOISE",
 #endif
@@ -4405,7 +4405,7 @@ static int test_fm4_retired(void)
             last = e;
             r++;
         }
-        bad += check("engines shown RACK STAB CMPLX METAL ANALOG LOFI KICK TDRUM DRUM NOISE (ENGINE_ORDER); PRESETS lists them so",
+        bad += check("engines shown RACK STAB CMPLX METAL ACID ANALOG LOFI KICK TDRUM DRUM NOISE (ENGINE_ORDER); PRESETS lists them so",
                      ok && r == NENG_SHOWN);
     }
     /* preset numbers of engine 1 */
@@ -6303,13 +6303,13 @@ static int test_seq_tools(void)
     btn_down(B_SEQ); frames(500);                       /* (the map: a peek) */
     memcpy(ref, TSEL->step, sizeof ref);
     a = leds_at(0); b2 = leds_at(250);
-    ok &= ((a ^ b2) >> white(5)) & 1u && !(((a | b2) >> white(6)) & 1u) && !(((a | b2) >> black(0)) & 1u) &&
+    ok &= ((a ^ b2) >> white(5)) & 1u && ((a ^ b2) >> white(6)) & 1u && !(((a | b2) >> black(0)) & 1u) &&   /* (Phreak 2: E4 LINE) */
           ((a ^ b2) >> white(7)) & 1u;                  /* (1.5.5: F4 EUCLID on every track) */
-    tl_key(6); tl_key(10);
+    tl_key(10);
     key_down(black(2)); frame(); key_up(black(2)); frame();
     ok &= !memcmp(TSEL->step, ref, sizeof ref) && ui.lane == 0u && !gates();
     btn_up(B_SEQ); frame();
-    bad += check("  LEDs: the tools breathe, the lane lit (DRUM); a melodic track: no BEAT, no lane keys", ok);
+    bad += check("  LEDs: the tools breathe, the lane lit (DRUM); a melodic track: LINE there, no lane keys", ok);
 
     /* the lock (a double tap), a song playing */
     ui_power_on();

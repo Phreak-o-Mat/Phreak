@@ -56,7 +56,7 @@ Black keys 1–8 play and select D1–D8, 9–11 jump to S1–S3. On SEQ they pi
 | GLO | **Black 1–11 mute D1–D8, S1–S3** · F3 solo all drums, G3 A3 B3 solo S1 S2 S3 · C4 unmute all · D4 MIDI LEARN · E4 FILL · F4 TAP | Levels drums, S1, S2, S3 |
 | FX | Performance effects (below); black 1–4 mute drums, S1, S2, S3 while held | FILTER, CRUSH, THROW, DEPTH |
 | SCL | Any key = root | ROOT, SCL, CHRD, VOIC |
-| EDIT | On S1–S3: G3 STAB · A3 CMPLX · B3 METAL · C4 ANALOG · D4 LOFI · E4 KICK · A4 NOISE · B4 INIT · C5 CLEAN | ENG, No., FAV |
+| EDIT | On S1–S3: G3 STAB · A3 CMPLX · B3 METAL · C4 ACID · D4 ANALOG · E4 LOFI · F4 KICK · B4 NOISE · C5 INIT · D5 CLEAN | ENG, No., FAV |
 | SEQ | Tools (below) | LEN, DIV, SWING, GATE |
 | REC | F3 CLEAR · G3 CLICK · A3 COUNT-IN · B3 CLICK LEVEL | CLICK, COUNT-IN, LEVEL |
 | LFO | – | Momentary changes · OCT+ keeps |
@@ -71,7 +71,7 @@ B4 FLANGER · C5 PHASER · D5 REV THROW · E5 ECHO THROW
 
 ## SEQ held: tools
 
-F3 CLEAR · G3 REVERSE · A3 SHIFT < · B3 SHIFT > · C4 RANDOM · D4 COOK · E4 BEAT · F4 EUCLID · G4–C5 drum track CLEAR,
+F3 CLEAR · G3 REVERSE · A3 SHIFT < · B3 SHIFT > · C4 RANDOM · D4 COOK · E4 BEAT (synth track: LINE, a thrown bass line) · F4 EUCLID · G4–C5 drum track CLEAR,
 REVERSE, FILL, RANDOM (S1–S3: G4 / A4 CHORDS < >) · D5 DOUBLE · E5 HALF
 
 ## Sequencer
@@ -98,6 +98,7 @@ GEN · RATE · DENS · DJVU / SPRD · BIAS · LEN · ROOT / OCT · SEQ · VLEAD 
 | STAB | INDEX | IENV | FOLD | CUTOFF |
 | CMPLX | INDEX | WAVE | FOLD | RING |
 | METAL | RATIO | FM | RING | CUTOFF |
+| ACID | CUTOFF | RESO | ENV | DECAY |
 | KICK | FREQ | DEPTH | RESO | PUNCH |
 
 Filter of STAB, CMPLX, METAL: EDIT 3 TYPE CUTOFF RESO DRIVE · EDIT 4 ENV ATK DEC REL

@@ -251,6 +251,7 @@ static uint32_t engine_icon(const char *name)
         {"STAB", ICON_PHASE},                 /* (phase modulation) */
         {"CMPLX", ICON_TRIO},                 /* (three oscillators) */
         {"METAL", ICON_MOD},
+        {"ACID", ICON_W_SAW},
         {"TDRUM", ICON_DRUM},
         {"KICK", ICON_DRUM},                  /* (Phreak: the dual-core kick) */
     };

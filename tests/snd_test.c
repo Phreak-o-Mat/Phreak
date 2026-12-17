@@ -357,6 +357,89 @@ int main(void)
         check_sn("  KICK's EDIT 3 as before", str_eq(page_desc(&PAGES[p3], 0, &vp)->label, "DYN"));
         song.sel = 0;
     }
+    {   /* ACID (eng_acid.c): every preset, then knobs at random over the keyboard and velocities: sounds, stays bounded, ends */
+        int32_t o[2 * CTL], pk;
+        uint32_t b, silent = 0, hang = 0, loud = 0, one = 1, j;
+        fresh_sn();
+        song.sel = 1;
+        song.master_q12 = MASTER_FULL;
+        ok = eng_allowed(ENGI_ACID);
+        srand(12);
+        for (j = 0; j < ENG_ACID.npresets + 300u; j++) {
+            uint32_t nn = j < ENG_ACID.npresets ? 33u : 16u + (uint32_t)rand() % 60u, act = 0;
+            set_engine_of(&trk[1], ENGI_ACID);
+            apply_preset_to(&trk[1], j % ENG_ACID.npresets);
+            ok &= trk[1].p[P_VOICE] == V_LEGATO;
+            if (j >= ENG_ACID.npresets) {
+                for (i = 0; i < 8u; i++) trk[1].p[P_E0 + i] = (int16_t)(rand() & 1 ? rand() & 127 : rand() & 1 ? 127 : 0);
+                trk[1].p[P_E0] &= 1;
+                if (trk[1].p[P_E1] < 20) trk[1].p[P_E1] = 20;   /* (a high note under a closed filter: silent as it should) */
+                trk[1].p[P_VOICE] = (int16_t)(rand() & 3);   /* (POLY and UNISON too: one voice) */
+            }
+            trk[1].p[P_DLY] = trk[1].p[P_REV] = trk[1].p[P_CHOR] = trk[1].p[P_DIST] = 0;
+            for (b = 0; b < 4u; b++) mix_block(o, CTL);
+            input_on(&trk[1], nn, 127);
+            input_on(&trk[1], nn + 3u, 90);
+            for (b = 0, pk = 0; b < 400u; b++) {
+                if (b == 200u) input_off(&trk[1], nn), input_off(&trk[1], nn + 3u);
+                memset(o, 0, sizeof o); mix_block(o, CTL);
+                for (i = 0; i < 2u * CTL; i++) pk = abs(o[i]) > pk ? abs(o[i]) : pk;
+                for (i = 0, act = 0; i < NVOICE; i++) act += trk[1].v[i].active;
+                one &= act < 2u;
+            }
+            silent += pk < 300; loud += pk > 32767;
+            for (b = 0; b < 4000u; b++) mix_block(o, CTL);
+            for (i = 0; i < NVOICE; i++) hang += trk[1].v[i].active;
+        }
+        snprintf(w, sizeof w, "ACID: presets, 300 random ones, chords and any VOICE: one voice, %u silent, %u over, %u hang", silent, loud, hang);
+        check_sn(w, ok && one && !silent && !loud && !hang);
+    }
+    {   /* LINE (ui_tools.c): in the scale, step 1 plays, slides only into notes, the knobs, the next line, OCT- and the undo */
+        static step_t was[NSTEP], a[NSTEP];
+        track_t *t = &trk[1];
+        uint32_t j, n, notes = 0, acc = 0, sl = 0, same = 0, sc, steps = 0;
+        int in = 1, first = 1, slok = 1, range = 1;
+        fresh_sn();
+        song.sel = 1;
+        set_engine_of(t, ENGI_ACID);
+        for (i = 0; i < 16u; i++) { t->step[i].time = ST_NOTE; t->step[i].n = 1; t->step[i].note[0] = (uint8_t)(50 + i); }
+        memcpy(was, t->step, sizeof was);
+        for (j = 0; j < 600u; j++) {
+            uint32_t len = j % 3u ? 16u : 1u + (uint32_t)rand() % 64u;
+            sc = j % 5u;
+            t->p[P_SCALE] = (int16_t)sc; t->p[P_ROOT] = (int16_t)(j % 12u); t->p[P_SLEN] = (int16_t)len;
+            memcpy(a, t->step, sizeof a);
+            ln_open(t);
+            same += len == 16u && !memcmp(a, t->step, sizeof a);
+            first &= tl_gate(&t->step[0]);
+            for (i = 0; i < len; i++) {
+                const step_t *s = &t->step[i];
+                if (!tl_gate(s)) { slok &= !s->flags; continue; }
+                notes += len == 16u; acc += len == 16u && (s->flags & SF_ACCENT); sl += len == 16u && (s->flags & SF_SLIDE);
+                in &= tl_in_scale(t, s->note[0]) != 0; range &= s->note[0] >= 24 && s->note[0] <= 63;
+                slok &= !(s->flags & SF_SLIDE) || tl_gate(&t->step[(i + 1u) % len]);
+            }
+            steps += len == 16u ? 16u : 0u;
+        }
+        snprintf(w, sizeof w, "LINE: 600 lines in their scale, step 1 plays, slides into notes; %u %% play, %u %% accents, %u %% slides",
+                 notes * 100u / steps, acc * 100u / notes, sl * 100u / notes);
+        check_sn(w, in && first && slok && range && same < 3u && notes * 100u / steps > 45u && notes * 100u / steps < 85u);
+        t->p[P_SLEN] = 16;
+        ln_open(t);
+        for (n = 1, j = 0, ok = 1; j < 30u; j++) {       /* DENS up: the same line with more of it */
+            memcpy(a, t->step, sizeof a);
+            eu_knob(t, 0, 4);
+            for (i = 0; i < 16u; i++) ok &= !tl_gate(&a[i]) || (tl_gate(&t->step[i]) && t->step[i].note[0] == a[i].note[0]);
+        }
+        for (i = 0, n = 0; i < 16u; i++) n += tl_gate(&t->step[i]);
+        eu_knob(t, 0, -127); eu_knob(t, 1, -127); eu_knob(t, 2, -127); eu_knob(t, 3, -127);
+        for (i = 0, j = 0; i < 16u; i++) j += tl_gate(&t->step[i]) + (t->step[i].flags != 0);
+        check_sn("LINE: DENS adds steps and moves none (100 %: all 16); all at 0: step 1 alone, plain", ok && n == 16u && j == 1u);
+        eu_close(t, 0);
+        check_sn("LINE: OCT- puts the steps back as they were", !memcmp(was, t->step, 16u * sizeof was[0]) && !eu.on);
+        ln_.set = 0;
+        song.sel = 0;
+    }
     printf(bad_sn ? "sound browser tests FAILED\n" : "sound browser tests passed\n");
     return bad_sn != 0;
 }

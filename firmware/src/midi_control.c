@@ -223,7 +223,7 @@ static const uint8_t MIDI_CC_ENG[NENGINES] = {
     0x00, 0x00, 0x30, 0x34, 0x30,                     /* 8, 9 removed, DRUM TONE, NOISE FREQ RES, FM6 MLVL */
     0x9A, 0x3A, 0x00,                                 /* STAB CUTOFF RESO, CMPLX INDEX RESO, TDRUM - (Phreak;
                                                        * the voice filter: vfilt.c, E8 E9) */
-    0x64, 0x00, 0x9A,                                 /* KICK CHAR RESO, RACK -, METAL CUTOFF RESO (Phreak) */
+    0x64, 0x00, 0x9A, 0x23,                           /* KICK CHAR RESO, RACK -, METAL, ACID CUTOFF RESO (Phreak) */
 };
 
 /* Phreak's CC map (MIDI_CC.md): the standard map above, and more on the same terms: on the track's channel EDIT 1..16

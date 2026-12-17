@@ -48,6 +48,7 @@ Short on time? Read the [Quick start](quickstart_en.md) and keep the [cheat shee
 | **STAB** engine | EDIT | Phase modulation, wavefolder, ring modulation, drive and a resonant filter with its own envelope: stabs and dub chords |
 | **CMPLX** engine | EDIT | A raw complex oscillator (three oscillators, fold, ring) with an optional filter |
 | **METAL** engine | EDIT | Bells, gongs and rails: FM at a crooked ratio and ring modulation, long decays |
+| **ACID** engine and **LINE** | EDIT, SEQ TOOLS | An acid bass of one voice with accent and slide; E4 throws bass lines in the track's key |
 | **KICK** engine | EDIT | A resonator kick with pitch envelope, saturation, a dynamics stage and a sidechain (DUCK) |
 | **Voice filter** | EDIT 3 / EDIT 4 of STAB, CMPLX and METAL | LP24, LP12, LP6, BP, HP with its own AD-R envelope |
 | **Three LFOs** | LFO | LFO 2 and LFO 3 next to LFO 1, each with sync, trigger, one-shot, fade and steps |
@@ -241,6 +242,7 @@ the levels of T1–T4):
 | **STAB** | INDEX | IENV | FOLD | CUTOFF |
 | **CMPLX** | INDEX | WAVE | FOLD | RING |
 | **METAL** | RATIO | FM | RING | CUTOFF |
+| **ACID** | CUTOFF | RESO | ENV | DECAY |
 | TDRUM | BD DEC | BD ATK | CH DEC | OH DEC |
 | **KICK** | FREQ | DEPTH | RESO | PUNCH |
 
@@ -295,7 +297,7 @@ TUNE (master tuning ±50 cents) is in MENU > AUDIO.
 - **SAVE > PRESETS** (SAVE tapped twice): the browser. KNOB 1 the sound, KNOB 2 the engine, KNOB 3 marks a favourite,
   KNOB 4 the list (ALL, FAV, BASS, LEAD, PAD, PLUCK, KEYS, DRUM, FX, OTHER).
 - **EDIT held** (the EDIT layer): the white keys pick an engine, in the PRESETS order: F3 RACK, G3 STAB, A3 CMPLX,
-  B3 METAL, C4 ANALOG, D4 LOFI, E4 KICK, F4 TDRUM, G4 DRUM, A4 NOISE, then B4 INIT, C5 CLEAN INIT (Phreak no longer offers FM6 and PHASE;
+  B3 METAL, C4 ACID, D4 ANALOG, E4 LOFI, F4 KICK, G4 TDRUM, A4 DRUM, B4 NOISE, then C5 INIT, D5 CLEAN INIT (Phreak no longer offers FM6 and PHASE;
   old projects still play them). KNOB 1 ENG, KNOB 2
   the sound number, KNOB 3 FAV. On a DRUM / TDRUM track the black keys mute the kit's lanes.
 
@@ -319,6 +321,7 @@ A sound change keeps the track's steps. **SAVE held** undoes it (a kit too, with
 | STAB | PHREAK, FACHWERK, DUB CHRD, METAL, KAPUTT |
 | CMPLX | RAW FM, SQR BASS, WEST FOLD, CHEBY, RING BELL, DETUNE |
 | METAL | COLD DUB, ANVIL, RAIL STAB, GLASS, GONG PAD, PIPE PLUCK, TUBE BASS, SCRAP |
+| ACID | ACID LINE, ACID DUB, SQUELCH, RUBBER, DEEP SUB, DIRTY ACID, SCREAM, HOLLOW |
 | KICK | BOOM, PUNCH, SUB, CLUB, DRIVE, TECHNO, RUMBLE, DUB |
 | TDRUM | TECHNO, HARD, DUB, TIGHT |
 
@@ -454,6 +457,26 @@ RACK's METAL machine as a synth for S1–S3: FM at a crooked frequency ratio and
 
 **ENV** sets how long a note rings: DEC and REL about equal let it ring on after a short tap (100 ≈ 1.5 s, 110 ≈ 3 s,
 120 ≈ 6 s). The presets play single notes, only COLD DUB plays a MIN7 chord. Add chords with **CHRD** (SCL) or CHORD GEN.
+
+### ACID – the acid bass **Phreak 2**
+
+A bass synth of one voice for S1–S3: one oscillator through a diode ladder filter, an envelope and an accent.
+
+| Page | Knob | Parameter | What it does |
+|---|---|---|---|
+| EDIT 1 (ACID) | 1 | WAVE | SAW or SQR |
+| | 2 | CUTOFF | the filter at rest, 100 Hz … 4 kHz |
+| | 3 | RESO | resonance; high up it chirps |
+| | 4 | ENV | how far each note opens the filter, up to 4.2 octaves |
+| EDIT 2 (ACCENT) | 1 | DECAY | how fast it closes again |
+| | 2 | ACC | what an accent does: louder, wider open, shorter; several in a row build up |
+| | 3 | DRIVE | the level into the filter: fatter and dirtier |
+| | 4 | SUB | a square an octave below |
+
+- **Accents and slides** are set per step (SEQ > STEP, KNOB 4 FLAG: ACC, SLD, A+S). A slide glides into the next step, whose
+  envelope does not start again. On the keys or over MIDI a velocity above 100 is an accent.
+- ACID always has one voice: POLY and UNISON on VOICE play as LEG.
+- For real dirt add **DIST** on the FX page, for dub DLY.
 
 ### The voice filter (STAB, CMPLX) **Phreak**
 
@@ -760,8 +783,13 @@ EDIT deletes it. The four tracks share 128 records.
 | B3 | SHIFT > | C5 | RANDOM lane |
 | C4 | RANDOM | D5 | DOUBLE (LEN × 2) |
 | D4 | COOK (a little changed) | E5 | HALF |
-| E4 | BEAT (drum) | | |
+| E4 | BEAT (drum); melodic track: LINE **Phreak 2** | | |
 | F4 | EUCLID: KNOB 1–3 HITS, STEPS, ROTATE; OCT+ applies, OCT− cancels | | |
+
+**LINE (E4 on S1–S3):** throws a bass line into LEN steps, in the track's key (ROOT, SCL; without a scale the minor pentatonic).
+E4 again throws the next one. The knobs shape the line without throwing it again: KNOB 1 **DENS** (how many steps play), KNOB 2
+**SLIDE**, KNOB 3 **ACC** (accents), KNOB 4 **RANGE** (how often it leaves the root, octaves too). OCT+ keeps it, OCT− brings the
+old steps back; letting SEQ go keeps it too. After that they are plain steps to edit. Made for ACID, it works on every synth track.
 
 On drum tracks the black keys 1–8 pick the lane. Each tool is one undo (SAVE held); OCT− puts back the track as the
 layer opened.
@@ -906,7 +934,7 @@ Any key sets the root; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
 
 ### EDIT held
 
-F3 RACK · G3 STAB · A3 CMPLX · B3 METAL · C4 ANALOG · D4 LOFI · E4 KICK · F4 TDRUM · G4 DRUM · A4 NOISE · B4 INIT · C5 CLEAN INIT;
+F3 RACK · G3 STAB · A3 CMPLX · B3 METAL · C4 ACID · D4 ANALOG · E4 LOFI · F4 KICK · G4 TDRUM · A4 DRUM · B4 NOISE · C5 INIT · D5 CLEAN INIT;
 KNOB 1 ENG, KNOB 2 sound number, KNOB 3 FAV. D1–D8 load RACK only; RACK, TDRUM and DRUM do not load on S1–S3.
 Black keys (a drum track): lane mutes.
 
@@ -1055,7 +1083,7 @@ CPU load and AUDIO: how long the last audio block took to render and the longest
 ## 22. Credits and licence
 
 Phreak © 2026 Phreak-o-Mat, based on Felucca © 2026 Leo Kuroshita, Hügelton Instruments. Free software under
-GPL-3.0-only; Phreak's engines (STAB, CMPLX, METAL, KICK, RACK, the voice filter) are MIT. Full credits in
+GPL-3.0-only; Phreak's engines (STAB, CMPLX, METAL, KICK, RACK, the voice filter) are MIT, ACID is GPL-3.0-or-later. Full credits in
 [CREDITS.md](../CREDITS.md) and [LICENSING.md](../LICENSING.md), on the device in MENU > SYSTEM > ABOUT.
 
 Phreak is an independent project, not made, endorsed or supported by Hügelton Instruments or M-VAVE. M-VAVE and FM-1

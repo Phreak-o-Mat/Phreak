@@ -52,6 +52,7 @@ Display erscheinen.
 | **STAB**-Engine | EDIT | Phasenmodulation, Wavefolder, Ringmodulation, Drive und resonantes Filter mit eigener Hüllkurve: Stabs und Dub-Chords |
 | **CMPLX**-Engine | EDIT | Roher Komplex-Oszillator (drei Oszillatoren, Fold, Ring) mit optionalem Filter |
 | **METAL**-Engine | EDIT | Glocken, Gongs, Schienen: FM mit krummem Verhältnis und Ringmodulation, lange Ausklänge |
+| **ACID**-Engine und **LINE** | EDIT, SEQ TOOLS | Einstimmiger Acid-Bass mit Akzent und Slide; E4 würfelt Basslinien in der Tonart der Spur |
 | **KICK**-Engine | EDIT | Resonator-Kick mit Pitch-Hüllkurve, Sättigung, Dynamikstufe und Sidechain (DUCK) |
 | **Voice-Filter** | EDIT 3 / EDIT 4 bei STAB, CMPLX und METAL | LP24, LP12, LP6, BP, HP mit eigener AD-R-Hüllkurve |
 | **Drei LFOs** | LFO | LFO 2 und LFO 3 neben LFO 1, jeweils mit Sync, Trigger, One-Shot, Fade und Stufen |
@@ -249,6 +250,7 @@ LEVELS die Lautstärken von T1–T4):
 | **STAB** | INDEX | IENV | FOLD | CUTOFF |
 | **CMPLX** | INDEX | WAVE | FOLD | RING |
 | **METAL** | RATIO | FM | RING | CUTOFF |
+| **ACID** | CUTOFF | RESO | ENV | DECAY |
 | TDRUM | BD DEC | BD ATK | CH DEC | OH DEC |
 | **KICK** | FREQ | DEPTH | RESO | PUNCH |
 
@@ -302,7 +304,7 @@ TUNE (Gesamtstimmung ±50 Cent) liegt in MENU > AUDIO.
 - **SAVE > PRESETS** (SAVE zweimal tippen): der Browser. KNOB 1 der Sound, KNOB 2 die Engine, KNOB 3 markiert einen
   Favoriten, KNOB 4 die Liste (ALL, FAV, BASS, LEAD, PAD, PLUCK, KEYS, DRUM, FX, OTHER).
 - **EDIT halten** (der EDIT-Layer): Die weißen Tasten wählen eine Engine, in der Reihenfolge von PRESETS: F3 RACK,
-  G3 STAB, A3 CMPLX, B3 METAL, C4 ANALOG, D4 LOFI, E4 KICK, F4 TDRUM, G4 DRUM, A4 NOISE, dann B4 INIT, C5 CLEAN INIT. FM6 und PHASE
+  G3 STAB, A3 CMPLX, B3 METAL, C4 ACID, D4 ANALOG, E4 LOFI, F4 KICK, G4 TDRUM, A4 DRUM, B4 NOISE, dann C5 INIT, D5 CLEAN INIT. FM6 und PHASE
   gibt es in Phreak nicht mehr zur Auswahl (alte Projekte spielen sie noch).
   KNOB 1 ENG, KNOB 2 die Sound-Nummer, KNOB 3 FAV. Auf einer DRUM-/TDRUM-Spur schalten die schwarzen Tasten die Lanes des Kits
   stumm.
@@ -328,6 +330,7 @@ Ein Soundwechsel behält die Steps der Spur. **SAVE halten** macht ihn rückgän
 | STAB | PHREAK, FACHWERK, DUB CHRD, METAL, KAPUTT |
 | CMPLX | RAW FM, SQR BASS, WEST FOLD, CHEBY, RING BELL, DETUNE |
 | METAL | COLD DUB, ANVIL, RAIL STAB, GLASS, GONG PAD, PIPE PLUCK, TUBE BASS, SCRAP |
+| ACID | ACID LINE, ACID DUB, SQUELCH, RUBBER, DEEP SUB, DIRTY ACID, SCREAM, HOLLOW |
 | KICK | BOOM, PUNCH, SUB, CLUB, DRIVE, TECHNO, RUMBLE, DUB |
 | TDRUM | TECHNO, HARD, DUB, TIGHT |
 
@@ -465,6 +468,26 @@ Die RACK-Machine METAL als Synth für S1–S3: FM mit krummem Frequenzverhältni
 Wie lange ein Ton klingt, stellt **ENV** ein: DEC und REL etwa gleich hoch lassen ihn nach kurzem Antippen ausklingen
 (100 ≈ 1,5 s, 110 ≈ 3 s, 120 ≈ 6 s). Die Presets spielen Einzeltöne; nur COLD DUB spielt einen MIN7-Akkord. Akkorde schaltest du mit
 **CHRD** (SCL) oder CHORD GEN zu.
+
+### ACID – Acid-Bass **Phreak 2**
+
+Ein einstimmiger Bass-Synth für S1–S3: ein Oszillator durch ein Dioden-Ladder-Filter, dazu eine Hüllkurve und ein Akzent.
+
+| Seite | Regler | Parameter | Wirkung |
+|---|---|---|---|
+| EDIT 1 (ACID) | 1 | WAVE | SAW oder SQR |
+| | 2 | CUTOFF | Filter in Ruhe, 100 Hz … 4 kHz |
+| | 3 | RESO | Resonanz, hoch gedreht zwitschert sie |
+| | 4 | ENV | wie weit jede Note das Filter öffnet, bis 4,2 Oktaven |
+| EDIT 2 (ACCENT) | 1 | DECAY | wie schnell es wieder zugeht |
+| | 2 | ACC | was ein Akzent bewirkt: lauter, offener, kürzer; mehrere hintereinander schaukeln sich auf |
+| | 3 | DRIVE | Pegel ins Filter, macht es satter und dreckiger |
+| | 4 | SUB | Rechteck eine Oktave tiefer |
+
+- **Akzent und Slide** setzt du je Step (SEQ > STEP, KNOB 4 FLAG: ACC, SLD, A+S). Ein Slide gleitet in den nächsten Step, dessen
+  Hüllkurve nicht neu startet. Beim Spielen auf den Tasten oder über MIDI zählt eine Velocity über 100 als Akzent.
+- ACID hat immer eine Stimme: POLY und UNISON auf VOICE spielen wie LEG.
+- Richtig dreckig wird es mit **DIST** auf der FX-Seite, dubbig mit DLY.
 
 ### Das Voice-Filter (STAB, CMPLX) **Phreak**
 
@@ -777,8 +800,14 @@ AUTO; EDIT löscht ihn. Die vier Spuren teilen sich 128 Einträge.
 | B3 | SHIFT > | C5 | RANDOM Lane |
 | C4 | RANDOM | D5 | DOUBLE (LEN × 2) |
 | D4 | COOK (leicht verändert) | E5 | HALF |
-| E4 | BEAT (Drum) | | |
+| E4 | BEAT (Drum); melodische Spur: LINE **Phreak 2** | | |
 | F4 | EUCLID: KNOB 1–3 HITS, STEPS, ROTATE; OCT+ übernimmt, OCT− bricht ab | | |
+
+**LINE (E4 auf S1–S3):** würfelt eine Basslinie in LEN Steps, in der Tonart der Spur (ROOT, SCL; ohne Skala Moll-Pentatonik).
+Jedes weitere E4 wirft die nächste. Die Regler formen die Linie, ohne neu zu würfeln: KNOB 1 **DENS** (wie viele Steps spielen),
+KNOB 2 **SLIDE**, KNOB 3 **ACC** (Akzente), KNOB 4 **RANGE** (wie oft sie den Grundton verlässt, samt Oktaven). OCT+ behält sie,
+OCT− holt die alten Steps zurück; SEQ loslassen behält sie auch. Danach sind es normale Steps zum Bearbeiten. Gedacht für ACID,
+geht aber auf jeder Synth-Spur.
 
 Auf Drum-Spuren wählen die schwarzen Tasten 1–8 die Lane. Jedes Tool ist ein Undo-Schritt (SAVE halten); OCT− stellt
 die Spur so wieder her, wie sie beim Öffnen des Layers war.
@@ -928,7 +957,7 @@ Jede Taste setzt den Grundton; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
 
 ### EDIT halten
 
-F3 RACK · G3 STAB · A3 CMPLX · B3 METAL · C4 ANALOG · D4 LOFI · E4 KICK · F4 TDRUM · G4 DRUM · A4 NOISE · B4 INIT · C5 CLEAN INIT;
+F3 RACK · G3 STAB · A3 CMPLX · B3 METAL · C4 ACID · D4 ANALOG · E4 LOFI · F4 KICK · G4 TDRUM · A4 DRUM · B4 NOISE · C5 INIT · D5 CLEAN INIT;
 KNOB 1 ENG, KNOB 2 Sound-Nummer, KNOB 3 FAV. D1–D8 laden nur RACK; RACK, TDRUM und DRUM laden nicht auf S1–S3.
 Schwarze Tasten (auf einer Drum-Spur): Lane-Mutes.
 
