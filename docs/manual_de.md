@@ -261,8 +261,8 @@ der Machine; KICK hat alle Regler der KICK-Engine: SOUND MCHN FREQ DEPTH P.DEC, 
 CLICK DYN BASS GAIN, MORE 3 VEL TRACK DUCK D.REL), **ENV** zeigt auf einer D-Spur die Lautstärke-Hüllkurve dieses
 Sounds (ATK 0–1 s, HOLD 0–2 s, DEC 10 ms–3 s; DEC ganz rechts = kein eigenes Abklingen), FILTER (TYPE wie bei STAB, CUTOFF, RESO, ENV: wie weit jeder Schlag den Filter öffnet) und MIX (LEVEL,
 PAN, DLY, REV – je Spur; die Grafik zeigt alle acht im Panorama und ihre Sends). Schwarze Taste 1–8 spielt D1–D8 und
-wählt sie, 9–11 springen (stumm) auf S1–S3; FX zeigt auf einer D-Spur DIST, CHO der Spur und DLY, REV der
-Drum-Spur (dieselben wie MIX); die Seiten LANES und VOICE gibt es auf einer D-Spur nicht; auf D1–D8 blättert PRESETS durch die Sounds der Machines, OCT− halten + PRESETS durch die Kits (Kapitel 6),
+wählt sie, 9–11 springen (stumm) auf S1–S3; FX wirkt auf einer D-Spur **nur auf den gewählten Drum-Sound**: DST, CHO,
+DLY und REV (DLY und REV sind dieselben wie auf MIX); die Seiten LANES und VOICE gibt es auf einer D-Spur nicht; auf D1–D8 blättert PRESETS durch die Sounds der Machines, OCT− halten + PRESETS durch die Kits (Kapitel 6),
 S1–S3 können kein RACK, DRUM oder TDRUM laden (KICK bleibt); eine gespielte Taste wählt ihre Lane. **GLO halten + schwarze Taste 1–11** schaltet D1–D8 / S1–S3 stumm
 und wieder an (rastet; die Taste leuchtet, solange die Spur spielt); GLO + C4 hebt alle Mutes auf. **HOME** zeigt die acht Drums als Pads (Kürzel, Dn, Punkt =
 spielt, stumm = rot umrandet) und S1–S3 als Kacheln (Engine, Sound, CHD = CHORD GEN an). **MIXER** zeigt elf schmale
@@ -727,7 +727,7 @@ der zuletzt gezeigten Sound-Seite bedient (die vier von HOME, ENV, LFO, FX, EDIT
 **EDIT** tippen, während du hältst, löscht die Locks der gehaltenen Steps.
 
 **Auf einer D-Spur (RACK) Phreak 2:** Der Lock gilt nur für die gewählte Drum-Spur. Erst die Seite zeigen, deren Regler du
-locken willst (SOUND, MORE, MORE 2, MORE 3, FILTER, MIX, ENV), dann SEQ > STEP, weiße Taste halten, KNOB 1–4 drehen. Alle
+locken willst (SOUND, MORE, MORE 2, MORE 3, FILTER, MIX, FX, ENV), dann SEQ > STEP, weiße Taste halten, KNOB 1–4 drehen. Alle
 Werte gehen, auch MCHN (eine andere Machine für einen Schlag).
 
 - Ein gelockter Schlag klingt so aus, wie er angeschlagen wurde; erst der nächste Schlag der Spur hat wieder die eigenen Werte.
@@ -762,7 +762,7 @@ rechts ihre Länge (hell: eine eigene, dunkel: die des Patterns), in jeder Zeile
 - Beim Drehen im laufenden Betrieb steht die Spur sofort dort, wo sie seit PLAY stünde. SWING, GATE, RATCH, NUDGE und
   Bedingungen gelten wie sonst (1:2 … zählt die eigenen Durchläufe der Spur).
 - STEP, DETAIL, EUCLID, die Lane-Tools, die Live-Aufnahme und die Parameter-Locks der Drum-Spur arbeiten in ihrer
-  eigenen Länge. Locks auf DIST, CHO und den LFOs (Werte der ganzen Spur) laufen auf den Steps des Patterns.
+  eigenen Länge. Locks auf den LFOs (Werte der ganzen Spur) laufen auf den Steps des Patterns.
 - Gespeichert im Projekt. Eine geladene PHRASE setzt alle Drum-Spuren auf die Pattern-Länge zurück.
 
 ### SEQ > DETAIL

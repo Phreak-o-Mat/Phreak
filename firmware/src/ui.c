@@ -535,8 +535,10 @@ static uint32_t lock_id(uint32_t k)
 static int32_t rk_lock_idx(uint32_t k)
 {
     uint32_t id = lock_id(k), g, i;
-    if (!rack_track(TSEL) || id < P_E0 || id > P_E15)
+    if (!rack_track(TSEL) || id >= P_COUNT || !RK_PID(id))
         return -1;
+    if (id < P_E0)                                      /* (FX's DST CHO: the lane's) */
+        return (int32_t)RK_FX_I(id);
     g = ui.plk_src && lock_page_ok(ui.plk_src - 1u) ? PAGES[ui.plk_src - 1u].graph : 0u;
     i = id - P_E0 + (g == GR_RKB || g == GR_RKENV ? RK_B1 : 0u);
     return i < RK_LEN && rk_lock_desc(TSEL, ui.lane, NSTEP, i) ? (int32_t)i : -2;

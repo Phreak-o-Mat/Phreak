@@ -123,24 +123,32 @@ static struct {                          /* HALL's state (in the pool: no .bss) 
  * (a little bias = even harmonics) -> tone low-pass that closes with drive ->
  * make-up gain (straight into tanh over the full band, it would sound like a
  * broken digital fuzz). State per part (track_t dist_*). */
-static void track_dist(track_t *t, int32_t *b, uint32_t n)
+static __attribute__((noinline)) void dist_run(int32_t d, int32_t *st, int32_t *b, uint32_t n)   /* st: low cut, two poles */
 {
-    int32_t d = t->p[P_DIST], i, g, k, mk, bias = 2400, b0;
-    if (!d)
-        return;                                         /* states kept: switching on does not click */
+    int32_t i, g, k, mk, bias = 2400, b0, hp = st[0], l1 = st[1], l2 = st[2];
     g = 4096 + d * d * 2;                                /* Q12: 1x .. ~9x, gentle at first */
     k = 32000 - d * 95;                                  /* tone: transparent at low drive .. ~3 kHz, Q15 */
     mk = 30000 - d * 120;                                /* make-up */
     b0 = softclip(bias);
     for (i = 0; i < (int32_t)n; i++) {
         int32_t x = b[i], y;
-        t->dist_hp += (x - t->dist_hp + 64) >> 7;           /* ~55 Hz low cut: keep the bass out of the clipper */
-        x = clamp(x - t->dist_hp, -230000, 230000);         /* (x >> 2) * g fits 32 bits; the clip is flat out there */
+        hp += (x - hp + 64) >> 7;                           /* ~55 Hz low cut: keep the bass out of the clipper */
+        x = clamp(x - hp, -230000, 230000);                 /* (x >> 2) * g fits 32 bits; the clip is flat out there */
         y = softclip((((x >> 2) * g) >> 10) + bias) - b0;   /* >> 2 first: no overflow for loud poly */
-        t->dist_lp1 += mulq15(y - t->dist_lp1, k);         /* two poles: tames the fizz */
-        t->dist_lp2 += mulq15(t->dist_lp1 - t->dist_lp2, k);
-        b[i] = mulq15(t->dist_lp2, mk);
+        l1 += mulq15(y - l1, k);                            /* two poles: tames the fizz */
+        l2 += mulq15(l1 - l2, k);
+        b[i] = mulq15(l2, mk);
     }
+    st[0] = hp, st[1] = l1, st[2] = l2;
+}
+static void track_dist(track_t *t, int32_t *b, uint32_t n)
+{
+    int32_t st[3];
+    if (!t->p[P_DIST])
+        return;                                         /* states kept: switching on does not click */
+    st[0] = t->dist_hp, st[1] = t->dist_lp1, st[2] = t->dist_lp2;
+    dist_run(t->p[P_DIST], st, b, n);
+    t->dist_hp = st[0], t->dist_lp1 = st[1], t->dist_lp2 = st[2];
 }
 
 /* master: peak limiter in front of the soft clipper. Fast attack (~0.1 ms),
@@ -1222,6 +1230,8 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
     if (t->engine == ENGI_RACK) {                       /* (Phreak 2) the lanes' PAN and sends: rack_post's buses */
         T_SPREAD(t) = 0;
         rack_bus_clear((uint32_t)(t - trk));
+        rk_mdc[(uint32_t)(t - trk) % NTRK][0] = (int16_t)mod_added(t, P_DIST);
+        rk_mdc[(uint32_t)(t - trk) % NTRK][1] = (int16_t)mod_added(t, P_CHOR);
     }
 #endif
 #if FELUCCA_CPU2
@@ -1249,6 +1259,9 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
     if (T_SPREAD(t))
         mix_spread(t, b, n SM_ARG(sm));
     else {
+#if FELUCCA_STAB
+        if (t->engine != ENGI_RACK)                     /* (Phreak 2: a D track's DST is its lanes': rack_post) */
+#endif
         track_dist(t, b, n);
         if (t->p[P_ITYPE] | t->ins_run)
             track_insert(t, b, n);                      /* the INSERT (1.5): off, nothing */
@@ -1264,6 +1277,8 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         int32_t xmax = c > d ? c : d;
         xmax = 0x7FFFFFFF / ((xmax > r ? xmax : r) | 1);   /* sends: loud chords at a high LEVEL */
 #if FELUCCA_STAB
+        if (t->engine == ENGI_RACK)
+            c = 0;                                      /* (its lanes' CHO: rk_cho) */
         if (t->engine == ENGI_RACK && rk_used[(t - trk) % NTRK]) {   /* (Phreak 2) the lanes' sides and sends too */
             uint32_t ti = (uint32_t)(t - trk) % NTRK;
             for (i = 0; i < n; i++) {
@@ -1277,6 +1292,7 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
                     SM(d)[i] += mulq15(xs, d);
                 if (r)
                     SM(v)[i] += mulq15(xs, r);
+                SM(c)[i] += ((rk_cho[ti][i] >> 2) * lvl) >> 10;
                 SM(d)[i] += ((rk_dly[ti][i] >> 2) * lvl) >> 10;
                 SM(v)[i] += ((rk_rev[ti][i] >> 2) * lvl) >> 10;
                 SM(l)[i] += ((x + y) * gl) >> 12;

@@ -239,23 +239,26 @@ static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
 }
 
 #if FELUCCA_STAB && !defined UP_HOST
-/* (Phreak 2) a RACK sound's lanes (eng_rack_snd.c rk_lanes_pack, RK_PACK bytes), rsv0[0] 1: the first 128 bytes in fm6[],
+/* (Phreak 2) a RACK sound's lanes (eng_rack_snd.c rk_lanes_pack, RK_PACK bytes), rsv0[0] 2 (1 up to 0.9.208: without
+ * the lanes' DST and CHO, the last 10 bytes none): the first 128 bytes in fm6[],
  * which no kit needs, the rest over the engine's values v[128..] (they only mirror the lane that was selected) */
 _Static_assert(RK_PACK <= FM6_PACKED + 64u && RK_PACK > FM6_PACKED, "a kit's lanes fit a user preset");
-static int up_lanes(const up_rec_t *r, uint8_t *b)       /* -> b; 0: none */
+static int up_lanes(const up_rec_t *r, uint8_t *b)       /* -> b; 0: none, else the format */
 {
-    if (r->engine != ENGI_RACK || r->rsv0[0] != 1u)
+    if (r->engine != ENGI_RACK || (r->rsv0[0] != 1u && r->rsv0[0] != 2u))
         return 0;
     memcpy(b, r->fm6, FM6_PACKED);
     memcpy(b + FM6_PACKED, &r->v[128], RK_PACK - FM6_PACKED);
-    return 1;
+    if (r->rsv0[0] == 1u)
+        memset(b + RK_PACK0, 0, RK_PACK - RK_PACK0);
+    return r->rsv0[0];
 }
 static void up_lanes_put(up_rec_t *r, const uint8_t *b)
 {
     memcpy(r->fm6, b, FM6_PACKED);
     memcpy(&r->v[128], b + FM6_PACKED, RK_PACK - FM6_PACKED);
     r->fm6_has = 0;
-    r->rsv0[0] = 1;
+    r->rsv0[0] = 2;
 }
 #endif
 
@@ -490,8 +493,11 @@ static int up_load_to(track_t *t, uint32_t k)
 #if FELUCCA_STAB
     if (t->eng_req == ENGI_RACK) {                      /* (Phreak 2) a kit: its lanes; one saved without (up to 0.9.189): */
         uint8_t b[RK_PACK];                             /* they stay */
-        if (up_lanes(r, b))
+        uint32_t f = (uint32_t)up_lanes(r, b);
+        if (f)
             rk_lanes_unpack(rack_ti(t), b);
+        if (f == 1u)
+            rk_fx_spread(t->p, rack_lane[rack_ti(t)]);
         rk_ro.mask = 0;
         rack_mirror(t);
     }

@@ -130,11 +130,11 @@ static uint32_t rk_snd_of(uint32_t ti, uint32_t l)
     return n && n <= RK_NSND && rk_snd_m(n - 1u) == rack_m(rack_lane[ti % NTRK][l % NLANE]) ? n - 1u : RK_NSND;
 }
 static void rk_snd_clear(uint32_t ti) { memset(rk_snd[ti % NTRK], 0, sizeof rk_snd[0]); }
-/* the sound's values 0..26 into v (LEVEL PAN DLY REV untouched) */
+/* the sound's values 0..26 into v (LEVEL PAN DLY REV DST CHO untouched) */
 static void rk_snd_values(uint32_t n, uint8_t *v)
 {
     uint32_t i;
-    for (i = RK_B1; i < RK_LEN; i++)
+    for (i = RK_B1; i < RK_DIST; i++)
         v[i] = 0;
     v[0] = (uint8_t)rk_snd_m(n);
     if (n < RK_NKSND) {                             /* a KICK preset: its sixteen (rack_kick_e's order) */
@@ -162,9 +162,15 @@ static void rk_snd_put(track_t *t, uint32_t l, uint32_t n)
 
 /* a user preset's lanes (upreset.c): every lane's values 0..26 but LEVEL (the track's P_LN) as 7-bit fields, one after the
  * other: RK_PACK bytes */
-#define RK_PACKN (RK_LEN - 2u)                      /* 26 a lane: 0..11, 13..26 */
-#define RK_PACK ((NLANE * RK_PACKN * 7u + 7u) / 8u) /* 182 */
+#define RK_PACKN (RK_DIST - 1u)                     /* 26 a lane: 0..11, 13..26 */
+#define RK_PACK0 ((NLANE * RK_PACKN * 7u + 7u) / 8u) /* 182: all there was up to 0.9.208 */
+#define RK_PACK (RK_PACK0 + 10u)                    /* 192: (0.9.209) the lanes' DST and CHO, 14 bits a lane: 10 here, the two */
+                                                    /* lowest of each in the free top bits of the lane's MCHN and TYPE */
 static uint32_t rk_pack_i(uint32_t i) { return i < RK_LEVEL ? i : i + 1u; }
+static uint32_t rk_pack_v(const uint8_t *l, uint32_t i)
+{
+    return l[i] | (!i ? (l[RK_DIST] & 3u) << 5 : i == RK_FTYPE ? (l[RK_CHO] & 3u) << 5 : 0u);
+}
 static void rk_lanes_pack(uint32_t ti, uint8_t *b)
 {
     uint32_t l, i, j, bit = 0;
@@ -172,7 +178,11 @@ static void rk_lanes_pack(uint32_t ti, uint8_t *b)
     for (l = 0; l < NLANE; l++)
         for (i = 0; i < RK_PACKN; i++)
             for (j = 0; j < 7u; j++, bit++)
-                b[bit >> 3] |= (uint8_t)(((rack_lane[ti % NTRK][l][rk_pack_i(i)] >> j) & 1u) << (bit & 7u));
+                b[bit >> 3] |= (uint8_t)(((rk_pack_v(rack_lane[ti % NTRK][l], rk_pack_i(i)) >> j) & 1u) << (bit & 7u));
+    for (l = 0, bit = RK_PACK0 * 8u; l < NLANE; l++)
+        for (j = 0; j < 10u; j++, bit++)
+            b[bit >> 3] |= (uint8_t)((((rack_lane[ti % NTRK][l][RK_DIST] >> 2 | rack_lane[ti % NTRK][l][RK_CHO] >> 2 << 5) >> j) & 1u)
+                                     << (bit & 7u));
 }
 static void rk_lanes_unpack(uint32_t ti, const uint8_t *b)
 {
@@ -182,7 +192,18 @@ static void rk_lanes_unpack(uint32_t ti, const uint8_t *b)
             uint32_t x = 0, k = rk_pack_i(i);
             for (j = 0; j < 7u; j++, bit++)
                 x |= (uint32_t)((b[bit >> 3] >> (bit & 7u)) & 1u) << j;
+            if (!k || k == RK_FTYPE) {
+                rack_lane[ti % NTRK][l][!k ? RK_DIST : RK_CHO] = (uint8_t)(x >> 5);
+                x &= 31u;
+            }
             rack_lane[ti % NTRK][l][k] = !k && x >= RM_COUNT ? 0u : k == RK_FTYPE && x >= VF_NTYPE ? VF_OFF : (uint8_t)x;
         }
+    for (l = 0, bit = RK_PACK0 * 8u; l < NLANE; l++) {
+        uint32_t x = 0;
+        for (j = 0; j < 10u; j++, bit++)
+            x |= (uint32_t)((b[bit >> 3] >> (bit & 7u)) & 1u) << j;
+        rack_lane[ti % NTRK][l][RK_DIST] |= (uint8_t)((x & 31u) << 2);
+        rack_lane[ti % NTRK][l][RK_CHO] |= (uint8_t)(x >> 5 << 2);
+    }
     rk_snd_clear(ti);
 }

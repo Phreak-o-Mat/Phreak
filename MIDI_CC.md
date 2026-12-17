@@ -90,7 +90,8 @@ Each track listens and sends on its own channel (default: track 1–4 on channel
 
 ### RACK: the selected drum track (D1–D8)
 
-CC16–31 and CC40–50 always reach the same values, whichever page is open. The knobs send them too.
+CC16–31 and CC40–50 always reach the same values, whichever page is open. The knobs send them too. CC12, 93, 94 and 91 (DIST,
+CHORUS, DELAY, REVERB) are the selected drum sound's too.
 
 | CC | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|

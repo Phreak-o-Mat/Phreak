@@ -253,8 +253,8 @@ all of the KICK engine: SOUND MCHN FREQ DEPTH P.DEC, MORE RESO PUNCH CHAR RIPPLE
 TRACK DUCK D.REL), **ENV** on a D track is that sound's level envelope (ATK 0–1 s, HOLD 0–2 s, DEC 10 ms–3 s; DEC at
 the top: no decay of its own), FILTER
 (TYPE as STAB's, CUTOFF, RESO, ENV: how far each hit opens it) and MIX (LEVEL, PAN, DLY, REV, per track; the picture
-shows all eight on the panorama and their sends). Black key 1–8 plays D1–D8 and selects it, 9–11 jump (silently) to S1–S3; FX on a D track shows the
-track's DIST, CHO and the drum track's DLY, REV (MIX's); a D track has no LANES or VOICE pages; on D1–D8 PRESETS steps through the machines' sounds, OCT− held + PRESETS through the kits (chapter 6), S1–S3 cannot load RACK,
+shows all eight on the panorama and their sends). Black key 1–8 plays D1–D8 and selects it, 9–11 jump (silently) to S1–S3; FX on a D track is **the selected
+drum sound's alone**: DST, CHO, DLY and REV (DLY and REV are MIX's); a D track has no LANES or VOICE pages; on D1–D8 PRESETS steps through the machines' sounds, OCT− held + PRESETS through the kits (chapter 6), S1–S3 cannot load RACK,
 DRUM or TDRUM (KICK stays); a key played selects its
 lane. **Hold GLO + black key 1–11** to mute / unmute D1–D8 / S1–S3 (latched; the key is lit while
 the track sounds); GLO + C4 clears all mutes. **HOME** shows the eight drums as pads (short name, Dn, a dot
@@ -747,7 +747,7 @@ the right (bright: its own, dim: the pattern's), its own playhead in each row.
 - Turned while playing, the track is at once where it would be since PLAY. SWING, GATE, RATCH, NUDGE and conditions
   apply as ever (1:2 … counts the track's own loops).
 - STEP, DETAIL, EUCLID, the lane tools, live recording and the drum track's parameter locks work in its own length. Locks
-  of DIST, CHO and the LFOs (the whole track's) run on the pattern's steps.
+  of the LFOs (the whole track's) run on the pattern's steps.
 - Saved in the project. Loading a PHRASE puts every drum track back to the pattern's length.
 
 ### SEQ > DETAIL

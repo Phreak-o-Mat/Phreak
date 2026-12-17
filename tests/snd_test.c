@@ -75,7 +75,7 @@ int main(void)
             uint8_t v[RK_NV];
             memset(v, 0xEE, sizeof v);
             rk_snd_values(i, v);
-            for (k = 0; k < RK_LEN; k++)
+            for (k = 0; k < RK_DIST; k++)
                 ok &= k >= RK_LEVEL && k <= RK_REV ? v[k] == 0xEEu : v[k] < 128u;
             for (; k < RK_NV; k++)
                 ok &= v[k] == 0xEEu;                   /* (LENGTH's: not a sound's) */
@@ -181,7 +181,7 @@ int main(void)
         rack_mirror(t); frame();
         memcpy(want, rack_lane[0], sizeof want);
         up_store(4, "MY KIT");
-        ok = up_rec(4)->rsv0[0] == 1u && up_rec(4)->fm6_has == 0u;
+        ok = up_rec(4)->rsv0[0] == 2u && up_rec(4)->fm6_has == 0u;
         {   /* (as it comes back from flash) */
             up_rec_norm(up_rec(4));
         }
@@ -356,6 +356,98 @@ int main(void)
         set_engine_of(&trk[1], ENGI_STAB + 3u);
         check_sn("  KICK's EDIT 3 as before", str_eq(page_desc(&PAGES[p3], 0, &vp)->label, "DYN"));
         song.sel = 0;
+    }
+    {   /* (0.9.209) FX of a D track: DST CHO DLY REV are the lane's */
+        static project_t pj;
+        static int32_t x0[60][2 * CTL], x1[60][2 * CTL];
+        uint32_t j, l, n, p, fxp = 0;
+        int32_t o[2 * CTL];
+        static const uint8_t ID[2] = {P_DIST, P_CHOR};
+        for (i = 0; i < NPAGES; i++) if (PAGES[i].graph == GR_FX && PAGES[i].id[2] == P_E14) fxp = i;
+/* (no noise in it: the same each time) */
+#define RKFX_SET do { song.master_q12 = MASTER_FULL; rack_lane[0][4][0] = rack_lane[0][1][0] = RM_KICK2; rack_mirror(t); } while (0)
+#define RKFX_HIT(buf, ln) do { trk_note_on(t, DRUM_LANE_NOTE[ln], 100); for (j = 0; j < 60u; j++) { memset(o, 0, sizeof o); mix_block(o, CTL); \
+        memcpy((buf)[j], o, sizeof o); } } while (0)
+        for (p = 0, ok = 1; p < 2u; p++) {                 /* lane 1's send at full: lane 4's hit as without, lane 1's not */
+            static int32_t a0[4][NELEM(sn_buf)];
+            uint32_t q, cho[4] = {0}, nn = 0;
+            for (q = 0; q < 4u; q++) {
+                fresh_sn(); memset(sn_buf, 0, sizeof sn_buf); memset(rk_dst, 0, sizeof rk_dst); memset(rk_cho, 0, sizeof rk_cho);
+                rack_lane[0][4][0] = rack_lane[0][1][0] = RM_808;   /* (no noise in it: the same each time) */
+                if (q & 2u) rack_lane[0][1][p ? RK_CHO : RK_DIST] = 127;
+                rack_mirror(t);
+                nn = ring_sn(q & 1u ? 1u : 4u, 100, 40);
+                for (i = 0; i < CTL; i++) cho[q] |= (uint32_t)rk_cho[0][i];
+                for (i = 0; i < nn; i++) a0[q][i] = sn_buf[i];
+            }
+            ok &= nn && !memcmp(a0[0], a0[2], nn * 4u) && (p ? cho[3] && !cho[2] && !cho[1] : memcmp(a0[1], a0[3], nn * 4u) != 0);
+        }
+        check_sn("FX: DST and CHO of one drum sound: the others stay as they are, to the bit", ok);
+        fresh_sn(); ui.page = (uint8_t)fxp; ui.home = 0; ui.lane = 2; frames(48);
+        turn(EN_K1, 5); turn(EN_K2, 7); frames(48);
+        ok = rack_lane[0][2][RK_DIST] == 5u && rack_lane[0][2][RK_CHO] == 7u;
+        ui.lane = 5; frames(48);
+        ok &= !t->p[P_DIST] && !t->p[P_CHOR]; turn(EN_K1, 9); frames(48);
+        for (l = 0; l < NLANE; l++) ok &= rack_lane[0][l][RK_DIST] == (l == 2u ? 5u : l == 5u ? 9u : 0u);
+        ui.lane = 2; frames(48); ok &= t->p[P_DIST] == 5 && t->p[P_CHOR] == 7;
+        for (i = 0; i < NPAGES; i++) if (PAGES[i].graph == GR_RKENV) ui.page = (uint8_t)i;   /* (the other window) */
+        frames(48); turn(EN_K1, 3); frames(48); ok &= rk_bank == 1u && rack_lane[0][2][RK_DIST] == 5u && rack_lane[0][2][RK_CHO] == 7u && rack_lane[0][2][RK_ATK] == 3u;
+        check_sn("FX: the knobs are the selected sound's, whatever page was open", ok);
+        fresh_sn(); ui.lane = 3; frames(48);
+        midi_cc_map(t, 12, 64); midi_cc_map(t, 93, 127); midi_cc_map(t, 94, 100); midi_cc_map(t, 91, 50); frames(48);
+        ok = rack_lane[0][3][RK_DIST] == 64u && rack_lane[0][3][RK_CHO] == 127u && rack_lane[0][3][RK_DLY] == 100u && rack_lane[0][3][RK_REV] == 50u;
+        midi_cc_map(t, 94, 0); frames(48); ok &= !rack_lane[0][3][RK_DLY] && !t->p[P_DLY] && !t->p[P_REV];
+        for (l = 0; l < NLANE; l++) ok &= l == 3u || !(rack_lane[0][l][RK_DIST] | rack_lane[0][l][RK_CHO] | rack_lane[0][l][RK_DLY] | rack_lane[0][l][RK_REV]);
+        check_sn("FX: CC 12 93 94 91 are the selected sound's", ok);
+        fresh_sn(); motion_reset(t); grid_hit(t, 0, 1, 1); ok = !llk_put(t, 1, 0, RK_DIST, 90) && !llk_put(t, 1, 0, RK_CHO, 44);
+        motion.on |= 1u; rk_armed[0] = 1; rk_lock_take(0, 1); rk_armed[0] = 0;
+        { uint8_t b[RK_NV]; const uint8_t *e = rk_eff(0, 1, b); ok &= e[RK_DIST] == 90u && e[RK_CHO] == 44u && !rack_lane[0][1][RK_DIST]; }
+        ok &= motion_set_lock(t, 0, P_DIST, 5) == 1;
+        check_sn("FX: DST and CHO lock per sound and step", ok); motion_reset(t);
+        {   /* LFO / matrix into DIST: over every lane's own */
+            fresh_sn(); RKFX_SET; t->p[P_M1SRC] = MS_MODW; t->p[P_M1DST] = MD_DIST; t->p[P_M1AMT] = 63; t->mw = 127;
+            RKFX_HIT(x1, 4u); ok = memcmp(x0, x1, sizeof x0) != 0 && !t->p[P_DIST];
+            check_sn("FX: the matrix into DST still moves the whole kit's", ok);
+        }
+        for (n = 0, ok = 1; n < 50u; n++) {              /* stored: a user kit, a project */
+            uint8_t was[NLANE][RK_NV];
+            static up_rec_t r;
+            uint8_t b[RK_PACK];
+            fresh_sn();
+            for (l = 0; l < NLANE; l++) for (i = 0; i < RK_NV; i++) if (i != RK_LEVEL && i != RK_FTYPE) rack_lane[0][l][i] = (uint8_t)(i ? rand() & 127 : rand() % RM_COUNT);
+            for (l = 0; l < NLANE; l++) rack_lane[0][l][RK_FTYPE] = (uint8_t)(rand() % VF_NTYPE), rack_lane[0][l][RK_LEN] = (uint8_t)(1 + rand() % 60);
+            rack_mirror(t); memcpy(was, rack_lane[0], sizeof was);
+            rk_lanes_pack(0, b); memset(&r, 0, sizeof r); r.engine = ENGI_RACK; up_lanes_put(&r, b); memset(b, 0, sizeof b);
+            memset(rack_lane[0], 0, sizeof rack_lane[0]); ok &= up_lanes(&r, b) == 2; rk_lanes_unpack(0, b);
+            for (l = 0; l < NLANE; l++) ok &= !memcmp(was[l], rack_lane[0][l], RK_LEN);
+            r.rsv0[0] = 1; for (l = 0; l < NLANE; l++) was[l][RK_DIST] &= 3u, was[l][RK_CHO] &= 3u;   /* (an old one has no such bits) */
+            ok &= up_lanes(&r, b) == 1; rk_lanes_unpack(0, b);
+            for (l = 0; l < NLANE; l++) ok &= !memcmp(was[l], rack_lane[0][l], RK_LEN);
+        }
+        check_sn("FX: in a user kit, exactly; one of the older format reads as before", ok);
+        {
+            uint8_t was[NLANE][RK_NV];
+            uint8_t *q = proj_wire.raw, *e;
+            uint32_t sz, len, k2, m;
+            fresh_sn();
+            for (l = 0; l < NLANE; l++) { rack_lane[0][l][RK_DIST] = (uint8_t)(l * 9u); rack_lane[0][l][RK_CHO] = (uint8_t)(100u - l); rack_lane[0][l][RK_DLY] = (uint8_t)(l * 3u);
+                                          rack_lane[0][l][RK_LEN] = (uint8_t)(l + 3u); rack_lane[0][l][RK_MISS] = (uint8_t)(l + 40u); }
+            rack_mirror(t); memcpy(was, rack_lane[0], sizeof was);
+            project_capture(&proj_scratch); n = proj_pack(q, sizeof proj_wire, &proj_scratch);
+            ok = n && proj_import(&pj, q, (int)n) && !memcmp(pj.rack[0], was, sizeof was);
+            /* the same as 0.9.208 wrote it: 32 values a lane (no CHO), DST 33 CHO 44 of the whole kit, a DLY of the track */
+            for (e = q + 16; e[0] != PB_RACK; e += 4u + pr_u16(e + 2)) ;
+            len = pr_u16(e + 2); sz = (uint32_t)(q + n - (e + 4 + len));
+            { uint8_t *d = e + 6, *src = e + 6; for (k2 = 0; k2 < NTRK; k2++) { *d++ = *src++; for (l = 0; l < NLANE; l++) for (m = 0; m < RK_NV; m++, src++) if (m != RK_CHO) *d++ = m == RK_DIST ? 0u : *src; }
+              memmove(d, src, sz); e[5] = 32; m = (uint32_t)(src - d); len -= m; e[2] = (uint8_t)len; e[3] = (uint8_t)(len >> 8); n -= m; q[8] = (uint8_t)n; q[9] = (uint8_t)(n >> 8); }
+            for (e = q + 16; e[0] != PB_TRACK; e += 4u + pr_u16(e + 2)) ;
+            for (k2 = 0; k2 < (pr_u16(e + 2) - 2u) / 3u; k2++) { uint8_t *r = e + 6 + 3u * k2; uint32_t id = param_of_id(r[0]); if (id == P_DIST) r[1] = 33; if (id == P_CHOR) r[1] = 44; if (id == P_DLY) r[1] = 10; }
+            ok &= proj_import(&pj, q, (int)n);
+            for (l = 0; l < NLANE; l++) ok &= pj.rack[0][l][RK_DIST] == 33u && pj.rack[0][l][RK_CHO] == 44u && pj.rack[0][l][RK_DLY] == (l * 3u > 10u ? l * 3u : 10u) &&
+                                              pj.rack[0][l][RK_LEN] == l + 3u && pj.rack[0][l][RK_MISS] == l + 40u && pj.rack[0][l][RK_ADEC] == 127u;
+            ok &= !pj.t[0].p[P_DLY];
+            check_sn("FX: in a project, exactly; one of 0.9.208: the whole kit's DST CHO on every sound, its LENGTHs kept", ok);
+        }
     }
     {   /* ACID (eng_acid.c): every preset, then knobs at random over the keyboard and velocities: sounds, stays bounded, ends */
         int32_t o[2 * CTL], pk;

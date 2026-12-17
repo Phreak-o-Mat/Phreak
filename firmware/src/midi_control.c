@@ -271,6 +271,13 @@ static int midi_cc_rack(track_t *t, uint32_t i, uint32_t value)   /* i: the lane
     v = d->min + ((int32_t)value * (d->max - d->min) + 63) / 127;
     if (d->names == N_RACK_M)                           /* (the machines as the knob steps them, and as mcc_scale_out sends) */
         v = RM_ORDER[v];
+    if (i == RK_DIST || i == RK_CHO) {                  /* (FX's two: on the track's knobs in either window) */
+        if (t->p[i == RK_DIST ? P_DIST : P_CHOR] != v) {
+            t->p[i == RK_DIST ? P_DIST : P_CHOR] = (int16_t)v;
+            rk_lock_rec(t, i, v);
+        }
+        return 1;
+    }
     if (i >> 4 == rk_bank) {                            /* on the knobs now: as a knob (rack_ui_sync takes it) */
         if (t->p[P_E0 + (i & 15u)] != v) {
             t->p[P_E0 + (i & 15u)] = (int16_t)v;
@@ -293,6 +300,8 @@ static void midi_cc_set(track_t *t, uint32_t id, uint32_t value)
     const param_desc_t *d = param_desc_of(eng_idx(t->eng_req), id);
     int32_t v = d->min + ((int32_t)value * (d->max - d->min) + 63) / 127;
     if (id >= P_E0 && id <= P_E15 && midi_cc_rack(t, id - P_E0, value))   /* (a learned CC too) */
+        return;
+    if (id >= P_DIST && id <= P_REV && midi_cc_rack(t, RK_FX_I(id), value))   /* (a D track's DST CHO DLY REV: its lane's) */
         return;
     if (d->max <= d->min || t->p[id] == v)
         return;
@@ -347,7 +356,7 @@ static void __attribute__((noinline)) midi_cc_map(track_t *t, uint32_t cc, uint3
     uint32_t i, id = 0xFFFFu, e;
     if (midi_learned(cc, value))                /* (a learned CC is the user's: not the map's) */
         return;
-    if (cc >= MCC_RK1 && cc < MCC_RK1 + RK_LEN - RK_B1) {
+    if (cc >= MCC_RK1 && cc < MCC_RK1 + RK_DIST - RK_B1) {
         (void)midi_cc_rack(t, cc - MCC_RK1 + RK_B1, value);
         return;
     }

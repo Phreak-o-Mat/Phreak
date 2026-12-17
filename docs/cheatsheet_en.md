@@ -27,7 +27,7 @@ M-VAVE FM-1 · English · printable version: [cheatsheet_en.pdf](cheatsheet_en.p
 | EDIT | SOUND (MCHN TUNE DECAY TONE) · MORE (KICK: 2, 3) · FILTER · MIX |
 | ENV | ATK · HOLD · DEC of this sound |
 | SEQ | STEP · LENGTH · DETAIL · AUTOMATION |
-| FX | DIST, CHO (all drums) · DLY, REV (this track) |
+| FX | DIST, CHO, DLY, REV of this track |
 
 Black keys 1–8 play and select D1–D8, 9–11 jump to S1–S3. On SEQ they pick the track, 9 ACC, 10 / 11 page.
 

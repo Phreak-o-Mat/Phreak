@@ -177,8 +177,8 @@ int main(void)
         check_ll("a hit taken away takes its locks along; UNDO brings both", ok);
         for (i = 0; i < NPAGES; i++) if (lock_page_ok(i) && (PAGES[i].id[0] == P_DIST || PAGES[i].id[1] == P_DIST)) ui.plk_src = (uint8_t)(i + 1u);
         for (k = 0; k < 4u && lock_id(k) != P_DIST; k++) ;
-        ok = k < 4u && rk_lock_idx(k) == -1; lock_turn(k, 5, 1u << 4);
-        check_ll("FX' DIST stays the track's lock", ok && motion_count(t) == 1u);
+        ok = k < 4u && rk_lock_idx(k) == RK_DIST; held = llk_count(t); lock_turn(k, 5, 1u << 4);
+        check_ll("FX' DST: the drum sound's lock (0.9.209), not the track's", ok && !motion_count(t) && llk_count(t) == held + 1u);
     }
     {   /* the sequence's tools */
         fresh_ll(); lane_sel(3);

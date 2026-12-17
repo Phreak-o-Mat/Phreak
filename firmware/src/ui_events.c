@@ -62,7 +62,7 @@ static int ev_id_ok(const track_t *t, uint32_t id)
         return 1;
     if (id >= P_COUNT || !motion_param(id))
         return 0;
-    if (rack_track(t) && id >= P_E0 && id <= P_E15)     /* (Phreak 2: a lane's: locked on the grid, EVK_LLK) */
+    if (rack_track(t) && RK_PID(id))     /* (Phreak 2: a lane's: locked on the grid, EVK_LLK) */
         return 0;
     if (id >= P_LN0 && id <= P_LN7)
         return drum_track(t);

@@ -285,7 +285,7 @@ static int motion_put(track_t *t, uint32_t step, uint32_t id, int16_t value, uin
     uint32_t k = trk_index(t), i, f;
     const param_desc_t *d;
     if (k >= NTRK || step >= NSTEP || !motion_param(id)) return 1;
-    if (rack_track(t) && id >= P_E0 && id <= P_E15) return 1;   /* (Phreak 2: a lane's value: its own lock, llk_put) */
+    if (rack_track(t) && RK_PID(id)) return 1;   /* (Phreak 2: a lane's value: its own lock, llk_put) */
     d = param_desc_of(eng_idx(t->eng_req), id);
     if (value < d->min || value > d->max || value < -64 || value > 127) return 1;
     value = (int16_t)param_fit(d, value);                    /* (a retired KIT: the kit it plays) */
@@ -339,8 +339,8 @@ static int motion_capture(track_t *t, uint32_t id, int16_t value)
 {
     uint32_t k = trk_index(t), idx, len, period, f;
     if (!motion_param(id)) return 0;
-    if (rack_track(t) && id >= P_E0 && id <= P_E15) {       /* (Phreak 2) a lane's value: recorded as its hits' locks */
-        rk_lock_rec(t, RK_WIN(id - P_E0), value);
+    if (rack_track(t) && RK_PID(id)) {                      /* (Phreak 2) a lane's value: recorded as its hits' locks */
+        rk_lock_rec(t, id < P_E0 ? RK_FX_I(id) : RK_WIN(id - P_E0), value);
         return 0;
     }
     if (!rec_on(t) || t != TSEL) {

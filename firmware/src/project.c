@@ -24,7 +24,7 @@
  *   PB_FM6 + k    the track's FM6 patch, packed (FM6_PACKED bytes)
  *   PB_RACK       (Phreak, 0.9.166) RACK's lanes: u8 lanes, u8 values a lane, then a track: u8 the lane its knobs show,
  *                the lanes' values (eng_rack.c rack_lane; its last four the lane's LEN DIV SHIFT CHANCE, 0 as older
- *                projects hold: the track's); a project without it: every track the first kit
+ *                projects hold: the track's; 32 values up to 0.9.208: 28 (CHO) missing, the four after it one lower); a project without it: every track the first kit
  *   PB_LLOCK     (Phreak 2, 0.9.188) RACK's lane locks: u8 a record's size (3), u8 reserved, then (u16 key, u8 value) a
  *                record (core.h LLK_KEY). An older firmware skips the block
  * No checksum of its own: storage.c keeps a CRC over the whole object, the editor's backup its own. */
@@ -38,6 +38,10 @@ enum { PB_NAME = 1, PB_SONG = 2, PB_MIDI = 3, PB_CGEN = 4, PB_RACK = 5, PB_LLOCK
        PB_FM6 = 64 };
 #if !FELUCCA_STAB
 #define RK_NV 16u                       /* (Phreak 2: eng_rack.c's, its FILTER and MIX values too) */
+#define RK_JN(nv, j) (j)
+#define RK_PID(p) 0
+#else
+#define RK_JN(nv, j) ((nv) <= 32u && (j) >= 28u ? (j) + 1u : (j))   /* (a value's place now) */
 #endif
 typedef struct {                               /* one track */
     int16_t p[P_COUNT];
@@ -265,6 +269,9 @@ static uint32_t pr_u16(const uint8_t *b) { return b[0] | (uint32_t)b[1] << 8; }
 static uint32_t pr_u32(const uint8_t *b) { return pr_u16(b) | pr_u16(b + 2) << 16; }
 static int proj_import(project_t *q, const void *buf, int n)
 {
+#if FELUCCA_STAB
+    uint32_t rk_old = 0;                                /* RACK lanes of 32 values */
+#endif
     const uint8_t *b = buf;
     uint32_t size, nb, pos = 16u, k, i, j, t;
     if (n < 16 || pr_u32(b) != PROJ_MAGIC || pr_u16(b + 4) != PROJ_VERSION)
@@ -323,7 +330,12 @@ static int proj_import(project_t *q, const void *buf, int n)
                 q->rack_sel[t] = r[0] % NLANE;
                 for (i = 0; i < nl && i < NLANE; i++)
                     for (j = 0; j < nv && j < RK_NV; j++)
-                        q->rack[t][i][j] = r[1u + i * nv + j] & 127u;
+                        q->rack[t][i][RK_JN(nv, j)] = r[1u + i * nv + j] & 127u;
+#if FELUCCA_STAB
+                for (i = 0; i < NLANE && nv <= 32u; i++)
+                    q->rack[t][i][RK_CHO] = 0;
+                rk_old = nv > 16u && nv <= 32u;
+#endif
             }
         } else if (type == PB_MIDI) {
             for (t = 0; t < NTRK && t < len; t++)
@@ -398,9 +410,14 @@ static int proj_import(project_t *q, const void *buf, int n)
             }
         }                                               /* (another type: a newer firmware's, skipped) */
     }
-    for (i = j = 0; i < q->motion.count; i++) {         /* (Phreak 2: up to 0.9.187 a RACK's E1..E16 records moved whichever */
+#if FELUCCA_STAB
+    for (t = 0; t < NTRK && rk_old; t++)                /* (up to 0.9.208 FX's DST and CHO were the whole kit's) */
+        if (q->t[t].engine == ENGI_RACK)
+            rk_fx_spread(q->t[t].p, q->rack[t]);
+#endif
+    for (i = j = 0; i < q->motion.count; i++) {         /* (Phreak 2: up to 0.9.187 a RACK's E1..E16 (0.9.208: FX) moved whichever */
         uint32_t p = MOTION_ID(&q->motion.event[i]);    /* lane was shown, and its sound with it: dropped) */
-        if (q->t[(q->motion.event[i].place >> 6) % NTRK].engine != ENGI_RACK || p < P_E0 || p > P_E15)
+        if (q->t[(q->motion.event[i].place >> 6) % NTRK].engine != ENGI_RACK || !RK_PID(p))
             q->motion.event[j++] = q->motion.event[i];
     }
     for (q->motion.count = (uint8_t)j; j < MOTION_MAX; j++)

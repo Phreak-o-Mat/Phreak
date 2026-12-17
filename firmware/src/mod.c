@@ -282,6 +282,17 @@ static uint32_t lfo_dst(const track_t *t, uint32_t n)
     return d;
 }
 
+/* (Phreak 2) what the matrix adds to parameter id of a part while it renders (between mod_begin and mod_end) */
+static __attribute__((noinline)) int32_t mod_added(const track_t *t, uint32_t id)
+{
+    const modw_t *mw = &MOD(t);
+    uint32_t j;
+    for (j = 0; mw->on && j < mw->nk; j++)
+        if (mw->kid[j] == id)
+            return t->p[id] - mw->keep[j];
+    return 0;
+}
+
 /* before a part's block (fx.c mix_part): the per-track offsets, the per-block destinations into t->p.
  * 0 = no slot active (then nothing changed) */
 static __attribute__((noinline)) int mod_begin(track_t *t)
