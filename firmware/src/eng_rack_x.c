@@ -16,7 +16,7 @@
  *                                         how long they ring) and the wires' noise (SNAP)
  *   INDUS  BODY CLANK N.LEN C.ATK DIRT    an industrial snare: a hard thud, a struck steel beam (CLANK: three modes of a
  *                                         bar, each a beating pair; C.ATK its attack, 0 a hard strike .. 0.8 s; DECAY how
- *                                         long it rings, up to 4 s), noise held open for 2/3 of N.LEN (30 ms .. 2 s; 0:
+ *                                         long it rings, up to 4 s), noise held open for 2/3 of N.LEN (20 .. 600 ms; 0:
  *                                         none) then cut, all of it clipped hard (DIRT)
  * DECAY at 127: a drone, the hit holds (MORPH, FM BD) till the lane's next hit or its ENV ends it.
  * Voice: s[0] the level (Q24: rack_amp ends the voice by it), s[1] and s[2] two more envelopes (Q24), s[3] the noise,
@@ -386,7 +386,7 @@ static __attribute__((noinline)) void rx_indus(voice_t *v, const uint8_t *l, int
     /* the beam: three modes of a free bar (1, 2.756, 5.404), each a pair a hair apart that beat; DECAY how long it rings */
     static const uint16_t BR[6] = {256, 257, 706, 708, 1383, 1387};   /* x256 */
     int32_t a0, a1, p0, b0, b1, e20, e21, e30, e31, n0, n1, i, j, p = rx_pitch(v, l, st, m, 50);
-    int32_t nlen = rx_ms(l[5], 30, 2000), body = l[3] * 258, clank = l[4] * 200, dirt = 1 + l[7] / 16;
+    int32_t nlen = rx_ms(l[5], 20, 600), body = l[3] * 258, clank = l[4] * 200, dirt = 1 + l[7] / 16;
     uint32_t atk = (uint32_t)rx_ms(l[6], 0, 800) * 44u;   /* C.ATK: 0 a hard strike, up to 0.8 s to swell */
     int32_t y = v->s[5];
     uint32_t t = (uint32_t)v->s[7], ph = v->ph[0], inc, binc, bi[6];

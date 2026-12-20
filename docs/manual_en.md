@@ -561,7 +561,7 @@ METAL, BELL, CONGA, CLAVE, STRNG. Phreak 2 adds ten, their TUNE goes ±24 semito
 | MORPH | a kick whose wave morphs: sine, triangle, saw, square; W.ENV gives the attack more of it | SWEEP, P.DEC, WAVE, W.ENV, CLICK |
 | FM BD | a two-operator FM kick, RATIO 1/2, 1, 3/2, 2, 3 | SWEEP, P.DEC, RATIO, FM, F.DEC |
 | M SNR | a metallic snare: two skins, four uneven squares (COLOR their pitch, RING how long they ring), noise | BODY, METAL, COLOR, RING, SNAP |
-| INDUS | an industrial snare: a hard thud, a struck steel beam (CLANK; C.ATK its attack, 0 hard up to 0.8 s; DECAY its ring, up to 4 s), noise (N.LEN 30 ms to 2 s, all the way left: off), clipped hard | BODY, CLANK, N.LEN, C.ATK, DIRT |
+| INDUS | an industrial snare: a hard thud, a struck steel beam (CLANK; C.ATK its attack, 0 hard up to 0.8 s; DECAY its ring, up to 4 s), noise (N.LEN 20 to 600 ms, all the way left: off), clipped hard | BODY, CLANK, N.LEN, C.ATK, DIRT |
 
 At most four STRNG strings ring at once; a fifth takes the oldest one's place. MORPH and FM BD with DECAY all the way
 right become a **drone**: the tone holds till the lane's next hit or till its envelope (ENV) ends it.

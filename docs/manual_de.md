@@ -573,7 +573,7 @@ CRUSH), dann RIM, METAL, BELL, CONGA, CLAVE, STRNG. Phreak 2 hat zehn weitere, T
 | MORPH | Kick, deren Welle morpht: Sinus, Dreieck, Säge, Rechteck; W.ENV gibt dem Attack mehr davon | SWEEP, P.DEC, WAVE, W.ENV, CLICK |
 | FM BD | FM-Kick aus zwei Operatoren, RATIO 1/2, 1, 3/2, 2, 3 | SWEEP, P.DEC, RATIO, FM, F.DEC |
 | M SNR | metallische Snare: zwei Felle, vier schräge Rechtecke (COLOR ihre Höhe, RING ihr Nachklingen), Rauschen | BODY, METAL, COLOR, RING, SNAP |
-| INDUS | Industrial-Snare: harter Schlag, angeschlagener Stahlträger (CLANK; C.ATK sein Attack, 0 hart bis 0,8 s; DECAY sein Ausklang bis 4 s), Rauschen (N.LEN 30 ms bis 2 s, ganz links aus), hart geclippt | BODY, CLANK, N.LEN, C.ATK, DIRT |
+| INDUS | Industrial-Snare: harter Schlag, angeschlagener Stahlträger (CLANK; C.ATK sein Attack, 0 hart bis 0,8 s; DECAY sein Ausklang bis 4 s), Rauschen (N.LEN 20 bis 600 ms, ganz links aus), hart geclippt | BODY, CLANK, N.LEN, C.ATK, DIRT |
 
 Von STRNG klingen höchstens vier Saiten zugleich; eine fünfte löst die älteste ab. MORPH und FM BD mit DECAY ganz rechts
 werden zum **Drone**: der Ton hält bis zum nächsten Schlag der Spur oder bis ihre Hüllkurve (ENV) ihn beendet.

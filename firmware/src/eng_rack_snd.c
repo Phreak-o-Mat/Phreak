@@ -74,11 +74,11 @@ static const rk_snd_t RK_SND[] = {                  /* (KICK's, in front of thes
     S_(RM_MSNR, "TRASH",         66, 70, 40, 100, 110, 60, 127),
     S_(RM_MSNR, "RIM METAL",     70, 44, 100, 70, 70, 24, 30),
     /*                         TUNE DEC BODY CLANK N.LEN C.ATK DIRT */
-    S_(RM_INDUS, "FACTORY",      64, 96, 90, 90, 80, 0, 60),
-    S_(RM_INDUS, "GATED",        60, 90, 70, 50, 110, 0, 40),
+    S_(RM_INDUS, "FACTORY",      64, 96, 90, 90, 0, 0, 60),
+    S_(RM_INDUS, "GATED",        60, 90, 70, 50, 90, 0, 40),
     S_(RM_INDUS, "HAMMER",       56, 110, 110, 127, 0, 0, 80),
-    S_(RM_INDUS, "RUST",         66, 84, 60, 80, 90, 0, 70),
-    S_(RM_INDUS, "PISTON",       72, 56, 100, 60, 30, 0, 100),
+    S_(RM_INDUS, "RUST",         66, 84, 60, 80, 50, 0, 70),
+    S_(RM_INDUS, "PISTON",       72, 56, 100, 60, 40, 0, 100),
     S_(RM_INDUS, "SWELL",        58, 110, 60, 110, 0, 70, 60),
     /* Felucca's drums:        TUNE DEC TONE extra DRIVE ACC */
     S_(RM_CLAP, "CLAP",          64, 64, 64, 64, 0, 100, 0),
