@@ -43,7 +43,7 @@ Short on time? Read the [Quick start](quickstart_en.md) and keep the [cheat shee
 | Feature | Where | In short |
 |---|---|---|
 | **Eleven tracks** | ALGORITHM | Eight drum tracks (D1–D8) and three synth tracks (S1–S3) |
-| **RACK**, the drum rack | D1–D8 | 19 machines, 88 sounds, five dry kits and your own; filter, envelope and mix per drum track |
+| **RACK**, the drum rack | D1–D8 | 23 machines, 112 sounds, five dry kits and your own; filter, envelope and mix per drum track |
 | **LENGTH** and **locks** per drum track | SEQ | A length, clock division, shift and chance of its own; parameter locks on every page |
 | **STAB** engine | EDIT | Phase modulation, wavefolder, ring modulation, drive and a resonant filter with its own envelope: stabs and dub chords |
 | **CMPLX** engine | EDIT | A raw complex oscillator (three oscillators, fold, ring) with an optional filter |
@@ -547,8 +547,8 @@ RACK (RACK KIT), then STAB, CMPLX and ANALOG.
 
 **Machines:** KICK (KICK's resonator kick), KICK2 (a modern sine kick with pitch sweep, click and drive), 808, SNARE,
 CLAP, TOM, HAT C, HAT O, CYM, BELL, RIM, CONGA, CLAVE. MCHN and the sound browser show them by kind: what makes a kick
-(KICK, KICK2, KICK3, 808, TOM, FOLD), then SNARE, SNAR2, CLAP, then hats and noise (HAT C, HAT O, CYM, CRUSH), then RIM,
-METAL, BELL, CONGA, CLAVE, STRNG. Phreak 2 adds six, their TUNE goes ±24 semitones:
+(KICK, KICK2, KICK3, MORPH, FM BD, 808, TOM, FOLD), then SNARE, SNAR2, M SNR, INDUS, CLAP, then hats and noise (HAT C, HAT O, CYM, CRUSH), then RIM,
+METAL, BELL, CONGA, CLAVE, STRNG. Phreak 2 adds ten, their TUNE goes ±24 semitones:
 
 | Machine | What | Knobs after TUNE and DECAY |
 |---|---|---|
@@ -558,8 +558,13 @@ METAL, BELL, CONGA, CLAVE, STRNG. Phreak 2 adds six, their TUNE goes ±24 semito
 | STRNG | a plucked string (Karplus-Strong), in tune | TONE, PICK, BEND, BUZZ, DRIVE |
 | CRUSH | noise or a square, coarsely sampled | RATE, BITS, SWEEP, TONAL, CUT |
 | FOLD | a folded sine: bongos, growls, lasers | FOLD, F.DEC, SYMM, SWEEP, DRIVE |
+| MORPH | a kick whose wave morphs: sine, triangle, saw, square; W.ENV gives the attack more of it | SWEEP, P.DEC, WAVE, W.ENV, CLICK |
+| FM BD | a two-operator FM kick, RATIO 1/2, 1, 3/2, 2, 3 | SWEEP, P.DEC, RATIO, FM, F.DEC |
+| M SNR | a metallic snare: two skins, four uneven squares (COLOR their pitch, RING how long they ring), noise | BODY, METAL, COLOR, RING, SNAP |
+| INDUS | an industrial snare: a hard thud, a struck steel beam (CLANK; C.ATK its attack, 0 hard up to 0.8 s; DECAY its ring, up to 4 s), noise (N.LEN 30 ms to 2 s, all the way left: off), clipped hard | BODY, CLANK, N.LEN, C.ATK, DIRT |
 
-At most four STRNG strings ring at once; a fifth takes the oldest one's place.
+At most four STRNG strings ring at once; a fifth takes the oldest one's place. MORPH and FM BD with DECAY all the way
+right become a **drone**: the tone holds till the lane's next hit or till its envelope (ENV) ends it.
 
 **Which lane the knobs show:** the selected lane, as on the grid (black keys 1–8 in SEQ TOOLS or on the grid). Playing a
 key on a RACK track selects its lane. Knobs, MIDI CC and the editor always move that lane.

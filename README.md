@@ -13,7 +13,7 @@ own on top. Phreak is in **beta** (v0.9.x): back up your projects before an upda
 ## What it does
 
 - **Eleven tracks:** eight drum tracks (D1–D8) and three synth tracks (S1–S3), 12 voices
-- **DRUM RACK:** 19 machines (kicks, 808, snares, hats, cymbal, metal, plucked string, noise, folded sine …), 88 sounds,
+- **DRUM RACK:** 23 machines (kicks, morphing and FM kicks, metallic and industrial snares, 808, snares, hats, cymbal, metal, plucked string, noise, folded sine …), 112 sounds,
   five dry kits and your own. Every drum track has its own filter, envelope, level, pan, delay and reverb send
 - **Polymeter and locks:** every drum track has its own length, clock division, shift and chance, and its own parameter
   locks on every page

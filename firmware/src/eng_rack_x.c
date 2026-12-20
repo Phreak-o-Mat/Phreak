@@ -9,6 +9,16 @@
  *   STRNG  TONE PICK BEND BUZZ DRIVE      a plucked string (Karplus-Strong): TONE how bright it stays, PICK how hard it is struck
  *   CRUSH  RATE BITS SWEEP TONAL CUT      noise (TONAL: a square) held at RATE, cut to a few BITS; the rate falls by SWEEP
  *   FOLD   FOLD F.DEC SYMM SWEEP DRIVE    a sine folded back on itself; the folding falls in F.DEC
+ *   MORPH  SWEEP P.DEC WAVE W.ENV CLICK   a kick whose wave morphs sine > triangle > saw > square (WAVE), W.ENV more of it
+ *                                         while the pitch falls: an edgy attack on a round body (0.9.213)
+ *   FM BD  SWEEP P.DEC RATIO FM F.DEC     a two-operator FM kick: RATIO 1/2 1 3/2 2 3, its index FM falls in F.DEC
+ *   M SNR  BODY METAL COLOR RING SNAP     a metallic snare: two tuned skins, four uneven squares (COLOR their pitch, RING
+ *                                         how long they ring) and the wires' noise (SNAP)
+ *   INDUS  BODY CLANK N.LEN C.ATK DIRT    an industrial snare: a hard thud, a struck steel beam (CLANK: three modes of a
+ *                                         bar, each a beating pair; C.ATK its attack, 0 a hard strike .. 0.8 s; DECAY how
+ *                                         long it rings, up to 4 s), noise held open for 2/3 of N.LEN (30 ms .. 2 s; 0:
+ *                                         none) then cut, all of it clipped hard (DIRT)
+ * DECAY at 127: a drone, the hit holds (MORPH, FM BD) till the lane's next hit or its ENV ends it.
  * Voice: s[0] the level (Q24: rack_amp ends the voice by it), s[1] and s[2] two more envelopes (Q24), s[3] the noise,
  * s[4] .. s[7] the machine's; ph[0], ph[1] its phases (ph[2]: the lane and the machine). */
 #define RX_STR_N 4u                                   /* strings that can ring at once, over every lane */
@@ -241,6 +251,184 @@ static __attribute__((noinline)) void rx_fold(voice_t *v, const uint8_t *l, int3
     v->ph[0] = ph;
 }
 
+/* (0.9.213) the kick's pitch envelope and level, shared by MORPH and FM BD: *pe0/pe1 the sweep's envelope (Q24) */
+static inline void rx_bd_env(voice_t *v, const uint8_t *l, int32_t *a0, int32_t *a1, int32_t *pe0, int32_t *pe1)
+{
+    *a0 = l[2] >= 127 ? v->s[0] : rx_env(&v->s[0], rx_ms(l[2], 40, 2000));   /* DECAY 127: the drone */
+    *a1 = v->s[0];
+    *pe0 = rx_env(&v->s[1], rx_ms(l[4], 4, 220));
+    *pe1 = v->s[1];
+}
+static inline uint32_t rx_bd_inc(int32_t p, int32_t d, int32_t e) { return rx_inc(p + ((d * (e >> 12)) >> 12)); }
+static inline int32_t rx_blep(uint32_t ph, uint32_t inc)   /* polyBLEP at a wrap (Q15, ph and inc as phases) */
+{
+    uint32_t dt = inc >> 16, t = ph >> 16;
+    int32_t x;
+    if (!dt)
+        return 0;
+    if (t < dt) {
+        x = (int32_t)((t << 15) / dt);                /* 0..1 (Q15) */
+        return x + x - ((x * x) >> 15) - 32768;
+    }
+    if (t > 65535u - dt) {
+        x = (int32_t)(((t - 65536u) << 15) / dt);     /* -1..0 */
+        return ((x * x) >> 15) + x + x + 32768;
+    }
+    return 0;
+}
+static __attribute__((noinline)) void rx_morph(voice_t *v, const uint8_t *l, int32_t st, int32_t *out, uint32_t n,
+                                               const vmod_t *m)
+{
+    int32_t a0, a1, e0, e1, i, p = rx_pitch(v, l, st, m, 29), d = (int32_t)l[3] * l[3] * 864 / 16129;   /* SWEEP: up to 4.5 oct */
+    int32_t c0 = rx_env(&v->s[2], 6), c1 = v->s[2], ck = l[7] * 180, lp = v->s[5];
+    rx_bd_env(v, l, &a0, &a1, &e0, &e1);
+    uint32_t inc0 = rx_bd_inc(p, d, e0), inc1 = rx_bd_inc(p, d, e1), ph = v->ph[0], inc = inc0;
+    int32_t dinc = ((int32_t)(inc1 >> 1) - (int32_t)(inc0 >> 1)) >> (CTL_LOG2 - 1);
+    /* the wave: 0 .. 3 (Q12) sine tri saw square, W.ENV adds while the sweep's envelope is up */
+    int32_t w0 = l[5] * 3 * 4096 / 127 + ((l[6] * 3 * 4096 / 127) * (e0 >> 12) >> 12);
+    int32_t w1 = l[5] * 3 * 4096 / 127 + ((l[6] * 3 * 4096 / 127) * (e1 >> 12) >> 12), dw;
+    int32_t k = (int32_t)(inc0 / 1739u) + 1867, vel = (v->vel ? v->vel : 100) * 258;   /* a soft top over 12 x the pitch */
+    w0 = w0 > 12287 ? 12287 : w0, w1 = w1 > 12287 ? 12287 : w1, dw = (w1 - w0) >> CTL_LOG2;
+    k = k > 32767 ? 32767 : k;
+    for (i = 0; i < (int32_t)n; i++) {
+        int32_t amp = (a0 + ((a1 - a0) >> CTL_LOG2) * i) >> 9, w = w0 + dw * i, f = w & 4095, a, b, x;
+        int32_t sn = sine_i(ph), tr = (int32_t)(ph >> 16) - 32768;   /* tr: a saw, made a triangle below */
+        int32_t sw = tr - rx_blep(ph, inc), sq;
+        tr = (tr < 0 ? -tr : tr) * 2 - 32768;
+        sq = (ph < 0x80000000u ? 32767 : -32767) + rx_blep(ph, inc) - rx_blep(ph + 0x80000000u, inc);
+        if (w < 4096) a = sn, b = tr;
+        else if (w < 8192) a = tr, b = sw;
+        else a = sw, b = sq;
+        x = a + (((b - a) * f) >> 12);
+        lp += mulq15(x - lp, k);
+        x = mulq15(lp, amp) + mulq15(rx_noise(&v->s[3]), mulq15((c0 + ((c1 - c0) >> CTL_LOG2) * i) >> 9, ck));
+        x = vf_tanh((x * 400) >> 8);
+        out[i] += voice_amp(mulq15(x, vel), m, (uint32_t)i) * 13 >> 3;
+        ph += inc;
+        inc += (uint32_t)dinc;
+    }
+    v->ph[0] = ph;
+    v->s[5] = lp;
+}
+static __attribute__((noinline)) void rx_fmbd(voice_t *v, const uint8_t *l, int32_t st, int32_t *out, uint32_t n,
+                                              const vmod_t *m)
+{
+    static const uint8_t R4[5] = {2, 4, 6, 8, 12};   /* RATIO x4: 1/2 1 3/2 2 3 */
+    int32_t a0, a1, e0, e1, i, p = rx_pitch(v, l, st, m, 29), d = (int32_t)l[3] * l[3] * 864 / 16129;
+    int32_t f0 = rx_env(&v->s[2], rx_ms(l[7], 4, 600)), f1 = v->s[2], fm = l[6] * 1032;   /* FM: up to a turn */
+    rx_bd_env(v, l, &a0, &a1, &e0, &e1);
+    uint32_t inc0 = rx_bd_inc(p, d, e0), inc1 = rx_bd_inc(p, d, e1), ph = v->ph[0], ph2 = v->ph[1], inc = inc0;
+    uint32_t r = R4[l[5] * 5 / 128];
+    int32_t dinc = ((int32_t)(inc1 >> 1) - (int32_t)(inc0 >> 1)) >> (CTL_LOG2 - 1), vel = (v->vel ? v->vel : 100) * 258;
+    for (i = 0; i < (int32_t)n; i++) {
+        int32_t amp = (a0 + ((a1 - a0) >> CTL_LOG2) * i) >> 9, ix = (f0 + ((f1 - f0) >> CTL_LOG2) * i) >> 9;
+        int32_t x = sine_i(ph + (uint32_t)mulq15(sine_i(ph2), ix) * (uint32_t)fm);
+        x = vf_tanh((mulq15(x, amp) * 400) >> 8);
+        out[i] += voice_amp(mulq15(x, vel), m, (uint32_t)i) * 13 >> 3;
+        ph += inc;
+        ph2 += (inc >> 2) * r;
+        inc += (uint32_t)dinc;
+    }
+    v->ph[0] = ph;
+    v->ph[1] = ph2;
+}
+
+static __attribute__((noinline)) void rx_msnr(voice_t *v, const uint8_t *l, int32_t st, int32_t *out, uint32_t n,
+                                              const vmod_t *m)
+{
+    static const uint16_t MR[4] = {256, 376, 468, 607};   /* the squares' ratios (x256): never a whole one */
+    int32_t a0, a1, p0, p1, nz0, nz1, r0, r1, i, j, p = rx_pitch(v, l, st, m, 54);
+    int32_t body = l[3] * 258, metal = l[4] * 200, snap = l[7] * 230, hpm = v->s[5], hpn = v->s[6];
+    uint32_t ph = v->ph[0], ph2 = v->ph[1], inc, minc, fmo;
+    if (!v->s[7])                                       /* the first block: the metal's envelope starts */
+        v->s[4] = KICK_E1, v->s[7] = 1;
+    a0 = rx_env(&v->s[0], rx_ms(l[2], 60, 900)), a1 = v->s[0];
+    p0 = rx_env(&v->s[1], 22), p1 = v->s[1];
+    nz0 = rx_env(&v->s[2], rx_ms(l[2], 60, 800)), nz1 = v->s[2];
+    r0 = rx_env(&v->s[4], rx_ms(l[6], 20, 1200)), r1 = v->s[4];
+    inc = rx_inc(p + ((176 * (p0 >> 12)) >> 12));      /* the skin: 11 semitones down in its first ms: the crack */
+    minc = rx_inc(p + 192 + (int32_t)l[5] * 384 / 127 + ((96 * (p0 >> 12)) >> 12));   /* COLOR: the metal 1 .. 3 octaves
+                                                     * over the skin, struck higher still */
+    for (i = 0; i < (int32_t)n; i++) {
+        int32_t amp = (a0 + ((a1 - a0) >> CTL_LOG2) * i) >> 9, ra = (r0 + ((r1 - r0) >> CTL_LOG2) * i) >> 9;
+        int32_t na = (nz0 + ((nz1 - nz0) >> CTL_LOG2) * i) >> 9, x, mt = 0, nz;
+        for (j = 0; j < 4; j++)
+            mt += ((ph2 >> 8) * MR[j]) < 0x80000000u ? 8192 : -8192;   /* (the phases of the four from one: they stay uneven) */
+        fmo = (uint32_t)mulq15(mt, metal) << 3;         /* the metal shakes the skins' pitch: uneven overtones */
+        x = mulq15(sine_i(ph + fmo) + (sine_i(ph * 2u + 0x40000000u + fmo) >> 2), body);   /* the skins, the second an octave up */
+        hpm += (mt - hpm) >> 3;                         /* high pass: the metal without its low thud */
+        mt = mt - hpm;
+        mt += mulq15(mt, sine_i(ph));                   /* rung by the skin: it clangs, not hums */
+        mt = mulq15(mulq15(mt, ra + ((p0 + ((p1 - p0) >> CTL_LOG2) * i) >> 8)), metal);   /* the strike: three times as loud */
+        nz = rx_noise(&v->s[3]);
+        hpn += (nz - hpn) >> 2;
+        nz -= hpn;
+        nz += mulq15(nz, mt) * 2;                       /* the wires rattle with the metal */
+        nz = mulq15(mulq15(nz, na), snap) * 3;         /* the wires: loud, and long with DECAY */
+        nz += mulq15(rx_noise(&v->s[3]), (p0 + ((p1 - p0) >> CTL_LOG2) * i) >> 9);   /* the stick's bite */
+        x = mulq15(x, amp) + mt + nz;
+        x = clamp((x * 5 >> 1) + 3000, -73000, 73000);   /* folded once, a little lopsided: overtones, even and odd */
+        x = x > 24576 ? 49152 - x : x < -24576 ? -49152 - x : x;
+        x = vf_tanh(((x - 3000) * 700) >> 8);           /* then driven hard: it bites */
+        out[i] += voice_amp(mulq15(x, (v->vel ? v->vel : 100) * 258), m, (uint32_t)i) * 11 >> 3;
+        ph += inc;
+        ph2 += minc;
+    }
+    v->ph[0] = ph;
+    v->ph[1] = ph2;
+    v->s[5] = hpm;
+    v->s[6] = hpn;
+}
+
+static __attribute__((noinline)) void rx_indus(voice_t *v, const uint8_t *l, int32_t st, int32_t *out, uint32_t n,
+                                               const vmod_t *m)
+{
+    /* the beam: three modes of a free bar (1, 2.756, 5.404), each a pair a hair apart that beat; DECAY how long it rings */
+    static const uint16_t BR[6] = {256, 257, 706, 708, 1383, 1387};   /* x256 */
+    int32_t a0, a1, p0, b0, b1, e20, e21, e30, e31, n0, n1, i, j, p = rx_pitch(v, l, st, m, 50);
+    int32_t nlen = rx_ms(l[5], 30, 2000), body = l[3] * 258, clank = l[4] * 200, dirt = 1 + l[7] / 16;
+    uint32_t atk = (uint32_t)rx_ms(l[6], 0, 800) * 44u;   /* C.ATK: 0 a hard strike, up to 0.8 s to swell */
+    int32_t y = v->s[5];
+    uint32_t t = (uint32_t)v->s[7], ph = v->ph[0], inc, binc, bi[6];
+    if (!t)
+        v->s[4] = KICK_E1;
+    a0 = rx_env(&v->s[0], rx_ms(l[2], 300, 4000)), a1 = v->s[0];   /* the beam's ring: the voice's life */
+    e20 = rx_env(&v->s[4], rx_ms(l[2], 150, 2000)), e21 = v->s[4];
+    e30 = mulq15(e20 >> 9, e20 >> 9) << 9, e31 = mulq15(e21 >> 9, e21 >> 9) << 9;   /* the top mode: the middle one squared */
+    if (t < (uint32_t)nlen * 29u)                     /* N.LEN: the noise stays open for 2/3 of it, then is cut fast */
+        n0 = n1 = v->s[6] = KICK_E1;
+    else
+        n0 = rx_env(&v->s[6], nlen / 6 + 10), n1 = v->s[6];
+    p0 = rx_env(&v->s[1], 30);
+    b0 = rx_env(&v->s[2], 140), b1 = v->s[2];          /* the thud and the noise */
+    inc = rx_inc(p + ((288 * (p0 >> 12)) >> 12));     /* the thud: 18 semitones down */
+    binc = rx_inc(p + 352);                            /* the beam: 22 semitones over the thud */
+    for (j = 0; j < 6; j++)
+        bi[j] = (binc >> 8) * BR[j];
+    for (i = 0; i < (int32_t)n; i++, t++) {
+        int32_t ra = (a0 + ((a1 - a0) >> CTL_LOG2) * i) >> 9, r2 = (e20 + ((e21 - e20) >> CTL_LOG2) * i) >> 9;
+        int32_t r3 = (e30 + ((e31 - e30) >> CTL_LOG2) * i) >> 9, ba = (b0 + ((b1 - b0) >> CTL_LOG2) * i) >> 9, x, c, na;
+        x = mulq15(mulq15(sine_i(ph), ba), body);
+        c = mulq15(sine_i(t * bi[0]) + sine_i(t * bi[1]), ra);   /* (t x inc: each mode's phase, no state to keep) */
+        c += mulq15(sine_i(t * bi[2]) + sine_i(t * bi[3]), r2) * 3 >> 2;
+        c += mulq15(sine_i(t * bi[4]) + sine_i(t * bi[5]), r3) >> 1;
+        if (t < atk)                                   /* (a square curve: it swells, then rings) */
+            c = mulq15(c, (int32_t)((t << 15) / atk) * (int32_t)((t << 15) / atk) >> 15);
+        x += mulq15(c, clank);
+        y = rx_noise(&v->s[3]) * 2;
+        na = l[5] ? (n0 + ((n1 - n0) >> CTL_LOG2) * i) >> 9 : 0;   /* N.LEN 0: no noise */
+        x += mulq15(y, na);
+        x = clamp(x * dirt, -60000, 60000);             /* DIRT: clipped, the top folded back */
+        x = x > 32767 ? 65534 - x : x < -32767 ? -65534 - x : x;
+        x = clamp(x, -26000, 26000);
+        out[i] += voice_amp(mulq15(x, (v->vel ? v->vel : 100) * 258), m, (uint32_t)i) * 3 >> 1;
+        ph += inc;
+    }
+    v->ph[0] = ph;
+    v->s[5] = y;
+    v->s[7] = (int32_t)t;
+}
+
 static void rx_render(uint32_t mc, voice_t *v, const uint8_t *l, int32_t st, int32_t *out, uint32_t n, const vmod_t *m)
 {
     switch (mc) {
@@ -249,6 +437,10 @@ static void rx_render(uint32_t mc, voice_t *v, const uint8_t *l, int32_t st, int
     case RM_METAL: rx_metal(v, l, st, out, n, m); break;
     case RM_STRNG: rx_strng(v, l, st, out, n, m); break;
     case RM_CRUSH: rx_crush(v, l, st, out, n, m); break;
+    case RM_MORPH: rx_morph(v, l, st, out, n, m); break;
+    case RM_FMBD: rx_fmbd(v, l, st, out, n, m); break;
+    case RM_MSNR: rx_msnr(v, l, st, out, n, m); break;
+    case RM_INDUS: rx_indus(v, l, st, out, n, m); break;
     default: rx_fold(v, l, st, out, n, m); break;
     }
 }

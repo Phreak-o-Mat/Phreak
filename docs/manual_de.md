@@ -47,7 +47,7 @@ Display erscheinen.
 | Funktion | Wo | Kurz |
 |---|---|---|
 | **Elf Spuren** | ALGORITHM | Acht Drum-Spuren (D1–D8) und drei Synth-Spuren (S1–S3) |
-| **RACK**, das Drum-Rack | D1–D8 | 19 Machines, 88 Sounds, fünf trockene Kits und eigene; Filter, Hüllkurve und Mix je Drum-Spur |
+| **RACK**, das Drum-Rack | D1–D8 | 23 Machines, 112 Sounds, fünf trockene Kits und eigene; Filter, Hüllkurve und Mix je Drum-Spur |
 | **LENGTH** und **Locks** je Drum-Spur | SEQ | Eigene Länge, Teilung, Verschiebung und Wahrscheinlichkeit; Parameter-Locks auf jeder Seite |
 | **STAB**-Engine | EDIT | Phasenmodulation, Wavefolder, Ringmodulation, Drive und resonantes Filter mit eigener Hüllkurve: Stabs und Dub-Chords |
 | **CMPLX**-Engine | EDIT | Roher Komplex-Oszillator (drei Oszillatoren, Fold, Ring) mit optionalem Filter |
@@ -559,8 +559,8 @@ ist Part 1 ein RACK (RACK KIT), dann STAB, CMPLX und ANALOG.
 
 **Machines:** KICK (die Resonator-Kick von KICK), KICK2 (moderne Sinus-Kick mit Pitch-Sweep, Klick und Drive), 808,
 SNARE, CLAP, TOM, HAT C, HAT O, CYM, BELL, RIM, CONGA, CLAVE. MCHN und der Sound-Browser zeigen alle nach Art sortiert: erst was
-eine Kick macht (KICK, KICK2, KICK3, 808, TOM, FOLD), dann SNARE, SNAR2, CLAP, dann Hi-Hats und Rauschen (HAT C, HAT O, CYM,
-CRUSH), dann RIM, METAL, BELL, CONGA, CLAVE, STRNG. Phreak 2 hat sechs weitere, TUNE geht dort ±24 Halbtöne:
+eine Kick macht (KICK, KICK2, KICK3, MORPH, FM BD, 808, TOM, FOLD), dann SNARE, SNAR2, M SNR, INDUS, CLAP, dann Hi-Hats und Rauschen (HAT C, HAT O, CYM,
+CRUSH), dann RIM, METAL, BELL, CONGA, CLAVE, STRNG. Phreak 2 hat zehn weitere, TUNE geht dort ±24 Halbtöne:
 
 | Machine | Was | Regler nach TUNE und DECAY |
 |---|---|---|
@@ -570,8 +570,13 @@ CRUSH), dann RIM, METAL, BELL, CONGA, CLAVE, STRNG. Phreak 2 hat sechs weitere, 
 | STRNG | gezupfte Saite (Karplus-Strong), stimmt auf den Ton | TONE, PICK, BEND, BUZZ, DRIVE |
 | CRUSH | Rauschen oder Rechteck, grob abgetastet | RATE, BITS, SWEEP, TONAL, CUT |
 | FOLD | gefalteter Sinus: Bongos, Knurren, Laser | FOLD, F.DEC, SYMM, SWEEP, DRIVE |
+| MORPH | Kick, deren Welle morpht: Sinus, Dreieck, Säge, Rechteck; W.ENV gibt dem Attack mehr davon | SWEEP, P.DEC, WAVE, W.ENV, CLICK |
+| FM BD | FM-Kick aus zwei Operatoren, RATIO 1/2, 1, 3/2, 2, 3 | SWEEP, P.DEC, RATIO, FM, F.DEC |
+| M SNR | metallische Snare: zwei Felle, vier schräge Rechtecke (COLOR ihre Höhe, RING ihr Nachklingen), Rauschen | BODY, METAL, COLOR, RING, SNAP |
+| INDUS | Industrial-Snare: harter Schlag, angeschlagener Stahlträger (CLANK; C.ATK sein Attack, 0 hart bis 0,8 s; DECAY sein Ausklang bis 4 s), Rauschen (N.LEN 30 ms bis 2 s, ganz links aus), hart geclippt | BODY, CLANK, N.LEN, C.ATK, DIRT |
 
-Von STRNG klingen höchstens vier Saiten zugleich; eine fünfte löst die älteste ab.
+Von STRNG klingen höchstens vier Saiten zugleich; eine fünfte löst die älteste ab. MORPH und FM BD mit DECAY ganz rechts
+werden zum **Drone**: der Ton hält bis zum nächsten Schlag der Spur oder bis ihre Hüllkurve (ENV) ihn beendet.
 
 **Welche Lane die Regler zeigen:** die ausgewählte Lane, wie im Raster (schwarze Tasten 1–8 in SEQ TOOLS oder auf dem
 Raster). Spielst du auf einer RACK-Spur eine Taste, wird ihre Lane ausgewählt. Regler, MIDI-CC und Editor ändern immer

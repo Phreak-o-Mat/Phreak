@@ -24,6 +24,20 @@ static const rk_snd_t RK_SND[] = {                  /* (KICK's, in front of thes
     S_(RM_KICK3, "GABBER",       72, 60, 110, 46, 127, 56, 0),
     S_(RM_KICK3, "BLOCK",        64, 24, 50, 22, 40, 60, 0),
     S_(RM_KICK3, "SOFT HARD",    62, 66, 56, 34, 20, 24, 0),
+    /* (0.9.213)               TUNE DEC SWEEP P.DEC WAVE W.ENV CLICK */
+    S_(RM_MORPH, "EDGE BODY",    64, 60, 80, 40, 0, 90, 20),
+    S_(RM_MORPH, "TRIANGLE",     62, 64, 70, 36, 40, 0, 16),
+    S_(RM_MORPH, "SAW BOOM",     58, 80, 74, 44, 80, 20, 10),
+    S_(RM_MORPH, "SQUARE",       66, 50, 84, 30, 127, 0, 30),
+    S_(RM_MORPH, "DEEP MORPH",   52, 96, 60, 50, 30, 50, 8),
+    S_(RM_MORPH, "MORPH DRONE",  60, 127, 40, 40, 50, 0, 0),
+    /*                         TUNE DEC SWEEP P.DEC RATIO FM F.DEC */
+    S_(RM_FMBD, "FM CLEAN",      64, 60, 76, 34, 40, 50, 30),
+    S_(RM_FMBD, "FM KNOCK",      68, 44, 90, 26, 90, 80, 20),
+    S_(RM_FMBD, "FM SUB",        54, 90, 60, 44, 10, 40, 40),
+    S_(RM_FMBD, "FM GROWL",      60, 76, 70, 40, 64, 110, 70),
+    S_(RM_FMBD, "FM METAL",      66, 56, 80, 30, 120, 90, 24),
+    S_(RM_FMBD, "FM DRONE",      58, 127, 50, 40, 40, 70, 127),
     /* Felucca's drums:        TUNE DEC TONE extra DRIVE ACC */
     S_(RM_808, "ROUND",          64, 64, 64, 64, 0, 100, 0),
     S_(RM_808, "LONG SUB",       52, 108, 56, 50, 0, 100, 0),
@@ -52,6 +66,20 @@ static const rk_snd_t RK_SND[] = {                  /* (KICK's, in front of thes
     S_(RM_SNAR2, "NOISE WALL",   62, 64, 70, 100, 96, 10, 90),
     S_(RM_SNAR2, "ZAP",          78, 36, 90, 40, 40, 127, 40),
     S_(RM_SNAR2, "WOOD",         74, 40, 50, 24, 30, 60, 0),
+    /* (0.9.213)               TUNE DEC BODY METAL COLOR RING SNAP */
+    S_(RM_MSNR, "TIN SNARE",     64, 60, 60, 90, 60, 40, 100),
+    S_(RM_MSNR, "STEEL SNARE",   60, 72, 80, 110, 40, 70, 100),
+    S_(RM_MSNR, "CAN",           76, 40, 40, 110, 90, 30, 40),
+    S_(RM_MSNR, "CLANG SNARE",   56, 80, 60, 127, 30, 100, 50),
+    S_(RM_MSNR, "TRASH",         66, 70, 40, 100, 110, 60, 127),
+    S_(RM_MSNR, "RIM METAL",     70, 44, 100, 70, 70, 24, 30),
+    /*                         TUNE DEC BODY CLANK N.LEN C.ATK DIRT */
+    S_(RM_INDUS, "FACTORY",      64, 96, 90, 90, 80, 0, 60),
+    S_(RM_INDUS, "GATED",        60, 90, 70, 50, 110, 0, 40),
+    S_(RM_INDUS, "HAMMER",       56, 110, 110, 127, 0, 0, 80),
+    S_(RM_INDUS, "RUST",         66, 84, 60, 80, 90, 0, 70),
+    S_(RM_INDUS, "PISTON",       72, 56, 100, 60, 30, 0, 100),
+    S_(RM_INDUS, "SWELL",        58, 110, 60, 110, 0, 70, 60),
     /* Felucca's drums:        TUNE DEC TONE extra DRIVE ACC */
     S_(RM_CLAP, "CLAP",          64, 64, 64, 64, 0, 100, 0),
     S_(RM_CLAP, "TIGHT",         70, 40, 72, 40, 10, 110, 0),

@@ -23,6 +23,7 @@
 enum { RM_KICK, RM_KICK2, RM_808, RM_SNARE, RM_CLAP, RM_TOM, RM_HATC, RM_HATO, RM_CYM, RM_BELL, RM_RIM, RM_CONGA,
        RM_CLAVE,
        RM_KICK3, RM_SNAR2, RM_METAL, RM_STRNG, RM_CRUSH, RM_FOLD,   /* (Phreak 2) eng_rack_x.c's */
+       RM_MORPH, RM_FMBD, RM_MSNR, RM_INDUS,          /* (0.9.213) */
        RM_COUNT };                                    /* (projects hold the number: new ones at the end) */
 #define RK_NV 33u                                     /* (32 up to 0.9.208: project.c) */
 /* (Phreak 2) a lane's values 8..15: its FILTER page (8 TYPE as vfilt.c's, 9 CUT, 10 RES, 11 ENV + 64) and MIX page (12
@@ -45,12 +46,12 @@ static uint8_t rk_bank;                               /* the window the knobs sh
 #define RKB_K(click) , click, 85, 55, 44, 64, 0, 0, 64, 0, 0, 127, 0, 0, 0, 0, 0   /* KICK's: TECHNO's rest */
 static const char *const N_RACK_M[RM_COUNT] = {"KICK", "KICK2", "808", "SNARE", "CLAP", "TOM", "HAT C", "HAT O",
                                                "CYM", "BELL", "RIM", "CONGA", "CLAVE", "KICK3", "SNAR2", "METAL", "STRNG",
-                                               "CRUSH", "FOLD"};
+                                               "CRUSH", "FOLD", "MORPH", "FM BD", "M SNR", "INDUS"};
 static const char *const RACK_ABBR[RM_COUNT] = {"BD", "B2", "88", "SD", "CP", "TM", "CH", "OH", "CY", "CB", "RS",
-                                                "CG", "CL", "B3", "S2", "MT", "ST", "CR", "FD"};
+                                                "CG", "CL", "B3", "S2", "MT", "ST", "CR", "FD", "MO", "FB", "MS", "IN"};
 /* (Phreak 2) the order the MCHN knob and the sound browser show them in: what makes a kick, the snares, the clap, hats and
  * noise, the rest (the numbers stay: projects hold them) */
-static const uint8_t RM_ORDER[RM_COUNT] = {RM_KICK, RM_KICK2, RM_KICK3, RM_808, RM_TOM, RM_FOLD, RM_SNARE, RM_SNAR2, RM_CLAP,
+static const uint8_t RM_ORDER[RM_COUNT] = {RM_KICK, RM_KICK2, RM_KICK3, RM_MORPH, RM_FMBD, RM_808, RM_TOM, RM_FOLD, RM_SNARE, RM_SNAR2, RM_MSNR, RM_INDUS, RM_CLAP,
                                            RM_HATC, RM_HATO, RM_CYM, RM_CRUSH, RM_RIM, RM_METAL, RM_BELL, RM_CONGA, RM_CLAVE,
                                            RM_STRNG};
 static const uint8_t RM_ROLE[RM_COUNT] = {0, 0, DVT_ROUND, DVT_SNARE, DVT_CLAP, DVT_TOM, DVT_HATC, DVT_HATO, DVT_CYM,
@@ -340,13 +341,17 @@ static const param_desc_t RD_X[7] = {RD_("SNAP"), RD_("SPRD"), RD_("BEND"), RD_(
 static const param_desc_t RD_DRUM[3] = {RD_("DRIVE"), RD_("ACC"), {"-", F_PCT, 0, 127, 0, 0, 0}};
 static const param_desc_t RD_ENV[4] = {{"ATK", F_PCT, 0, 127, 0, 0, 0}, {"HOLD", F_PCT, 0, 127, 0, 0, 0},
                                        {"DEC", F_PCT, 0, 127, 127, 0, 0}, {"-", F_PCT, 0, 127, 0, 0, 0}};
-static const param_desc_t RD_KX[6][5] = {        /* (Phreak 2) eng_rack_x.c's machines, from KICK3: values 3..7 */
+static const param_desc_t RD_KX[10][5] = {        /* (Phreak 2) eng_rack_x.c's machines, from KICK3: values 3..7 */
     {RD_("SWEEP"), RD_("P.DEC"), RD_("DIST"), RD_("HOLD"), RD_("DUCK")},
     {RD_("TONE"), RD_("SNAP"), RD_("SPACE"), RD_("BEND"), RD_("DRIVE")},
     {RD_("RATIO"), RD_("FM"), RD_("RING"), RD_("F.DEC"), RD_("DRIVE")},
     {RD_("TONE"), RD_("PICK"), RD_("BEND"), RD_("BUZZ"), RD_("DRIVE")},
     {RD_("RATE"), RD_("BITS"), RD_("SWEEP"), RD_("TONAL"), RD_("CUT")},
     {RD_("FOLD"), RD_("F.DEC"), RD_("SYMM"), RD_("SWEEP"), RD_("DRIVE")},
+    {RD_("SWEEP"), RD_("P.DEC"), RD_("WAVE"), RD_("W.ENV"), RD_("CLICK")},
+    {RD_("SWEEP"), RD_("P.DEC"), RD_("RATIO"), RD_("FM"), RD_("F.DEC")},
+    {RD_("BODY"), RD_("METAL"), RD_("COLOR"), RD_("RING"), RD_("SNAP")},
+    {RD_("BODY"), RD_("CLANK"), RD_("N.LEN"), RD_("C.ATK"), RD_("DIRT")},
 };
 static const param_desc_t RD_NONE = {"-", F_PCT, 0, 127, 0, 0, 0};
 static int rack_has_more2(uint32_t m) { return m == RM_KICK; }   /* (machines with MORE 2 / MORE 3) */

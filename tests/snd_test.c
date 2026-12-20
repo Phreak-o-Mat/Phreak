@@ -33,7 +33,7 @@ static void fresh_sn(void)
 }
 static void pick(uint32_t l) { ui.lane = (uint8_t)l; frame(); }
 
-static int32_t sn_buf[44100 * 2];
+static int32_t sn_buf[44100 * 5];
 static uint32_t ring_sn(uint32_t l, uint32_t vel, uint32_t nb)   /* lane l struck, nb blocks of the RACK alone */
 {
     uint32_t b, i, n = 0;
@@ -213,7 +213,39 @@ int main(void)
             lo = peak_sn(0, ring_sn(2, 40, 300));
             ok &= hi > 3000 && lo > 200 && lo * 2 < hi;
         }
-        check_sn("KICK3 SNAR2 METAL STRNG CRUSH FOLD: a soft hit is softer", ok);
+        check_sn("KICK3 SNAR2 METAL STRNG CRUSH FOLD MORPH FM BD M SNR INDUS: a soft hit is softer", ok);
+        {   /* (0.9.213) MORPH's WAVE and FM BD's FM brighten; DECAY 127 holds (a drone) */
+            static const uint8_t MK[2] = {RM_MORPH, RM_FMBD}, KN[2] = {5, 6};
+            double br[2][2];
+            uint32_t a, b;
+            for (a = 0; a < 2u; a++)
+                for (b = 0; b < 2u; b++) {
+                    double d = 0, e = 1;
+                    fresh_sn();
+                    rk_snd_put(t, 2, rk_snd_first(MK[a]));
+                    rack_lane[0][2][KN[a]] = b ? 127 : 0;
+                    if (!a) rack_lane[0][2][6] = 0;                            /* (no W.ENV) */
+                    rack_mirror(t);
+                    memset(t->v, 0, sizeof t->v); memset(ENG_MEM(0), 0, sizeof(drum_lane_t) * DV_NLANE);
+                    n = ring_sn(2, 110, 4410 / CTL * 3);
+                    for (i = 1; i < n; i++) { d += (double)(sn_buf[i] - sn_buf[i - 1]) * (sn_buf[i] - sn_buf[i - 1]); e += (double)sn_buf[i] * sn_buf[i]; }
+                    br[a][b] = d / e;
+                }
+            snprintf(w, sizeof w, "MORPH: WAVE 127 brighter than 0 (%.2e > %.2e); FM BD: FM 127 brighter (%.2e > %.2e)",
+                     br[0][1], br[0][0], br[1][1], br[1][0]);
+            check_sn(w, br[0][1] > br[0][0] * 4 && br[1][1] > br[1][0] * 2);
+            for (a = 0, ok = 1; a < 2u; a++)
+                for (b = 0; b < 2u; b++) {
+                    fresh_sn();
+                    rk_snd_put(t, 2, rk_snd_first(MK[a]));
+                    rack_lane[0][2][2] = b ? 127 : 90;
+                    rack_mirror(t);
+                    memset(t->v, 0, sizeof t->v); memset(ENG_MEM(0), 0, sizeof(drum_lane_t) * DV_NLANE);
+                    n = ring_sn(2, 110, 44100 / CTL * 4);
+                    ok &= b ? peak_sn(n - 4410, n) > 3000 : peak_sn(n - 4410, n) < 300;
+                }
+            check_sn("MORPH and FM BD: DECAY 127 still sounds after 4 s (a drone), DECAY 90 has ended", ok);
+        }
         fresh_sn();
         {
             double r[700], best = 0, ct;
