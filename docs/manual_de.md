@@ -120,6 +120,8 @@ direkt liest und schreibt.
 Glanzstreifen, dann die Version. Jede Taste überspringt sie. Mit MENU > DISPLAY > ANIM auf OFF oder nach einem
 Absturz erscheint nur das Standbild. Die letzte Sitzung (Musik, Sounds, Einstellungen) kommt automatisch zurück,
 außer MENU > SYSTEM > RESTORE LAST steht auf OFF.
+Beim allerersten Start (noch keine gesicherte Sitzung, also direkt nach der Installation) ist ein **Startsong** geladen:
+PLAY drücken. Er ist ein ganz normaler Song, du kannst ihn ändern, löschen (CLEAR ALL) oder speichern. **Phreak 2**
 
 ---
 

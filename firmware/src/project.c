@@ -1031,6 +1031,7 @@ static void autosave_poll(void)
 /* power-on, after the defaults (main.c): the autosave becomes the music when `allowed` (no crash, hang or failed boot
  * before) and RESTORE LAST is ON; an autosave that does not load (none, torn, damaged, another format) is ignored.
  * The music now (restored or not) is what is saved: nothing is written until it changes. 1 = restored */
+#include "demo.c"                               /* (Phreak 2) the power-on song */
 static int autosave_boot(int allowed)
 {
     int rc = 0;
@@ -1046,6 +1047,10 @@ static int autosave_boot(int allowed)
                 rc = 1;
             }
         }
+#if FELUCCA_STAB
+        else if (n <= 0 && TRK_DEF_NEW && !demo_load())   /* (Phreak 2) no autosave yet: the power-on song (demo.c) */
+            ui_message("PRESS PLAY");
+#endif
     }
 #else
     (void)allowed;

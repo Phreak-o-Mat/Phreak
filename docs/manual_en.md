@@ -114,6 +114,8 @@ directly.
 **Phreak** shows a short animation at power-on (1.9 s): the logo flies in, a ring of light, a shine, then the version.
 Any button skips it. With MENU > DISPLAY > ANIM set to OFF, or after a crash, you get the still picture only. The
 last session (music, sounds, settings) comes back automatically unless MENU > SYSTEM > RESTORE LAST is OFF.
+At the very first start (no saved session yet, right after installing) a **power-on song** is loaded: press PLAY.
+It is an ordinary song: change it, clear it (CLEAR ALL) or save it. **Phreak 2**
 
 ---
 
