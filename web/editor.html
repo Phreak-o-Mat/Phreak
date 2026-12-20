@@ -435,7 +435,7 @@ const parse = {
     o.uiCaps = 0;
     const trailer = a.slice(r.i);
     if (trailer[0] === 16) o.chainRows = 16;       /* existing v6 SONG capability */
-    if (trailer.length >= 4 && trailer[0] === 16 && trailer[1] === 0x55 && trailer[2] === 1)
+    if (trailer.length >= 4 && (trailer[0] === 16 || trailer[0] === 0) && trailer[1] === 0x55 && trailer[2] === 1)   /* Phreak: 0 song rows */
       o.uiCaps = trailer[3] & 15;                 /* tagged preferences; never interpret old PR bytes as SONG */
     o.motionMax = 0; o.chance = false; o.backupCaps = 0;
     if (o.uiCaps && trailer[4] === 0x4d && trailer[5] === 1 && trailer[6] === 64) {
