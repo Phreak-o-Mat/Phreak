@@ -933,6 +933,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
         if (MOD(t).on)                                  /* the modulation matrix (mod.c) */
             mod_voice(t, v, &m, v->fine + tune_fine + bend_fine);
+        if (t >= &trk[0] && t < &trk[NPART]) {          /* (0.9.216: for the screen, mod.c mod_show_cut) */
+            mod_show_cut[t - trk] = m.cutoff;
+            mod_show_cut_on[t - trk] = (uint8_t)(p[P_LD_FLT] || p[P_ED_FLT] || (MOD(t).on && (MOD(t).cut || MOD(t).nv)));
+        }
         e->render(t, v, T_SPREAD(t) > v->side ? SPREAD_BUF(t) : out, n, &m);   /* (SPREAD: the left ones) */
         nr++;
     }

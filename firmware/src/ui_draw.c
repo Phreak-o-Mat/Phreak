@@ -472,10 +472,12 @@ static void draw_frame(void)
  * before a draw_column of a track parameter (card_mot_of) and taken by it; card_mot: the cards drawn with it. */
 static uint32_t card_mot_mask[(P_COUNT + 31u) / 32u];
 static uint8_t card_mot_next, card_mot;
+static uint16_t card_mod_id = P_COUNT;                  /* (0.9.216) the card's parameter: its modulation's range */
 static void card_mot_of(const int16_t *vp)
 {
     uintptr_t id = ((uintptr_t)vp - (uintptr_t)TSEL->p) / sizeof *vp;   /* (not the track's: huge) */
     card_mot_next = (uint8_t)(id < P_COUNT && ((card_mot_mask[id / 32u] >> (id % 32u)) & 1u));
+    card_mod_id = (uint16_t)(id < P_COUNT ? id : P_COUNT);
 }
 
 /* #251, MENU > LARGE: a tall card sets its value in one face over everything its knob can show (L where every value
@@ -521,6 +523,28 @@ static void card_span_by(void (*fn)(const card_span_t *, int32_t, char *), const
 static void card_span_of(const param_desc_t *d)          /* a parameter: its whole range */
 {
     card_span_by(span_param, d, d->min, d->max, (int32_t)d->fmt);
+}
+/* (0.9.216) the range the modulation sweeps card c's parameter over: the values it played, the edges falling back
+ * slowly (about 2 s) so a slower LFO or a new depth shows itself. *lo / *hi: the gauge's 0..1000; 0 = nothing moves */
+static int card_mod_range(uint32_t c, uint32_t id, const card_span_t *sp, int32_t *lo, int32_t *hi)
+{
+    static uint16_t rid[4] = {P_COUNT, P_COUNT, P_COUNT, P_COUNT};
+    static int32_t rlo[4], rhi[4];   /* (x 64) */
+    const param_desc_t *d = (const param_desc_t *)sp->p;
+    int32_t v;
+    c &= 3u;
+    if (id >= P_COUNT || sp->fn != span_param || !d || d->max <= d->min || !mod_live(TSEL, id, &v)) {
+        rid[c] = P_COUNT;
+        return 0;
+    }
+    v = clamp(v, d->min, d->max) * 64;
+    if (rid[c] != id)
+        rid[c] = (uint16_t)id, rlo[c] = rhi[c] = v;
+    rlo[c] = v < rlo[c] ? v : rlo[c] + ((v - rlo[c]) >> 6);
+    rhi[c] = v > rhi[c] ? v : rhi[c] - ((rhi[c] - v) >> 6);
+    *lo = RATIO(d, rlo[c] / 64);
+    *hi = RATIO(d, (rhi[c] + 63) / 64);
+    return *hi > *lo;
 }
 /* the face of a tall card's value s (0 L, 1 M, 2 S): L where the sparse L face has its glyphs and it fits with 3 px
  * either side, M where it fits with 2 (52 px: "THUMB"), else S (cut by cv_text_fit when even S is too wide) */
@@ -661,6 +685,9 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     uint32_t n, kn;
     int32_t kid = kc_tag(val, &kn);
     card_span_t sp = card_span;                         /* (#251: what the knob shows, this card only) */
+    int32_t mlo = 0, mhi = 0;
+    int mr = label[0] && card_mod_range(c, card_mod_id, &sp, &mlo, &mhi);   /* (0.9.216) the modulation's range */
+    card_mod_id = P_COUNT;
     card_span.fn = 0;
     fmt_named = 0;                                      /* (params.c: a name, for this card only) */
     card_mot_next = 0;                                  /* (the same: MOTION, this card only) */
@@ -684,7 +711,9 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
                                                         * drawn: gw; ratio / 20 missed a pixel inside a step, #63 soak) */
     key[n + 5] = (char)(icon == ICON_NONE ? '~' : '!' + icon % 90u);
     key[n + 6] = (char)('0' + hot + 2 * mot + 4 * (int)kind);
-    key[n + 7] = 0;
+    key[n + 7] = (char)(' ' + (mr ? 1 + mlo * (COL_W - 10) / 1000 : 0));   /* (0.9.216: the range's pixels) */
+    key[n + 8] = (char)(' ' + (mr ? 1 + mhi * (COL_W - 10) / 1000 : 0));
+    key[n + 9] = 0;
     uw = unit[0] ? text_w(&AF_S, unit) + 3 : 0;
     if (text_w(vf, val) + uw > room) {
         vf = &AF_S;
@@ -767,6 +796,10 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
             int32_t gw = COL_W - 10, fx = ratio * gw / 1000;
             cv_rrect(5, 38, gw, 3, 1, ux.style ? T_LINE : T_BG, T_SURF);   /* (LINE: no card to cut it from) */
             cv_rrect(5, 38, fx < 3 ? 3 : fx, 3, 1, hot ? T_ACCENT : vc == T_DIM ? T_DIM : T_THEME, T_BG);
+            if (mr) {                                   /* (0.9.216) the modulation's range: a thin line under it */
+                int32_t x0 = 5 + mlo * gw / 1000, x1 = 5 + mhi * gw / 1000;
+                cv_rect(x0, 42, x1 > x0 ? x1 - x0 + 1 : 1, 1, T_MID);
+            }
         }
     } else
         ui.roll[c].from[0] = 0;                         /* (Phreak) an empty card: no roll left to end (#63 soak) */

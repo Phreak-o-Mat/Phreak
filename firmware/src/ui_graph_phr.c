@@ -184,16 +184,55 @@ static void graph_sound_strip(const track_t *t, uint16_t c)
         gp_adsr(t, 162, 10, 62, 38, c);
 }
 
-/* FILTER: the response, big */
+/* (0.9.216) the parameter that is track t's filter CUTOFF (where gp_filter_of finds one: vfilt.c's, ANALOG's), else P_COUNT */
+static uint32_t gp_cut_id(const track_t *t)
+{
+    const engine_t *e = ENGINES[t->eng_req % NENGINES];
+    if (t->eng_req % NENGINES == ENGI_RACK)
+        return P_COUNT;
+    if (e->edit[15].names == N_VF_TYPE)
+        return VF_CUT;
+    return t->eng_req % NENGINES == 0u ? P_E4 : P_COUNT;
+}
+/* (0.9.216) parameter id of track t as the modulation plays it now (mod.c mod_show_*): *v the value, 1 when the
+ * modulation moves it (an LFO's DEST, the matrix, AFTERTOUCH; the CUTOFF also by the voices' LFO 1 FLT, ENV FLT) */
+static int mod_live(const track_t *t, uint32_t id, int32_t *v)
+{
+    uint32_t k = (uint32_t)(t - trk) % NPART, j, n = mod_show_n[k];
+    int32_t live = t->p[id];
+    int on = 0;
+    for (j = 0; j < n && j < NMSLOT_LFO; j++)
+        if (mod_show_id[k][j] == id) {
+            live = mod_show_v[k][j];
+            on = 1;
+            break;
+        }
+    if (mod_show_cut_on[k] && id == gp_cut_id(t)) {
+        for (j = 0; j < NVOICE && !t->v[j].active; j++)
+            ;
+        if (j < NVOICE) {                                 /* (a voice sounds: its offset is now's) */
+            live += mod_show_cut[k] >> 8;
+            on = 1;
+        }
+    }
+    *v = live;
+    return on;
+}
+
+/* FILTER: the response, big (0.9.216: where the modulation moves CUTOFF, the set curve dim and the played one over it) */
 static void graph_filter(const track_t *t, uint16_t c)
 {
     uint32_t type = 0;
     int32_t cut = 0, reso = 0, env = 0, i;
     char b[32];
+    int32_t live;
     gp_filter_of(t, &type, &cut, &reso, &env);
     for (i = 1; i < 10; i++)                             /* the octaves: faint guides */
         cv_rect(PANEL_X0 + i * PANEL_W / 10, 24, 1, 86, T_GRID);
-    if (type)
+    if (type && gp_cut_id(t) < P_COUNT && mod_live(t, gp_cut_id(t), &live) && clamp(live, 0, 127) != cut) {
+        gp_filter(PANEL_X0, 24, PANEL_W, 86, type, cut, reso, env, T_DIM);
+        gp_filter(PANEL_X0, 24, PANEL_W, 86, type, clamp(live, 0, 127), reso, env, c);
+    } else if (type)
         gp_filter(PANEL_X0, 24, PANEL_W, 86, type, cut, reso, env, c);
     else
         cv_text(PANEL_X0 + 80, 60, &AF_M, "FILTER OFF", T_DIM);

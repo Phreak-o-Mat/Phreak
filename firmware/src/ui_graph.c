@@ -1026,6 +1026,11 @@ static uint32_t graph_signature(void)
         for (i = 0; i < G_COUNT; i++)
             h = (h ^ (uint32_t)song.g[i]) * 16777619u;
         h = fnv(h, rack_lane[rack_ti(t)], sizeof rack_lane[0]) ^ rack_sel[rack_ti(t)] * 977u ^ drum_mute[rack_ti(t) % NPART] * 131u;
+        if (gp_cut_id(t) < P_COUNT) {                /* (0.9.216) FILTER: the curve the modulation moves */
+            int32_t lv;
+            if (mod_live(t, gp_cut_id(t), &lv))
+                h = (h ^ (uint32_t)(lv + 1000)) * 16777619u;
+        }
         if (ui.home)
             h ^= 0x5EEDu;
     }

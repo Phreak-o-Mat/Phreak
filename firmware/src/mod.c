@@ -293,6 +293,14 @@ static __attribute__((noinline)) int32_t mod_added(const track_t *t, uint32_t id
     return 0;
 }
 
+/* (0.9.216) for the screen: each part's per-block destinations as its last block played them (the parameter, its value
+ * then), and its voices' cutoff offset (the latest voice's, Q8: LFO, ENV, the matrix's CUT). The audio writes, the UI
+ * reads (a value a block old at worst) */
+static uint8_t mod_show_n[NPART], mod_show_id[NPART][NMSLOT_LFO];
+static int16_t mod_show_v[NPART][NMSLOT_LFO];
+static int32_t mod_show_cut[NPART];
+static uint8_t mod_show_cut_on[NPART];
+
 /* before a part's block (fx.c mix_part): the per-track offsets, the per-block destinations into t->p.
  * 0 = no slot active (then nothing changed) */
 static __attribute__((noinline)) int mod_begin(track_t *t)
@@ -306,8 +314,10 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     for (k = 0; k < NMSLOT; k++)                        /* (VEL and TIME: at the notes, not here) */
         if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k] && MD_BLOCK(p[P_M1DST + 3u * k]))
             break;
-    if (k == NMSLOT && !at && !ld)
+    if (k == NMSLOT && !at && !ld) {
+        mod_show_n[(t - trk) % NPART] = 0;
         return 0;
+    }
     lfo = mulq15(t->lfo_val, t->lfo_fade);              /* (the LFO of the block before: track_render ticks it) */
     mw->on = 1;
     mw->amp = 0;
@@ -328,7 +338,10 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
         uint32_t id = mw->kid[j];
         const param_desc_t *pd = id >= P_E0 ? eng_edit(ENGINES[t->engine], id - P_E0) : &TP[id];
         t->p[id] = (int16_t)clamp(mw->keep[j] + off[j], pd->min, pd->max);
+        mod_show_id[(t - trk) % NPART][j] = (uint8_t)id;
+        mod_show_v[(t - trk) % NPART][j] = t->p[id];
     }
+    mod_show_n[(t - trk) % NPART] = mw->nk;
     return 1;
 }
 

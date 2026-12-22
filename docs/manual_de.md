@@ -607,6 +607,10 @@ Jeder LFO hat drei Seiten, LFO 1 eine vierte:
 | LFO n C | FADE (Einblenden) | POL (BI, UNI) | STEP (OFF, 2 … 32: gestuft) | – |
 | LFO 1 FIX | PIT ± | FLT ± | SHP ± | AMP |
 
+**Modulation sichtbar (Phreak 2):** Bewegt ein LFO (oder die Mod-Matrix, Aftertouch, beim CUTOFF auch LFO 1 FLT und ENV FLT)
+einen Parameter, zeigt seine Reglerkarte unter dem Balken eine dünne Linie: den Bereich, den die Modulation gerade
+überstreicht. Auf der FILTER-Seite bleibt die eingestellte Filterkurve blass stehen, die gespielte bewegt sich hell darüber.
+
 **DEST:** OFF, PITCH, CUTOFF, RESO, F.ENV, F.DEC, DRIVE, A.DEC, PAN, LEVEL, SPREAD, DELAY, REVERB, KNOB1–KNOB4 (die
 Parameter der HOME-Regler), RATE1–RATE3 (die Rate eines anderen LFOs). LFO 1 FIX: feste Tiefen auf Tonhöhe, Filter,
 Shape und Lautstärke gleichzeitig.

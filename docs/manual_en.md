@@ -594,6 +594,10 @@ Each LFO has three pages, LFO 1 a fourth:
 | LFO n C | FADE (fade-in) | POL (BI, UNI) | STEP (OFF, 2 … 32: stepped) | – |
 | LFO 1 FIX | PIT ± | FLT ± | SHP ± | AMP |
 
+**Modulation you can see (Phreak 2):** when an LFO (or the mod matrix, aftertouch; for CUTOFF also LFO 1 FLT and ENV
+FLT) moves a parameter, its knob card shows a thin line under the gauge: the range the modulation is sweeping. On the
+FILTER page the curve as set stays dim and the one being played moves over it, bright.
+
 **DEST:** OFF, PITCH, CUTOFF, RESO, F.ENV, F.DEC, DRIVE, A.DEC, PAN, LEVEL, SPREAD, DELAY, REVERB, KNOB1–KNOB4 (the
 HOME knobs' parameters), RATE1–RATE3 (another LFO's rate). LFO 1 FIX: fixed depths to pitch, filter, shape and
 amplitude at the same time.
