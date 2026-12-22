@@ -250,13 +250,14 @@ enum { AM_OFF, AM_UP, AM_DN, AM_UPDN, AM_RND, AM_ORD, AM_REPEAT, AM_DNUP, AM_UP8
  * error each step. Separate carries retain polymeter and each ARP rate. */
 #define MIDI_CLOCK_GRID 24000u                    /* fixed units per quarter, divisible by every DIV denominator */
 typedef struct { uint32_t remainder; } midi_grid_t;
-static midi_grid_t midi_seq_grid[NTRK], midi_arp_grid[NPART], midi_click_grid, midi_beat_grid;
+static midi_grid_t midi_seq_grid[NTRK], midi_arp_grid[NPART], midi_click_grid, midi_beat_grid, midi_cgen_grid;
 static __attribute__((noinline)) void midi_grid_reset(void)
 {
     memset(midi_seq_grid, 0, sizeof midi_seq_grid);
     memset(midi_arp_grid, 0, sizeof midi_arp_grid);
     memset(&midi_click_grid, 0, sizeof midi_click_grid);
     memset(&midi_beat_grid, 0, sizeof midi_beat_grid);
+    memset(&midi_cgen_grid, 0, sizeof midi_cgen_grid);
 }
 static __attribute__((noinline)) uint32_t midi_grid_advance(midi_grid_t *g, uint32_t n, uint32_t div)
 {
@@ -1530,7 +1531,8 @@ static void events_block(uint32_t n)
     for (i = 0; i < NTRK; i++)
         seq_tick(&trk[i], seq_n);
     rk_seq_block(seq_n, n);                         /* (Phreak 2: the RACK's lanes on their own) */
-    cgen_block(seq_n);                              /* (Phreak: CHORD GEN, in the sequencer's time) */
+    cgen_block(clock_mode ? midi_grid_advance(&midi_cgen_grid, seq_n, 0u) : seq_n);   /* (Phreak: CHORD GEN, in samples:
+                                                     * with an external clock seq_n counts the clock's units) */
     if (cin_flush)
         cin_record();
     if (song.playing)

@@ -8,7 +8,8 @@
 static struct {
     uint32_t pos, rendered, last_ms, start_ms, interval_ms;
     uint32_t pulse_units, interp_q8, tempo_ms;
-    uint8_t mode, have_pulse, tempo_valid, tempo_n;
+    uint32_t dt_q4;                                /* (0.9.215) six pulses' ms, smoothed (Q4) */
+    uint8_t mode, have_pulse, tempo_valid, tempo_n, dt_jump;
 } midi_clock;
 
 static __attribute__((noinline)) void midi_clock_transport(uint32_t status, uint32_t ms)
@@ -62,7 +63,17 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms)
         midi_clock.tempo_n = 0;
         /* Six clocks are a quarter of a beat. Reject gaps and corrupt bursts. */
         if (dt >= 62u && dt <= 375u) {
-            uint32_t old_beat = beat_samples(), new_beat = (uint32_t)FS * dt / 250u;
+            /* (0.9.215) the pulses come in whole ms: at 124 BPM six of them are 120, 121 or 122 ms, read alone 125, 124 or
+             * 123 BPM. Smoothed over about four beats; a jump of 8 ms or more is a new tempo, taken at once.
+             * The tempo changes only past 0.125 %, the BPM shown only when 0.7 off */
+            uint32_t d16 = dt << 4, q = midi_clock.dt_q4, x10;
+            if (!q || d16 > q + 128u || q > d16 + 128u)
+                midi_clock.dt_jump = 2;             /* (the next one taken as it is too: the jump's own window was half old) */
+            q = midi_clock.dt_jump ? (midi_clock.dt_jump--, d16) : q - (q >> 4) + (d16 >> 4);
+            midi_clock.dt_q4 = q;
+            uint32_t old_beat = beat_samples(), new_beat = (uint32_t)FS * q / 4000u;
+            if (old_beat && (new_beat > old_beat ? new_beat - old_beat : old_beat - new_beat) < old_beat / 800u + 1u)
+                new_beat = old_beat;
             if (song.playing && new_beat != old_beat) {
                 uint32_t i;
                 /* Preserve each track's fractional step phase when the master
@@ -91,7 +102,9 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms)
                 beat_pos = midi_clock_scale_phase(beat_pos, new_beat, old_beat, &midi_beat_grid);
             }
             midi_beat_samples = new_beat;
-            song.g[G_BPM] = (int16_t)clamp((int32_t)((15000u + dt / 2u) / dt), 40, 240);
+            x10 = 2400000u / q;                         /* the BPM x 10 */
+            if ((int32_t)x10 - song.g[G_BPM] * 10 >= 7 || song.g[G_BPM] * 10 - (int32_t)x10 >= 7)
+                song.g[G_BPM] = (int16_t)clamp((int32_t)(x10 + 5u) / 10, 40, 240);
         }
     }
     if (song.playing) {

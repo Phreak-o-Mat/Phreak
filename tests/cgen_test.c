@@ -85,6 +85,59 @@ int main(void)
     stop();
     ck("PLAY's stop: its chord let go", !cg_gated(&trk[0]));
 
+    {   /* (0.9.215) on an external MIDI clock (USB, 120 BPM, 24 pulses a quarter): the same chords on the same 16ths.
+         * seq_n counts the clock's units there, not samples: CHORD GEN ran 0.54 x as fast and off the grid */
+        uint32_t bl, p = 0, nbk = (uint32_t)(2.0 * FS / CTL), g, ms_at[40], nh = 0, ok = 1;
+        double pulse = FS / 48.0;                       /* (120 BPM: a quarter 0.5 s) */
+        fresh(); cg_set[0][CG_ON] = 1; cg_set[0][CG_DENS] = 127; cg_set[0][CG_LOCK] = 1; all_sound(0);
+        song.g[G_CLOCK] = 1; fm1_ms = 0;
+        events_block(CTL);                              /* (the clock mode taken) */
+        midi_enqueue(0xFu | 0xFAu << 8, 1u);
+        g = chord_last[0].gen;
+        for (bl = 0; bl < nbk; bl++) {
+            double now = (double)bl * CTL;
+            fm1_ms = (uint32_t)(now * 1000.0 / FS);
+            while (p * pulse <= now + CTL - 1) { midi_enqueue(0xFu | 0xF8u << 8, 1u); p++; }
+            events_block(CTL);
+            if (chord_last[0].gen != g) {
+                g = chord_last[0].gen;
+                if (nh < 40u) ms_at[nh] = fm1_ms;
+                nh++;
+            }
+        }
+        for (i = 2; i < nh && i < 40u; i++) {           /* (from the third: the clock's tempo known) */
+            int32_t d = (int32_t)(ms_at[i] - ms_at[i - 1]);
+            ok &= d >= 110 && d <= 140;
+        }
+        printf("    external clock: %u chords in 2 s, %u %u %u ms ..\n", nh, nh > 1 ? ms_at[1] : 0, nh > 2 ? ms_at[2] : 0,
+               nh > 3 ? ms_at[3] : 0);
+        ck("RATE 1/16 on an external MIDI clock at 120 BPM: a chord every 125 ms, as on the internal one", ok && nh >= 14u && nh <= 17u);
+        song.g[G_CLOCK] = 0; events_block(CTL);
+    }
+    {   /* (0.9.215) 124 BPM on pulses in whole ms (six of them 120 .. 122 ms): the BPM shown stays 124, the tempo still */
+        double pulse_ms = 60000.0 / 124 / 24;
+        uint32_t p = 0, bl, lo = 999, hi = 0, changes = 0, lastb = 0;
+        fresh(); song.g[G_CLOCK] = 1; fm1_ms = 0; events_block(CTL);
+        midi_enqueue(0xFu | 0xFAu << 8, 1u);
+        for (bl = 0; bl < (uint32_t)(12.0 * FS / CTL); bl++) {
+            double now = bl * (double)CTL * 1000 / FS;
+            fm1_ms = (uint32_t)now;
+            while (p * pulse_ms <= now) { midi_enqueue(0xFu | 0xF8u << 8, 1u); p++; }
+            events_block(CTL);
+            if (bl > 3u * FS / CTL) {
+                lo = song.g[G_BPM] < (int)lo ? (uint32_t)song.g[G_BPM] : lo;
+                hi = song.g[G_BPM] > (int)hi ? (uint32_t)song.g[G_BPM] : hi;
+                changes += lastb && beat_samples() != lastb;
+                lastb = beat_samples();
+            }
+        }
+        printf("    external clock 124 BPM in whole ms: shown %u .. %u, tempo changes %u, a beat %u samples (exact %.0f)\n", lo, hi,
+               changes, beat_samples(), FS * 60.0 / 124);
+        ck("an external 124 BPM (pulses in whole ms): the BPM shown stays 124, the tempo steady, within 0.1 %",
+           lo == 124u && hi == 124u && changes <= 2u && beat_samples() > 21318u && beat_samples() < 21360u);
+        song.g[G_CLOCK] = 0; events_block(CTL);
+    }
+
     {   /* the defaults (DENS 45 %, LEN 8): ten throws, each locked and played three loops */
         int same = 1;
         uint32_t c = 0, r;
