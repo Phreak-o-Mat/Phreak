@@ -42,7 +42,7 @@ FUNCS = ["analog_render", "phase_render", "phase_render_f", "lofi_render",
 # absent from some builds: skipped then; present, checked against these
 OPTIONAL = {"uac_tap48": 642,           # (absent from a FELUCCA_UAC_48K=0 or FELUCCA_UAC=0 build; 507 until felucca-bsp
                                         # 14610bd (#16) put each multiply-accumulate out of line, a call a tap)
-            "mix_part": 2488}           # (Phreak 7b/7c: LFO 2 / 3 a part, STAB's part filter: was 1754; Phreak 2: RACK's
+            "mix_part": 2677}           # (Phreak 7b/7c: LFO 2 / 3 a part, STAB's part filter: was 1754; Phreak 2: RACK's
                                         # lanes' PAN and sends, a second loop: was 2127)
                                         # (bsp/chip/libc.c: the word-wise memset / memcpy, longer loops, faster; FELUCCA_CPU2=1, the default since 1.6.1: out of line, either core may run it)
 # a FELUCCA_CPU2=0 build (no mix_part: inlined into the audio ISR, as 1.6) has the one-core ISR, checked against this

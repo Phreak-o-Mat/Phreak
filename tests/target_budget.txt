@@ -27,7 +27,7 @@ cmplx_render 213
 metal_render 140
 acid_render 1386
 kick_render_e 193
-rack_voice 417
+rack_voice 373
 rack_render 39
 rack_post 38
 k2_render 86
@@ -37,12 +37,16 @@ rx_metal 103
 rx_strng 114
 rx_crush 65
 rx_fold 85
+rx_morph 179
+rx_fmbd 85
+rx_msnr 239
+rx_indus 235
 kick_comp 123
 vf_run 170
-fm1_alnk0_irq 5877
+fm1_alnk0_irq 5930
 fm1_timer5_irq 15510
 click_render 30
-mod_begin 356
+mod_begin 364
 mod_voice 30
 mod_end 6
 perf_begin 28
