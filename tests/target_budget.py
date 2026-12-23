@@ -24,6 +24,7 @@ FUNCS = ["analog_render", "phase_render", "phase_render_f", "lofi_render",
          "rack_render", "rack_voice", "rack_post", "k2_render",   # Phreak: RACK (eng_rack.c): a lane (rack_render: straight or
                                                             # through rack_post's FILTER / PAN / sends), its voice (the drums' dv_*_run apart), KICK2
          "rx_kick3", "rx_snar2", "rx_metal", "rx_strng", "rx_crush", "rx_fold",   # Phreak 2: RACK's newer machines (eng_rack_x.c)
+         "rx_morph", "rx_fmbd", "rx_msnr", "rx_indus",       # .. (0.9.213)
          "vf_run",                                          # the filter's samples (vfilt.c): CMPLX a voice, STAB a part (+ its side)
          "fm1_alnk0_irq", "fm1_timer5_irq",               # the audio ISR; TIMER5: the key / LED scan (bsp/boards/fm1/fm1_input.h)
          "mix_part",                                        # a part's block (fx.c), on either core since the second

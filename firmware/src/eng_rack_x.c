@@ -429,7 +429,10 @@ static __attribute__((noinline)) void rx_indus(voice_t *v, const uint8_t *l, int
     v->s[7] = (int32_t)t;
 }
 
-static void rx_render(uint32_t mc, voice_t *v, const uint8_t *l, int32_t st, int32_t *out, uint32_t n, const vmod_t *m)
+/* (0.9.217) not inlined: its switch inside rack_voice's lane loop counted as ten calls in a loop there (target budget,
+ * rack_voice 631 for 417 with four more machines); one call it is, the switch runs once a lane and block */
+static __attribute__((noinline)) void rx_render(uint32_t mc, voice_t *v, const uint8_t *l, int32_t st, int32_t *out,
+                                                uint32_t n, const vmod_t *m)
 {
     switch (mc) {
     case RM_KICK3: rx_kick3(v, l, st, out, n, m); break;
