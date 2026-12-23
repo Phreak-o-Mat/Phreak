@@ -260,18 +260,17 @@ static inline void rx_bd_env(voice_t *v, const uint8_t *l, int32_t *a0, int32_t 
     *pe1 = v->s[1];
 }
 static inline uint32_t rx_bd_inc(int32_t p, int32_t d, int32_t e) { return rx_inc(p + ((d * (e >> 12)) >> 12)); }
-static inline int32_t rx_blep(uint32_t ph, uint32_t inc)   /* polyBLEP at a wrap (Q15, ph and inc as phases) */
+static inline int32_t rx_blep(uint32_t ph, uint32_t dt, uint32_t rdt)   /* polyBLEP at a wrap (Q15); dt = inc >> 16,
+                                                     * rdt = 2^30 / dt (a block's: no divide a sample) */
 {
-    uint32_t dt = inc >> 16, t = ph >> 16;
+    uint32_t t = ph >> 16;
     int32_t x;
-    if (!dt)
-        return 0;
     if (t < dt) {
-        x = (int32_t)((t << 15) / dt);                /* 0..1 (Q15) */
+        x = (int32_t)((t * rdt) >> 15);               /* 0..1 (Q15) */
         return x + x - ((x * x) >> 15) - 32768;
     }
     if (t > 65535u - dt) {
-        x = (int32_t)(((t - 65536u) << 15) / dt);     /* -1..0 */
+        x = -(int32_t)(((65536u - t) * rdt) >> 15);   /* -1..0 */
         return ((x * x) >> 15) + x + x + 32768;
     }
     return 0;
@@ -290,12 +289,15 @@ static __attribute__((noinline)) void rx_morph(voice_t *v, const uint8_t *l, int
     int32_t k = (int32_t)(inc0 / 1739u) + 1867, vel = (v->vel ? v->vel : 100) * 258;   /* a soft top over 12 x the pitch */
     w0 = w0 > 12287 ? 12287 : w0, w1 = w1 > 12287 ? 12287 : w1, dw = (w1 - w0) >> CTL_LOG2;
     k = k > 32767 ? 32767 : k;
+    uint32_t bdt = (inc0 > inc1 ? inc0 : inc1) >> 16, rdt;   /* (the block's widest step: the BLEP's width) */
+    bdt = bdt ? bdt : 1u;
+    rdt = (1u << 30) / bdt;
     for (i = 0; i < (int32_t)n; i++) {
         int32_t amp = (a0 + ((a1 - a0) >> CTL_LOG2) * i) >> 9, w = w0 + dw * i, f = w & 4095, a, b, x;
         int32_t sn = sine_i(ph), tr = (int32_t)(ph >> 16) - 32768;   /* tr: a saw, made a triangle below */
-        int32_t sw = tr - rx_blep(ph, inc), sq;
+        int32_t bl = rx_blep(ph, bdt, rdt), sw = tr - bl, sq;
         tr = (tr < 0 ? -tr : tr) * 2 - 32768;
-        sq = (ph < 0x80000000u ? 32767 : -32767) + rx_blep(ph, inc) - rx_blep(ph + 0x80000000u, inc);
+        sq = (ph < 0x80000000u ? 32767 : -32767) + bl - rx_blep(ph + 0x80000000u, bdt, rdt);
         if (w < 4096) a = sn, b = tr;
         else if (w < 8192) a = tr, b = sw;
         else a = sw, b = sq;
@@ -388,6 +390,7 @@ static __attribute__((noinline)) void rx_indus(voice_t *v, const uint8_t *l, int
     int32_t a0, a1, p0, b0, b1, e20, e21, e30, e31, n0, n1, i, j, p = rx_pitch(v, l, st, m, 50);
     int32_t nlen = rx_ms(l[5], 20, 600), body = l[3] * 258, clank = l[4] * 200, dirt = 1 + l[7] / 16;
     uint32_t atk = (uint32_t)rx_ms(l[6], 0, 800) * 44u;   /* C.ATK: 0 a hard strike, up to 0.8 s to swell */
+    uint32_t ratk = atk ? (1u << 30) / atk : 0u;          /* (its 1/x: a block's divide, not a sample's) */
     int32_t y = v->s[5];
     uint32_t t = (uint32_t)v->s[7], ph = v->ph[0], inc, binc, bi[6];
     if (!t)
@@ -412,8 +415,10 @@ static __attribute__((noinline)) void rx_indus(voice_t *v, const uint8_t *l, int
         c = mulq15(sine_i(t * bi[0]) + sine_i(t * bi[1]), ra);   /* (t x inc: each mode's phase, no state to keep) */
         c += mulq15(sine_i(t * bi[2]) + sine_i(t * bi[3]), r2) * 3 >> 2;
         c += mulq15(sine_i(t * bi[4]) + sine_i(t * bi[5]), r3) >> 1;
-        if (t < atk)                                   /* (a square curve: it swells, then rings) */
-            c = mulq15(c, (int32_t)((t << 15) / atk) * (int32_t)((t << 15) / atk) >> 15);
+        if (t < atk) {                                 /* (a square curve: it swells, then rings) */
+            int32_t r = (int32_t)((t * ratk) >> 15);
+            c = mulq15(c, r * r >> 15);
+        }
         x += mulq15(c, clank);
         y = rx_noise(&v->s[3]) * 2;
         na = l[5] ? (n0 + ((n1 - n0) >> CTL_LOG2) * i) >> 9 : 0;   /* N.LEN 0: no noise */
