@@ -1,0 +1,65 @@
+# Phreak in the browser, on GitHub Pages (https://phreak-o-mat.github.io/Phreak/):
+#   play/     the firmware's sources built for the browser (web/emu: WebAssembly, the same code the FM-1 runs)
+#   editor/   the web editor (web/editor.html), to connect a FM-1 over USB MIDI
+# fmhub.json's "play" and "editor" point here: the Firmware Hub's green play key and its editor link.
+# Runs on each push to main and by hand (Actions > pages > Run workflow). Needs Settings > Pages > Source: GitHub Actions.
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0            # (the version counts the commits)
+      - name: hardware layer
+        run: git submodule update --init --depth 1 firmware/bsp
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: generator tools
+        run: python3 -m pip install -q "fonttools==4.69.1" "pillow>=10,<12"
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+      - name: generated headers (fonts, icons, tables)
+        run: python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+      - name: the firmware in WebAssembly
+        run: EMU_PREVIEW=0 sh web/emu/build.sh
+      - name: the site
+        run: |
+          mkdir -p _site/play _site/editor
+          cp -r build/emu/. _site/play/
+          cp web/editor.html _site/editor/index.html
+          cp web/fukiai.ttf web/FUKIAI-LICENSE.txt _site/editor/
+          cat > _site/index.html <<'EOF'
+          <!DOCTYPE html><meta charset="utf-8"><title>Phreak</title>
+          <meta http-equiv="refresh" content="0; url=play/">
+          <p><a href="play/">Phreak in the browser</a> &middot; <a href="editor/">Web editor</a> &middot;
+          <a href="https://github.com/Phreak-o-Mat/Phreak">Source (GPL-3.0)</a></p>
+          EOF
+      - uses: actions/upload-pages-artifact@v3
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

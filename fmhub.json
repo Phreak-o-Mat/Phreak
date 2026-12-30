@@ -3,13 +3,15 @@
   "displayname": "Phreak",
   "author": "Phreak-o-Mat",
   "kinds": [
-    "groovebox",
+    "groove",
     "drums",
     "synth"
   ],
   "devices": [
     "m-vave-fm-1"
   ],
+  "play": "https://phreak-o-mat.github.io/Phreak/play/",
+  "editor": "https://phreak-o-mat.github.io/Phreak/editor/",
   "cheat": "https://github.com/Phreak-o-Mat/Phreak/blob/main/docs/cheatsheet_en.pdf",
   "image": "docs/card.png",
   "color": "#4A8DFF",
