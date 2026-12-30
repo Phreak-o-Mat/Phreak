@@ -17,6 +17,17 @@ static int32_t graph_ht = 100;
 /* Matches voice.c: attack is linear, decay and release are exponential
  * (env += (target - env) * k each tick, ~99 % after the set time). Time
  * axis is the parameter value (the times themselves are exponential). */
+static void fm_dot(int32_t x, int32_t y, uint16_t c);
+/* (0.9.223) the track's newest sounding voice (its envelope running), or 0 */
+static const voice_t *env_voice(const track_t *t)
+{
+    const voice_t *b = 0;
+    uint32_t i;
+    for (i = 0; i < NVOICE; i++)
+        if (t->v[i].active && t->v[i].stage >= 1u && t->v[i].stage <= 3u && (!b || t->v[i].age > b->age))
+            b = &t->v[i];
+    return b;
+}
 static void graph_adsr(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
@@ -24,7 +35,28 @@ static void graph_adsr(const track_t *t, uint16_t c)
     int32_t top = 6 * graph_ht / 100, bot = 88 * graph_ht / 100, sus = t->p[pg->id[2]] * 1000 / 127;   /* 0..1000 */
     int32_t x0 = 12, x1 = x0 + a, x3 = 226 - r, i, px, py;
     int32_t e = 32768;                                                  /* exp(-4.6 u), Q15 */
+    uint16_t fb[4];
 #define EGY(lvl) (bot - (lvl) * (bot - top) / 1000)
+    cv_fill_bands(fb);                                                  /* (0.9.223) the area under it, first */
+    for (i = x0; i <= x3 + r; i++) {
+        int32_t lv;
+        if (i <= x1)
+            lv = (i - x0) * 1000 / (a ? a : 1);
+        else if (i <= x1 + d) {
+            int32_t k, q = 32768;
+            for (k = 0; k < i - x1; k++)
+                q = (q * (32768 - 150733 / d)) >> 15;
+            lv = sus + ((1000 - sus) * q >> 15);
+        } else if (i <= x3)
+            lv = sus;
+        else {
+            int32_t k, q = 32768;
+            for (k = 0; k < i - x3; k++)
+                q = (q * (32768 - 150733 / r)) >> 15;
+            lv = sus * q >> 15;
+        }
+        cv_fill_col(i, EGY(lv), bot, top, bot, fb, 0);
+    }
     cv_rect(PANEL_X0, bot + 2, PANEL_W, 1, T_RAISE);
     cv_line_t(x0, bot, x1, top, c, 2);                                  /* attack: linear */
     px = x1;
@@ -46,6 +78,36 @@ static void graph_adsr(const track_t *t, uint16_t c)
         cv_line_t(px, py, x3 + i, EGY(sus * e >> 15), c, 2);
         px = x3 + i;
         py = EGY(sus * e >> 15);
+    }
+    {                                                    /* (0.9.223) where the newest voice is on it: a dot */
+        const voice_t *v = env_voice(t);
+        if (v) {
+            int32_t lv = (int32_t)((v->env >> 12) * 1000 >> 12), dx = x0, k, q = 32768;   /* its level, 0..1000 */
+            if (v->stage == 1u)                          /* attack: up the line */
+                dx = x0 + lv * a / 1000;
+            else if (v->stage == 2u) {                   /* decay: where the curve has its level; then SUS's start */
+                for (k = 0, dx = x1 + d; k <= d; k++) {
+                    if (sus + ((1000 - sus) * q >> 15) <= lv + 2) {
+                        dx = x1 + k;
+                        break;
+                    }
+                    q = (q * (32768 - 150733 / d)) >> 15;
+                }
+                if (lv <= sus + 4)                       /* holding at SUS: on its line's start */
+                    dx = x1 + d;
+            } else {                                     /* release: down the tail, by the level left of SUS */
+                int32_t from = sus > 0 ? sus : 1000;
+                for (k = 0, dx = x3 + r; k <= r; k++) {
+                    if ((from * q >> 15) <= lv) {
+                        dx = x3 + k;
+                        break;
+                    }
+                    q = (q * (32768 - 150733 / r)) >> 15;
+                }
+            }
+            cv_rect(dx, EGY(lv) + 4, 1, bot - EGY(lv) - 3 > 0 ? bot - EGY(lv) - 3 : 0, T_MID);   /* a line down: now */
+            cv_rrect(dx - 3, EGY(lv) - 3, 7, 7, 3, T_ACCENT, T_SURF);
+        }
     }
 #undef EGY
 }
@@ -70,7 +132,9 @@ static void graph_lfo(const track_t *t, uint16_t c)
     uint32_t ph0 = (uint32_t)LP(t, n, LK_PHASE) << 25, w = (uint32_t)LP(t, n, LK_WAVE), cyc = PANEL_W / 2u;
     uint32_t now = n ? t->lx[n - 1u].ph : t->lfo_ph;
     int32_t z = uni ? cy + a : cy;                   /* the zero line: POL UNI draws 0..+1 over it */
+    uint16_t fb[4];
 #define LFY(v) (uni ? z - ((v) + 32768) * a / 32768 : cy - (v) * a / 32768)
+    cv_fill_bands(fb);
     cv_rect(PANEL_X0, z, PANEL_W, 1, T_RAISE);
     for (x = 0; x < PANEL_W; x++) {
         uint32_t ph = ph0 + (uint32_t)x * (0xFFFFFFFFu / cyc), r = (uint32_t)(x / 20) * 2654435761u, v;
@@ -88,6 +152,10 @@ static void graph_lfo(const track_t *t, uint16_t c)
         } else
             v = (uint32_t)lfo_value(t, n, ph, r | 1u, 0);
         y = LFY((uni ? (int32_t)v * 2 - 32768 : (int32_t)v));
+        if (y < z)                                   /* (0.9.223) the area to the zero line, fading away from it */
+            cv_fill_col(PANEL_X0 + x, y, z, cy - a, z - 1, fb, 1);
+        else if (y > z)
+            cv_fill_col(PANEL_X0 + x, y, z + 1, z + 1, cy + a, fb, 0);
         if (x)
             cv_line_t(PANEL_X0 + x - 1, py, PANEL_X0 + x, y, c, 2);
         py = y;
@@ -1048,6 +1116,12 @@ static uint32_t graph_signature(void)
     h ^= (uint32_t)pg->graph * 131u + TSEL->eng_req + song.sel * 7777u + ui.page * 1291u;
     if (strip_kind() == SK_TITLE)                    /* MENU > LARGE: the page's title (its engine, its number) */
         return h ^ 0x5A17u;
+    if (pg->graph == GR_ADSR && strip_kind() == SK_NONE && env_voice(t))   /* (0.9.223) the envelope's dot moves */
+        h ^= (uint32_t)(env_voice(t)->env >> 16) * 2654435761u ^ env_voice(t)->stage;
+#if FELUCCA_STAB
+    if (pg->graph == GR_RKENV && strip_kind() == SK_NONE)   /* (0.9.223) the drum envelope's dot moves */
+        h ^= rk_env_now(t) / 256u * 2246822519u;
+#endif
     if (pg->graph == GR_LFO && strip_kind() == SK_NONE)   /* Phreak: the LFO's dot moves */
         h ^= (uint32_t)(lfo_of_page(pg) ? t->lx[lfo_of_page(pg) - 1u].ph : t->lfo_ph) >> 25;
     if (

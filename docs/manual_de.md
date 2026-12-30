@@ -1080,6 +1080,8 @@ HOME schließt.
 | MIDI | MIDI IN, T1–T4 CHANNEL, AUTO SELECT, SCREEN WAKE, LEARN CLEAR |
 | SYSTEM | USB SERIAL, RESTORE LAST, HELP, 2ND CORE (ab Werk ON; OFF: nur ein Kern), CLEAR ALL, CALIBRATION, INFO, ABOUT |
 
+Jede Spur hat ihre eigene Farbe (D1..D8 von Rot bis Cyan, S1..S3 Blau, Violett, Pink): Die Farbe der gewählten Spur zeigen das Spur-Badge, der gerade gedrehte Regler, der Cursor und die laufenden Punkte; die Kacheln in der Leiste und die klingenden Kacheln auf HOME zeigen jeweils ihre eigene. Auf MONO (Schwarz-Weiß) bleibt die Akzentfarbe der Palette. Die ENV-Seiten (Synth und Drums) zeigen einen Punkt, der beim Spielen über die Hüllkurve läuft.
+
 **INFO** zeigt die Firmware-Version (v0.9.<Build-Nummer>: Die Nummer steigt mit jeder Änderung), die USB-Verbindung,
 die CPU-Last und AUDIO: wie lange der letzte Audio-Block zum Rechnen brauchte und der längste bisher (in µs, von 2902
 pro Block). Im Browser-Emulator stehen dort „EMU“: Seine Uhr ist simuliert, er kann die Rechenzeit des Chips nicht messen.

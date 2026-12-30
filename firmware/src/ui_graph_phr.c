@@ -72,6 +72,15 @@ static void gp_filter(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t type,
 {
     int32_t pass, i, px = 0, py = 0;
     int32_t z = y + h * 18 / 54;                         /* the 0 dB line */
+    uint16_t fb[4];
+    if (c != T_DIM) {                                    /* (0.9.223) the pass band filled (not the dim set curve) */
+        int32_t xc = x + clamp(cut, 0, 127) * w / 127;
+        cv_fill_bands(fb);
+        for (i = 0; i < w; i++) {
+            int32_t oct = (x + i - xc) * 640 / w, db = type ? gp_resp(type, oct, reso) : 0;
+            cv_fill_col(x + i, clamp(z - db * h / (54 * 16), y, y + h), y + h, y, y + h, fb, 0);
+        }
+    }
     cv_rect(x, z, w, 1, T_LINE);
     for (pass = env ? 0 : 1; pass < 2; pass++) {
         int32_t cc = clamp(cut + (pass ? 0 : env * 2), 0, 127), xc = x + cc * w / 127;
@@ -333,7 +342,7 @@ static uint32_t vt_sounding(void)
 }
 /* (Phreak 2) HOME with eleven tracks: D1..D8 as pads (their machine's short name, Dn, a dot while it sounds; muted:
  * framed REC, MUTE), S1..S3 as tiles (Sn and the engine, the sound's name, CHD with CHORD GEN on); the selected
- * one filled */
+ * one filled. 0.9.223: a sounding one lights up whole (its fill half ACCENT; the selected one brighter), no dot */
 static void graph_home_vt(uint16_t c)
 {
     uint32_t v, cur = vt_cur(), snd = vt_sounding();
@@ -341,7 +350,10 @@ static void graph_home_vt(uint16_t c)
     for (v = 0; v < VT_N; v++) {
         int32_t x, y, w, h;
         int mu = vt_muted(v), sel = v == cur;
+        int lit = (int)((snd >> v) & 1u) && !mu;
         uint16_t f = sel ? c : mu ? T_SURF : T_RAISE, ink = sel ? T_INK : mu ? T_DIM : T_TEXT;
+        if (lit)                                                 /* (0.9.223) sounding: the tile lights up */
+            f = sel ? ux_mix_rgb(c, vt_hue(v), 50) : ux_mix_rgb(f, vt_hue(v), 60);   /* (in its track's colour) */
         if (v < NLANE)
             x = PANEL_X0 - 4 + (int32_t)(v % 4u) * 57, y = 4 + (int32_t)(v / 4u) * 34, w = 54, h = 30;
         else
@@ -349,6 +361,8 @@ static void graph_home_vt(uint16_t c)
         cv_rrect(x, y, w, h, 5, f, T_SURF);
         if (mu)
             cv_frame(x, y, w, h, T_REC);
+        else if (!lit)
+            cv_rect(x + 2, y + h - 4, w - 4, 2, vt_hue(v));   /* (0.9.223) its colour: a line along the bottom */
         vt_label(v, lb);
         if (v < NLANE) {
             cv_text_on(x + 5, y + 3, &AF_M, vt_abbr(v), ink, f);
@@ -366,13 +380,22 @@ static void graph_home_vt(uint16_t c)
             else if (cg_set[(v - NLANE + 1u) % NTRK][CG_ON])
                 cv_text_r(x + w - 4, y + h - 13, &AF_S, "CHD", sel ? T_INK : T_ACCENT, f);
         }
-        if ((snd >> v) & 1u)                                     /* sounding: a dot */
-            cv_rrect(v < NLANE ? x + 6 : x + 6, y + h - 7, 4, 4, 2, sel ? T_INK : T_ACCENT, f);
+        if (((snd >> v) & 1u) && !lit && !mu)                    /* sounding (muted: none): a dot */
+            cv_rrect(x + 6, y + h - 7, 4, 4, 2, sel ? T_INK : T_ACCENT, f);
     }
 }
 
 /* (Phreak 2) a D track's ENV: its level over time (rack_amp_env) from the hit, the attack, the hold, the decay to -60 dB;
  * DEC 127: no decay of its own, the machine's (a dim line on); ATK HOLD DEC in ms top right */
+/* (0.9.223) samples since the selected lane's hit while it sounds, else all ones */
+static uint32_t rk_env_now(const track_t *t)
+{
+    uint32_t ti = rack_ti(t), sel = rack_sel[ti] % NLANE;
+    const drum_lane_t *K = rack_lanes_of(t);
+    if (!K || !K[sel].owner || K[sel].owner > NVOICE || !t->v[K[sel].owner - 1u].active)
+        return 0xFFFFFFFFu;
+    return rk_at[ti % NTRK][sel];
+}
 static void graph_rack_env(const track_t *t, uint16_t c)
 {
     uint32_t ti = rack_ti(t), sel = rack_sel[ti] % NLANE, a, h, d, as, hs, ds, span, x;
@@ -393,6 +416,14 @@ static void graph_rack_env(const track_t *t, uint16_t c)
         px = (int32_t)x, py = y;
     }
     (void)px;
+    {                                                    /* (0.9.223) the lane sounding: a dot where its hit is now */
+        uint32_t at = rk_env_now(t);
+        if (at != 0xFFFFFFFFu && at < span) {
+            int32_t ex = PANEL_X0 + (int32_t)((uint64_t)at * PANEL_W / span), ey = bot - rack_amp_env(l, at) * (bot - top) / 32767;
+            cv_rect(ex, ey + 4, 1, bot - ey - 3 > 0 ? bot - ey - 3 : 0, T_MID);
+            cv_rrect(ex - 3, ey - 3, 7, 7, 3, T_ACCENT, T_SURF);
+        }
+    }
     cv_text(PANEL_X0, 4, &AF_S, N_RACK_M[rack_m(l)], T_MID);
     str_cpy(b, "ATK ", sizeof b);
     fmt_int(b + str_len(b), (int32_t)(as / 44u));

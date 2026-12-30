@@ -792,14 +792,21 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
             GFX_HOOK_ALIGN(0, 0, 0, vf == &AF_M ? 17 + AF_M.asc : 20 + AF_S.asc, AL_B, "card unit on its value's baseline");
             cv_text_on(x + 3, 20, &AF_S, unit, T_MID, T_SURF);     /* on the value's baseline (S) */
         }
-        if (!strip && ratio >= 0) {
-            int32_t gw = COL_W - 10, fx = ratio * gw / 1000;
-            cv_rrect(5, 38, gw, 3, 1, ux.style ? T_LINE : T_BG, T_SURF);   /* (LINE: no card to cut it from) */
-            cv_rrect(5, 38, fx < 3 ? 3 : fx, 3, 1, hot ? T_ACCENT : vc == T_DIM ? T_DIM : T_THEME, T_BG);
-            if (mr) {                                   /* (0.9.216) the modulation's range: a thin line under it */
-                int32_t x0 = 5 + mlo * gw / 1000, x1 = 5 + mhi * gw / 1000;
-                cv_rect(x0, 42, x1 > x0 ? x1 - x0 + 1 : 1, 1, T_MID);
+        if (!strip && ratio >= 0) {                     /* (0.9.223) the gauge: an arc, a knob's sweep laid flat */
+            int32_t gw = COL_W - 10, fx = ratio * gw / 1000, z0 = 0, i;
+            const param_desc_t *d = sp.fn == span_param ? (const param_desc_t *)sp.p : 0;
+            uint16_t fc = hot ? T_ACCENT : vc == T_DIM ? T_DIM : T_THEME, tc = T_RAISE;
+            if (d && d->min < 0 && d->max > 0)          /* bipolar (PAN, DEPTH, TRN ..): from its 0, as a knob */
+                z0 = RATIO(d, 0) * gw / 1000;
+            for (i = 0; i < gw; i++) {
+                int32_t u = 2 * i - (gw - 1), y = 36 + 4 * u * u / ((gw - 1) * (gw - 1));   /* a parabola: 36 .. 40 */
+                int on = z0 ? (i >= (fx < z0 ? fx : z0) && i <= (fx > z0 ? fx : z0)) : i <= fx;
+                cv_rect(5 + i, y, 1, 3, on ? fc : tc);
+                if (mr && i >= mlo * gw / 1000 && i <= mhi * gw / 1000)   /* (0.9.216) the modulation's range */
+                    cv_rect(5 + i, y + 3 < COL_H - 1 ? y + 3 : COL_H - 2, 1, 1, T_MID);
             }
+            if (z0)                                     /* the 0: a nub */
+                cv_rect(5 + z0, 35, 1, 1, T_MID);   /* (row 35: under the value strip, ROLL_Y + ROLL_H) */
         }
     } else
         ui.roll[c].from[0] = 0;                         /* (Phreak) an empty card: no roll left to end (#63 soak) */
@@ -964,8 +971,9 @@ static void draw_foot(void)
         for (v = 0; v < VT_N; v++) {
             int32_t cx = 9 + (int32_t)v * 20 + (v >= NLANE ? 4 : 0);
             int mu = vt_muted(v);
-            uint16_t fill = v == cur ? T_THEME : mu ? T_BG : T_RAISE;
-            uint16_t ink = v == cur ? T_INK : mu ? T_REC : T_MID;
+            uint16_t hue = vt_hue(v);                    /* (0.9.223) each its colour: the selected one filled */
+            uint16_t fill = v == cur ? hue : mu ? T_BG : T_RAISE;
+            uint16_t ink = v == cur ? (ux.light ? 0xFFFFu : T_BG) : mu ? T_REC : ux_mix_rgb(T_MID, hue, 70);
             cv_rrect(cx, 1, 18, 13, 3, fill, T_BG);
             if (mu)
                 cv_frame(cx, 1, 18, 13, T_REC);
@@ -1835,6 +1843,10 @@ static void ui_draw(void)
 {
     static uint8_t counting;
     style_apply();
+#if FELUCCA_STAB
+    if (ux_track_accent(vt_cur()))                      /* (0.9.223) the track's colour: ACCENT */
+        ui.force = 1;
+#endif
     midi_cc_mutes();                                    /* (Phreak) a MUTE changed: its CC out (midi_control.c) */
     ui.frame++;
     if (counting != (uint8_t)seq_counting()) {          /* a count-in began or ended: the page drawn again after it */

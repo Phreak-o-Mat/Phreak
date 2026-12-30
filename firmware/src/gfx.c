@@ -85,7 +85,8 @@ static struct {
     uint16_t pal[5];             /* the five as stored: color1 color2 color3 primary secondary (the editor shows them) */
     uint16_t bg, surf, text, theme, accent;
     uint16_t mid, dim, line, sel, tint, ink, rec, raise, key, lane, grid, ok;
-    uint8_t light, mono;
+    uint8_t light, mono, bw;
+    uint16_t accent0;            /* (0.9.223) the palette's own ACCENT (a track's colour in its place) */
     uint8_t style;               /* MENU > STYLE (ui.c style_apply): ST_FLAT, ST_LINE */
     uint32_t gen;                /* bumped by palette_set (the text ramps follow) */
 } ux;
@@ -130,6 +131,16 @@ static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
         out |= (uint32_t)(x + (d + (d >= 0 ? 50 : -50)) / 100) << SH[k];
     }
     return (uint16_t)out;
+}
+/* (0.9.223) ux_mix by channel on every palette, GREY too: a mix that keeps the ACCENT's colour (a sounding tile) */
+static uint16_t ux_mix_rgb(uint16_t a, uint16_t b, int32_t pct)
+{
+    int mono = ux.mono;
+    uint16_t c;
+    ux.mono = 0;
+    c = ux_mix(a, b, pct);
+    ux.mono = (uint8_t)mono;
+    return c;
 }
 static uint32_t ux_luma(uint16_t c)        /* 0..255 */
 {
@@ -179,7 +190,36 @@ static void palette_set(uint32_t i)
         ux.dim = ux.line = ux.raise = ux.lane = UI_BW_GREY;   /* the one grey: inactive, tracks, wells */
         ux.tint = ux.grid = p->c1;
     }
+    ux.accent0 = ux.accent;                      /* (0.9.223: a track's colour may take ACCENT's place, ux_track_accent) */
+    ux.bw = !cust && i == UI_BW_INDEX;
     ux.gen++;                                    /* the text ramps change with the coverage curve */
+}
+
+/* (0.9.223) TRACK COLOURS: D1..D8 and S1..S3 each a hue of their own, round the wheel from the kick's red to S3's pink;
+ * the selected one's is ACCENT (the badge, the hot knob, the cursor, the dots), the strip's tiles and HOME's sounding
+ * ones each in their own. A light palette: a third darker; MONO (black and white): none, the palette's accent */
+static const uint16_t VT_HUE[11] = {
+    RGB(0xE5, 0x48, 0x4D), RGB(0xF7, 0x6B, 0x15), RGB(0xFF, 0xB2, 0x24), RGB(0xE8, 0xD4, 0x3A),   /* BD SD CP CH */
+    RGB(0x8D, 0xC6, 0x3F), RGB(0x30, 0xB4, 0x6C), RGB(0x12, 0xB5, 0x9F), RGB(0x10, 0xAD, 0xD6),   /* OH TM B2 CY */
+    RGB(0x4E, 0x73, 0xF0), RGB(0x9E, 0x5E, 0xE0), RGB(0xE0, 0x50, 0xA8)};                        /* S1 S2 S3 */
+static uint8_t ux_hues_off;                      /* (the host tests' gray checks: ACCENT, as they set it, in every hue's place) */
+static uint16_t vt_hue(uint32_t v)
+{
+    uint16_t c = VT_HUE[v % 11u];
+    if (ux_hues_off)
+        return ux.accent;
+    if (ux.bw)
+        return ux.accent0;
+    return ux.light ? ux_mix_rgb(c, 0, 30) : c;
+}
+static int ux_track_accent(uint32_t v)           /* 1: ACCENT changed (everything drawn again) */
+{
+    uint16_t a = vt_hue(v);
+    if (ux_hues_off || a == ux.accent)
+        return 0;
+    ux.accent = a;
+    ux.gen++;
+    return 1;
 }
 
 /* settings store a tagged id; ids below 20 are the palettes of earlier firmware */
@@ -309,6 +349,29 @@ static uint32_t rr_cov(int32_t r, int32_t i, int32_t j)
 }
 /* a filled rectangle with rounded corners (r <= 8), the corners anti-aliased against `under` (what lies
  * behind it): the flat look's cards, panels, rows, bars and buttons */
+/* (0.9.223) the area under a curve: a column x from y to base, in 4 bands of THEME over BG (32, 22, 14, 8 %) that
+ * hold to the graph's rows (top .. bot): the fill fades towards its line's far side. cv_fill_bands() makes the 4 */
+static void cv_fill_bands(uint16_t *b)
+{
+    static const uint8_t P[4] = {32, 22, 14, 8};
+    uint32_t k;
+    for (k = 0; k < 4u; k++)
+        b[k] = ux_mix(ux.bg, ux.theme, P[k]);
+}
+static void cv_fill_col(int32_t x, int32_t y, int32_t base, int32_t top, int32_t bot, const uint16_t *b, int down)
+{
+    int32_t y0 = y < base ? y : base, y1 = y < base ? base : y, h = bot - top + 1, k;
+    if (h <= 0)
+        return;
+    for (k = 0; k < 4; k++) {                          /* band k: rows top + k h/4 .. (down: from the bottom) */
+        int32_t a = top + k * h / 4, z = top + (k + 1) * h / 4, s, e;
+        if (down)                                      /* (the fill strongest at the base's far end: up from below) */
+            a = bot - (k + 1) * h / 4 + 1, z = bot - k * h / 4 + 1;
+        s = a > y0 ? a : y0, e = z < y1 ? z : y1;
+        if (e > s)
+            cv_rect(x, s, 1, e - s, b[k]);
+    }
+}
 static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c, uint16_t under)
 {
     int32_t i, j;

@@ -1920,8 +1920,9 @@ static int screen_gray(void)
     uint16_t acc = ux.accent, rec = ux.rec, okc = ux.ok;
     if (ux.mono) {                                  /* GREY's two colours (secondary, primary) and the battery's green (1.8)
                                                      * are drawn gray for this check */
-        ux.accent = ux.rec = ux.ok = ux.text; ux.gen++;
+        ux.accent = ux.rec = ux.ok = ux.text; ux.gen++; ux_hues_off = 1;   /* (0.9.223: the tracks' colours too) */
         ui.force = 1; ui_draw();
+        ux_hues_off = 0;
     }
     for (i = 0; i < 240u * 240u; i++) {
         uint16_t c = swap16(host_screen[i]);
@@ -1938,7 +1939,9 @@ static int screen_neutral(void)
     uint32_t i;
     uint16_t acc = ux.accent, rec = ux.rec, okc = ux.ok;
     ux.accent = ux.rec = ux.ok = ux.text; ux.gen++;    /* (1.8: MONO's three colours, as GREY's, drawn white for this check) */
+    ux_hues_off = 1;
     ui.force = 1; ui_draw();
+    ux_hues_off = 0;
     for (i = 0; i < 240u * 240u; i++) {
         uint16_t c = swap16(host_screen[i]);
         int32_t d = (int32_t)((c >> 5) & 63u) - (int32_t)(c >> 11) * 2;

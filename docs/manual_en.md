@@ -1056,6 +1056,8 @@ closes.
 | MIDI | MIDI IN, T1–T4 CHANNEL, AUTO SELECT, SCREEN WAKE, LEARN CLEAR |
 | SYSTEM | USB SERIAL, RESTORE LAST, HELP, 2ND CORE (ON by default; OFF: one core), CLEAR ALL, CALIBRATION, INFO, ABOUT |
 
+Each track has its own colour (D1..D8 from red round to cyan, S1..S3 blue, violet, pink): the selected track's colour marks the track badge, the knob just turned, the cursor and the moving dots; the strip's tiles and HOME's sounding tiles show their own. On MONO (black and white) the palette's accent stays. The ENV pages (synth and drum) show a dot running along the envelope while the note sounds.
+
 **INFO** shows the firmware version (v0.9.<build number>: the number rises with every change), the USB link, the
 CPU load and AUDIO: how long the last audio block took to render and the longest so far (in µs, of 2902 per block). The browser emulator shows "EMU" there: its clock is simulated, it cannot measure the chip's render time.
 
