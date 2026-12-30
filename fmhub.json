@@ -1,9 +1,15 @@
 {
-  "what": "Dub techno and drum machine firmware: stabs, chord and metal voices, an eight-lane drum rack with its own machines and step locks, a chord generator, dub delay and three LFOs. Based on Felucca.",
+  "what": "Groovebox for the FM-1: an 8-track drum rack with 23 synthesized machines (kicks, snares, metal, industrial) and 3 synth voices (stabs, FM, 303 acid, metal, analog). Deep editing, an advanced step sequencer with its own length, divider and probability per track, parameter locks, ratchets, slides and accents, 3 LFOs and a mod matrix per sound, a chord generator, a bassline randomizer, dub delay and reverb.",
   "displayname": "Phreak",
   "author": "Phreak-o-Mat",
-  "kinds": ["synth", "drums", "chords"],
-  "devices": ["m-vave-fm-1"],
+  "kinds": [
+    "groovebox",
+    "drums",
+    "synth"
+  ],
+  "devices": [
+    "m-vave-fm-1"
+  ],
   "cheat": "https://github.com/Phreak-o-Mat/Phreak/blob/main/docs/cheatsheet_en.pdf",
   "image": "docs/card.png",
   "color": "#4A8DFF",
