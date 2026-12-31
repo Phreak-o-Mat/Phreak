@@ -53,7 +53,7 @@ Short on time? Read the [Quick start](quickstart_en.md) and keep the [cheat shee
 | **PH-3** engine | EDIT | Three oscillators: three notes, or stacked on one (unison, octave, fifth, ring, swarm) |
 | **KICK** engine | EDIT | A resonator kick with pitch envelope, saturation, a dynamics stage and a sidechain (DUCK) |
 | **Voice filter** | EDIT 3 / EDIT 4 of STAB, CMPLX and METAL | LP24, LP12, LP6, BP, HP with its own AD-R envelope |
-| **Three LFOs** | LFO | LFO 2 and LFO 3 next to LFO 1, each with sync, trigger, one-shot, fade and steps |
+| **Three LFOs** | LFO | LFO 2 and LFO 3 next to LFO 1, each with sync, trigger, one-shot, fade and steps; LFO 2 and 3 also as envelopes (MODE ENV) |
 | **Six-note chords** | SCL > CHORD | Chord keys with up to six notes (9ths, 11ths, 6/9, maj7#11) |
 | **CHORD 2: DTUNE** | SCL > CHORD 2 | Detunes the chord tones against each other |
 | **Turbo** | OCT− held + KNOB 1–4 | A knob's whole range in 16 detents |
@@ -651,9 +651,15 @@ Each LFO has three pages, LFO 1 a fourth:
 | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 |---|---|---|---|---|
 | LFO n | RATE | WAVE (SIN, TRI, SAW, SQR, S&H, SRND, EXP+, EXP−) | DEST | DEPTH ± |
-| LFO n B | SYNC (OFF or 4BAR … 1/32, dotted, triplets) | TRIG (NOTE, FREE, BAR) | MODE (LOOP, ONE) | PHS (start phase) |
+| LFO n B | SYNC (OFF or 4BAR … 1/32, dotted, triplets) | TRIG (NOTE, FREE, BAR) | MODE (LOOP, ONE; LFO 2 / 3 also ENV) | PHS (start phase) |
 | LFO n C | FADE (fade-in) | POL (BI, UNI) | STEP (OFF, 2 … 32: stepped) | – |
 | LFO 1 FIX | PIT ± | FLT ± | SHP ± | AMP |
+
+**MODE ENV (LFO 2 and LFO 3, Phreak 2):** the LFO becomes a second (third) envelope. Its pages turn into **ENV 2**
+(ATK, DEC, SUS, DEPTH) and **ENV 2 B** (DEST, MODE); LFO n C disappears. Each note-on of the track starts the attack
+from where the envelope is; it rises to full in ATK, falls towards SUS in DEC and, when no key is held, falls to 0 at
+DEC's pace. DEST and DEPTH send it like the LFO (CUTOFF, PITCH, RESO, …), the matrix takes it as LFO2 / LFO3. One
+envelope per track, as the LFOs, so it suits mono parts best. MODE back to LOOP: an LFO again, the values kept.
 
 **Modulation you can see (Phreak 2):** when an LFO (or the mod matrix, aftertouch; for CUTOFF also LFO 1 FLT and ENV
 FLT) moves a parameter, its knob card shows a thin line under the gauge: the range the modulation is sweeping. On the

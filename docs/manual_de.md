@@ -57,7 +57,7 @@ Display erscheinen.
 | **PH-3**-Engine | EDIT | Drei Oszillatoren: drei Töne, oder gestapelt auf einem (Unisono, Oktave, Quinte, Ring, Swarm) |
 | **KICK**-Engine | EDIT | Resonator-Kick mit Pitch-Hüllkurve, Sättigung, Dynamikstufe und Sidechain (DUCK) |
 | **Voice-Filter** | EDIT 3 / EDIT 4 bei STAB, CMPLX und METAL | LP24, LP12, LP6, BP, HP mit eigener AD-R-Hüllkurve |
-| **Drei LFOs** | LFO | LFO 2 und LFO 3 neben LFO 1, jeweils mit Sync, Trigger, One-Shot, Fade und Stufen |
+| **Drei LFOs** | LFO | LFO 2 und LFO 3 neben LFO 1, jeweils mit Sync, Trigger, One-Shot, Fade und Stufen; LFO 2 und 3 auch als Hüllkurven (MODE ENV) |
 | **Akkorde mit sechs Tönen** | SCL > CHORD | Chord Keys mit bis zu sechs Tönen (Nonen, Undezimen, 6/9, maj7#11) |
 | **CHORD 2: DTUNE** | SCL > CHORD 2 | Verstimmt die Akkordtöne gegeneinander |
 | **Turbo** | OCT− halten + KNOB 1–4 | Der ganze Regelweg in 16 Rasten |
@@ -665,9 +665,16 @@ Jeder LFO hat drei Seiten, LFO 1 eine vierte:
 | Seite | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 |---|---|---|---|---|
 | LFO n | RATE | WAVE (SIN, TRI, SAW, SQR, S&H, SRND, EXP+, EXP−) | DEST | DEPTH ± |
-| LFO n B | SYNC (OFF oder 4BAR … 1/32, punktiert, Triolen) | TRIG (NOTE, FREE, BAR) | MODE (LOOP, ONE) | PHS (Startphase) |
+| LFO n B | SYNC (OFF oder 4BAR … 1/32, punktiert, Triolen) | TRIG (NOTE, FREE, BAR) | MODE (LOOP, ONE; LFO 2 / 3 auch ENV) | PHS (Startphase) |
 | LFO n C | FADE (Einblenden) | POL (BI, UNI) | STEP (OFF, 2 … 32: gestuft) | – |
 | LFO 1 FIX | PIT ± | FLT ± | SHP ± | AMP |
+
+**MODE ENV (LFO 2 und LFO 3, Phreak 2):** Der LFO wird zur zweiten (dritten) Hüllkurve. Seine Seiten werden zu
+**ENV 2** (ATK, DEC, SUS, DEPTH) und **ENV 2 B** (DEST, MODE); LFO n C verschwindet. Jeder Anschlag der Spur startet
+die Attack-Phase dort, wo die Hüllkurve gerade steht; sie steigt in ATK auf voll, fällt in DEC Richtung SUS und fällt,
+wenn keine Taste mehr gehalten wird, im Tempo von DEC auf 0. DEST und DEPTH schicken sie wie beim LFO auf ein Ziel
+(CUTOFF, PITCH, RESO, …), die Matrix nimmt sie als LFO2 / LFO3. Eine Hüllkurve pro Spur wie bei den LFOs, am besten für
+monophone Parts. MODE zurück auf LOOP: wieder ein LFO, die Werte bleiben.
 
 **Modulation sichtbar (Phreak 2):** Bewegt ein LFO (oder die Mod-Matrix, Aftertouch, beim CUTOFF auch LFO 1 FLT und ENV FLT)
 einen Parameter, zeigt seine Reglerkarte unter dem Balken eine dünne Linie: den Bereich, den die Modulation gerade

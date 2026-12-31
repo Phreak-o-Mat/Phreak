@@ -135,12 +135,68 @@ static void lfo_x_draw(lfo_t *l, uint32_t n)
     x ^= x << 5;
     l->rnd = x;
 }
+/* (Phreak 2) LFO 2 / 3 in MODE ENV: an envelope, a value per track (as the LFOs). Each note-on of the track (its newest
+ * voice's age moves) starts the attack from where the level is; ATK (FADE's value) rises to full, DEC (RATE's) falls
+ * towards SUS (PHS's), and when no key of the track is held it falls to 0 at DEC's pace. The level in ph (Q15), the
+ * stage in rsv (0 idle, 1 attack, 2 decay / sustain, 3 release), the newest age seen in rnd. val: 0..1 (FADE: none)
+ * A block's steps: ENV_LIN's, as FADE's ramp (lfo_fade_step); the falls exponential with that as their time */
+static void lfo_env(track_t *t, uint32_t n, lfo_t *l)
+{
+    uint32_t i, age = 0, held = 0;
+    int32_t lv = (int32_t)l->ph, sus = LP(t, n, LK_PHASE) * 258, k;
+    for (i = 0; i < NVOICE; i++) {
+        const voice_t *v = &t->v[i];
+        if (v->active && v->stage != 4u) {
+            held |= v->gate;
+            age = v->age > age ? v->age : age;
+        }
+    }
+    if (age && age != l->rnd)                           /* a new note: the attack, from here */
+        l->rsv = 1;
+    l->rnd = age ? age : l->rnd;
+    if (!held && l->rsv && l->rsv < 3u)
+        l->rsv = 3;
+    switch (l->rsv) {
+    case 1:
+        k = LP(t, n, LK_FADE) & 127;
+        lv = k ? lv + (int32_t)(ENV_LIN[k] >> 9) + 1 : 32767;
+        if (lv >= 32767)
+            lv = 32767, l->rsv = 2;
+        break;
+    case 2:
+    case 3:
+        k = (int32_t)(ENV_LIN[LP(t, n, LK_RATE) & 127] >> 9) + 1;
+        {
+            int32_t to = l->rsv == 2u ? clamp(sus, 0, 32767) : 0, d = ((to - lv) * k) >> 15;
+            lv += d ? d : (to > lv ? 1 : to < lv ? -1 : 0);
+            if (l->rsv == 3u && lv <= 0)
+                lv = 0, l->rsv = 0;
+        }
+        break;
+    default:
+        lv = 0;
+        break;
+    }
+    l->ph = (uint32_t)lv;
+    l->val = lv;
+    l->fade = 32767;
+}
+
 /* LFO 2 and LFO 3, a block: the phase, a new S&H on a wrap (their own xorshift), MODE ONE's stop, the value, FADE */
 static void lfo_x_tick(track_t *t)
 {
     uint32_t n;
     for (n = 1; n < 3u; n++) {
         lfo_t *l = &t->lx[n - 1u];
+        if (LP(t, n, LK_MODE) == 2) {                   /* (Phreak 2) ENV */
+            lfo_env(t, n, l);
+            continue;
+        }
+        if (l->rsv) {                                   /* (back from ENV: an LFO from its start) */
+            l->rsv = 0;
+            l->ph = 0;
+            l->rnd = 0;
+        }
         if (l->done && !LP(t, n, LK_MODE))              /* ONE turned back to LOOP: it runs on from its end */
             l->done = 0;
         if (!l->done) {
@@ -201,7 +257,7 @@ static void lfo_retrig(track_t *t, uint32_t ev)
             go = tr == LT_BAR;
         else                                            /* PLAY: FREE + SYNC in time with the bars, BAR from the top */
             go = (tr == LT_FREE && LP(t, n, LK_SYNC)) || tr == LT_BAR;
-        if (!go)
+        if (!go || (n && LP(t, n, LK_MODE) == 2))      /* (Phreak 2: ENV starts itself, lfo_env) */
             continue;
         sh = LP(t, n, LK_WAVE) == 4 || LP(t, n, LK_WAVE) == 5;   /* (Phreak) S&H, SRND: a restart is a new cycle, a */
         if (n) {                                        /* new draw (a note faster than a cycle: else it never moves) */
@@ -224,7 +280,8 @@ static void lfo_retrig(track_t *t, uint32_t ev)
     }
     if (ev == LT_NOTE) {
         t->lfo_fade = 0;
-        t->lx[0].fade = t->lx[1].fade = 0;
+        t->lx[0].fade = LP(t, 1, LK_MODE) == 2 ? 32767 : 0;   /* (ENV: no FADE, its value is ATK) */
+        t->lx[1].fade = LP(t, 2, LK_MODE) == 2 ? 32767 : 0;
     }
 }
 

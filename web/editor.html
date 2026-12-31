@@ -1695,7 +1695,7 @@ function makeMockDevice(opt = {}) {
   /* Phreak: the LFOs' lists (params.c N_LWAVE N_LSYNC N_LTRIG N_LMODE N_LDEST N_LSTEP) */
   const LWAVE = ["SIN", "TRI", "SAW", "SQR", "S&H", "SRND", "EXP+", "EXP-"];
   const LSYNC = ["OFF", "4BAR", "2BAR", "1/1", "1/2", "1/4", "1/8", "8T", "1/16", "16T", "1/32", "8BAR", "16BAR", "1/4D", "1/8D", "1/16D", "4T"];
-  const LTRIG = ["NOTE", "FREE", "BAR"], LMODE = ["LOOP", "ONE"], LPOL = ["BI", "UNI"];
+  const LTRIG = ["NOTE", "FREE", "BAR"], LMODE = ["LOOP", "ONE"], LMODE23 = ["LOOP", "ONE", "ENV"], LPOL = ["BI", "UNI"];   /* LMODE23: LFO 2 / 3 (Phreak 2: ENV) */
   const LDEST = ["OFF", "PITCH", "CUTOFF", "RESO", "F.ENV", "F.DEC", "DRIVE", "A.DEC", "PAN", "LEVEL", "SPREAD", "DELAY", "REVERB",
                  "KNOB1", "KNOB2", "KNOB3", "KNOB4", "RATE1", "RATE2", "RATE3"];
   const LSTEP = ["OFF", "2", "3", "4", "6", "8", "12", "16", "24", "32"];
@@ -1848,7 +1848,7 @@ function makeMockDevice(opt = {}) {
   ];
   /* Phreak: DIGITAL's OP ENV places (61..80) hold the LFOs: LFO 1's DEST DEPTH STEP, LFO 2, LFO 3's first six (its rest before P_E0) */
   const LFOX = () => [D("RATE", F.LFOHZ, 0, 127, 60), E("WAVE", LWAVE, 0), D("PHS", F.INT, 0, 127, 0), D("FADE", F.TIME, 0, 127, 0),
-    E("SYNC", LSYNC, 0), E("TRIG", LTRIG, 0), E("POL", LPOL, 0), E("MODE", LMODE, 0), E("DEST", LDEST, 0), D("DEPTH", F.BIPCT, -64, 63, 0), E("STEP", LSTEP, 0)];
+    E("SYNC", LSYNC, 0), E("TRIG", LTRIG, 0), E("POL", LPOL, 0), E("MODE", LMODE23, 0), E("DEST", LDEST, 0), D("DEPTH", F.BIPCT, -64, 63, 0), E("STEP", LSTEP, 0)];
   TP.push(E("DEST", LDEST, 0), D("DEPTH", F.BIPCT, -64, 63, 0), E("STEP", LSTEP, 0), ...LFOX(), ...LFOX().slice(0, 6));
   TP.push(E("CHRD", ["OFF", "DIA3", "DIA7", "MAJ", "MIN", "DOM7", "MAJ7", "MIN7", "SUS4", "POW", "DIA9", "DIA11", "MIN9", "MIN11", "MAJ9", "DOM9", "6/9", "M7#11"], 0),   /* the chord keys 81, 82 */
     E("VOIC", ["CLOSE", "OPEN", "INV1", "INV2", "+OCT"], 0));

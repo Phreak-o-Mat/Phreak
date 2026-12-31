@@ -125,9 +125,59 @@ static uint32_t lfo_of_page(const page_t *pg)
 }
 /* LFO pages (Phreak: LFO n): two cycles of its wave as it plays (STEP, POL; MODE ONE: one, then held), PHS where a
  * retrigger starts it; a dot where it is now (on the page: redrawn as it moves) and "LFO n" with its DEST top left */
+/* (Phreak 2) LFO 2 / 3 in MODE ENV: its envelope, attack, decay to SUS, a hold, the fall (at DEC's pace); widths after
+ * the times (log, as the knobs); a dot where it is now; "ENV n" and its DEST top left */
+static void graph_lfo_env(const track_t *t, uint32_t n, uint16_t c)
+{
+    const lfo_t *l = &t->lx[n - 1u];
+    int32_t top = 26, bot = graph_ht - 14, h = bot - top, a = LP(t, n, LK_FADE), d = LP(t, n, LK_RATE);
+    int32_t sus = LP(t, n, LK_PHASE), wa = 6 + a * 50 / 127, wd = 8 + d * 60 / 127, ws = 40, wr = wd;
+    int32_t x0 = PANEL_X0 + 4, x1 = x0 + wa, x2 = x1 + wd, x3 = x2 + ws, x4 = x3 + wr, ys = bot - sus * h / 127, i, px = x0, py = bot;
+    uint16_t fb[4];
+    char b[16];
+    cv_fill_bands(fb);
+    cv_rect(PANEL_X0, bot, PANEL_W, 1, T_RAISE);
+    for (i = x0; i <= x4 && i < PANEL_X0 + PANEL_W; i++) {
+        int32_t y;
+        if (i <= x1)
+            y = bot - (i - x0) * h / (wa ? wa : 1);
+        else if (i <= x2) {                           /* exponential-ish: a square of the way */
+            int32_t u = (x2 - i) * 256 / wd;
+            y = ys + (top - ys) * u * u / 65536;
+        } else if (i <= x3)
+            y = ys;
+        else {
+            int32_t u = (x4 - i) * 256 / wr;
+            y = bot - (bot - ys) * u * u / 65536;
+        }
+        cv_fill_col(i, y, bot, top, bot, fb, 0);
+        if (i > x0)
+            cv_line_t(px, py, i, y, c, 2);
+        px = i, py = y;
+    }
+    {   /* now: the level, at its stage's place */
+        int32_t lv = (int32_t)l->ph, y = bot - lv * h / 32767, x;
+        if (l->rsv) {
+            x = l->rsv == 1u ? x0 + (lv * wa >> 15) : l->rsv == 2u ? (lv > sus * 258 + 300 ? x1 + wd / 2 : x2 + ws / 2) : x3 + wr / 2;
+            cv_rect(x, y + 4, 1, bot - y - 3 > 0 ? bot - y - 3 : 0, T_MID);
+            cv_rrect(x - 3, y - 3, 7, 7, 3, T_ACCENT, T_SURF);
+        }
+    }
+    str_cpy(b, n == 1u ? "ENV 2 " : "ENV 3 ", sizeof b);
+    {
+        uint32_t ds = (uint32_t)LP(t, n, LK_DEST);
+        str_cpy(b + str_len(b), ds < NELEM(N_LDEST) ? N_LDEST[ds] : "", 8);
+    }
+    cv_text(PANEL_X0, 4, &AF_S, b, T_MID);
+}
+
 static void graph_lfo(const track_t *t, uint16_t c)
 {
     uint32_t n = lfo_of_page(cur_page());
+    if (n && LP(t, n, LK_MODE) == 2) {
+        graph_lfo_env(t, n, c);
+        return;
+    }
     int32_t x, cy = graph_ht / 2, a = 38 * graph_ht / 100, py = cy, uni = LP(t, n, LK_POL) != 0, one = LP(t, n, LK_MODE) != 0;
     uint32_t ph0 = (uint32_t)LP(t, n, LK_PHASE) << 25, w = (uint32_t)LP(t, n, LK_WAVE), cyc = PANEL_W / 2u;
     uint32_t now = n ? t->lx[n - 1u].ph : t->lfo_ph;
@@ -1057,6 +1107,8 @@ static void page_title(char *ti)
                 k = n;
         }
     str_cpy(ti, pt ? pt : grid_on() && !detail_on() && !poly_on() ? "GRID" : pg->title, 12);
+    if (pg->graph == GR_LFO && lfo_of_page(pg) && t->p[LFO_ID[lfo_of_page(pg)][7]] == 2)   /* (Phreak 2) MODE ENV: */
+        ti[0] = 'E', ti[1] = 'N', ti[2] = 'V';                                            /* "ENV 2" */
     if (n > 1) {
         str_cpy(ti + str_len(ti), " ", 4);
         fmt_int(ti + str_len(ti), (int32_t)k);

@@ -603,6 +603,36 @@ int main(void)
         snprintf(w, sizeof w, "PH-3: presets, 300 random ones, chords of four, any VOICE: voices capped, %u silent, %u over, %u hang", silent, loud, hang);
         check_sn(w, ok && cap && !silent && !loud && !hang);
     }
+    {   /* LFO 2 / 3 MODE ENV (voice.c lfo_env): a note starts it, it rises to full in ATK, falls to SUS, holds while the key
+         * is held, falls to 0 after; a second note starts it again from where it is; back in LOOP an LFO again */
+        int32_t o[2 * CTL], top = 0, held, rel, again;
+        uint32_t b;
+        track_t *t = &trk[1];
+        fresh_sn();
+        song.sel = 1;
+        set_engine_of(t, ENGI_PH3);
+        apply_preset_to(t, 0);
+        for (b = 0; b < 8u; b++) mix_block(o, CTL);
+        t->p[P_L3MODE] = 2, t->p[P_L3FADE] = 30, t->p[P_L3RATE] = 50, t->p[P_L3PHASE] = 64;
+        t->p[P_L3DEST] = 2, t->p[P_L3DEPTH] = 40;
+        input_on(t, 48, 100);
+        for (b = 0; b < 300u; b++) {
+            mix_block(o, CTL);
+            top = (int32_t)t->lx[1].ph > top ? (int32_t)t->lx[1].ph : top;
+        }
+        held = (int32_t)t->lx[1].ph;                    /* SUS 64: 64 x 258 */
+        input_off(t, 48);
+        for (b = 0; b < 3000u; b++) mix_block(o, CTL);
+        rel = (int32_t)t->lx[1].ph;
+        input_on(t, 50, 100);
+        for (b = 0; b < 3u; b++) mix_block(o, CTL);
+        again = (int32_t)t->lx[1].ph;
+        input_off(t, 50);
+        t->p[P_L3MODE] = 0;
+        for (b = 0; b < 4u; b++) mix_block(o, CTL);
+        snprintf(w, sizeof w, "LFO 3 ENV: top %d, held %d (SUS 16512), after %d, again %d, LOOP: %d", top, held, rel, again, t->lx[1].rsv);
+        check_sn(w, top == 32767 && held > 16000 && held < 17100 && rel == 0 && again > 0 && again < 32767 && t->lx[1].rsv == 0);
+    }
     {   /* LINE (ui_tools.c): in the scale, step 1 plays, slides only into notes, the knobs, the next line, OCT- and the undo */
         static step_t was[NSTEP], a[NSTEP];
         track_t *t = &trk[1];

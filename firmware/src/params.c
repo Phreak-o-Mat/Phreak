@@ -13,6 +13,7 @@ static const uint8_t LSYNC_Q[6][2] = {{32, 1}, {64, 1}, {3, 2}, {3, 4}, {3, 8}, 
 static const char *const N_LTRIG[] = {"NOTE", "FREE", "BAR"};   /* Phreak: BAR, from PHS on each bar's first beat */
 /* Phreak: the LFOs' MODE, DEST (where its own DEPTH goes: mod.c lfo_dst), STEP (the cycle in STEP equal steps) */
 static const char *const N_LMODE[] = {"LOOP", "ONE"};
+static const char *const N_LMODE23[] = {"LOOP", "ONE", "ENV"};   /* (Phreak 2) LFO 2 / 3: ENV, an envelope (voice.c lfo_env) */
 static const char *const N_LDEST[] = {"OFF", "PITCH", "CUTOFF", "RESO", "F.ENV", "F.DEC", "DRIVE", "A.DEC", "PAN",
                                       "LEVEL", "SPREAD", "DELAY", "REVERB", "KNOB1", "KNOB2", "KNOB3", "KNOB4",
                                       "RATE1", "RATE2", "RATE3"};
@@ -203,7 +204,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_L##n##RATE] = PD("RATE", F_LFOHZ, 0, 127, 60), [P_L##n##WAVE] = PE("WAVE", N_LWAVE, 0), \
     [P_L##n##PHASE] = PD("PHS", F_INT, 0, 127, 0), [P_L##n##FADE] = PD("FADE", F_TIME, 0, 127, 0), \
     [P_L##n##SYNC] = PE("SYNC", N_LSYNC, 0), [P_L##n##TRIG] = PE("TRIG", N_LTRIG, 0), \
-    [P_L##n##POL] = PE("POL", N_LPOL, 0), [P_L##n##MODE] = PE("MODE", N_LMODE, 0), \
+    [P_L##n##POL] = PE("POL", N_LPOL, 0), [P_L##n##MODE] = PE("MODE", N_LMODE23, 0), \
     [P_L##n##DEST] = PE("DEST", N_LDEST, 0), [P_L##n##DEPTH] = PD("DEPTH", F_BIPCT, -64, 63, 0), \
     [P_L##n##STEP] = PE("STEP", N_LSTEP, 0)
     LFOX(2),
@@ -304,6 +305,17 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         const param_desc_t *d = e->desc && eng_has_edit(e, id - P_E0) ? e->desc(t, id - P_E0) : 0;   /* a mode-
                                                                        * dependent label / names */
         return d ? d : eng_edit(e, id - P_E0);
+    }
+    {   /* (Phreak 2) LFO 2 / 3 in MODE ENV: FADE RATE PHS are its ATK DEC SUS (the ranges as ever) */
+        static const param_desc_t LENV[3] = {{"ATK", F_TIME, 0, 127, 0, 0, 0}, {"DEC", F_TIME, 0, 127, 60, 0, 0},
+                                             {"SUS", F_PCT, 0, 127, 0, 0, 0}};
+        uint32_t n;
+        for (n = 1; n < 3u; n++)
+            if (t->p[LFO_ID[n][7]] == 2) {
+                if (id == LFO_ID[n][3]) return &LENV[0];
+                if (id == LFO_ID[n][0]) return &LENV[1];
+                if (id == LFO_ID[n][2]) return &LENV[2];
+            }
     }
     if (id >= P_IA && id <= P_IC)                     /* the INSERT's values as its TYPE names them */
         return ins_desc(t->p[P_ITYPE], id - P_IA);
@@ -638,6 +650,18 @@ static int16_t cg_set[NTRK][CG_N];   /* each track's (cgen.c cgen_defaults at po
 static uint32_t page_id(const page_t *pg, uint32_t slot)
 {
     uint32_t id = pg->id[slot & 3u];
+    if (pg->graph == GR_LFO && pg->scope == SC_TRACK) {   /* (Phreak 2) LFO 2 / 3 in MODE ENV: ATK DEC SUS DEPTH, then */
+        uint32_t n;                                   /* DEST and MODE (the C page hidden: ui.c page_visible) */
+        for (n = 1; n < 3u; n++)
+            if (TSEL->p[LFO_ID[n][7]] == 2) {
+                if (pg->id[0] == LFO_ID[n][0]) {
+                    static const uint8_t K[4] = {3, 0, 2, 9};
+                    return LFO_ID[n][K[slot & 3u]];
+                }
+                if (pg->id[2] == LFO_ID[n][7])
+                    return (slot & 3u) == 0u ? LFO_ID[n][8] : (slot & 3u) == 2u ? LFO_ID[n][7] : 0xFFu;
+            }
+    }
 #if FELUCCA_STAB
     static const uint8_t VFP[8] = {P_E15, P_E8, P_E9, P_E11, P_E10, P_E12, P_E13, P_E14};
     if (pg->scope == SC_ENGINE && pg->graph == GR_NONE && id >= P_E8 && id <= P_E15 &&

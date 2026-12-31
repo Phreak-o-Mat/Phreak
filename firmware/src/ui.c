@@ -456,6 +456,8 @@ static int page_visible(uint32_t i)
         return 0;
     }
 #endif
+    if (PAGES[i].graph == GR_LFO && (PAGES[i].id[0] == P_L2FADE || PAGES[i].id[0] == P_L3FADE))   /* (Phreak 2) LFO n C: */
+        return TSEL->p[PAGES[i].id[0] == P_L2FADE ? P_L2MODE : P_L3MODE] != 2;   /* not in MODE ENV (its values gone) */
     if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_LN0 && PAGES[i].id[0] <= P_LN7)
         return TSEL->eng_req % NENGINES == ENGI_DRUM ||
                (FELUCCA_STAB && (TSEL->eng_req % NENGINES == ENGI_TDRUM || TSEL->eng_req % NENGINES == ENGI_RACK));
