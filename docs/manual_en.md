@@ -50,6 +50,7 @@ Short on time? Read the [Quick start](quickstart_en.md) and keep the [cheat shee
 | **METAL** engine | EDIT | Bells, gongs and rails: FM at a crooked ratio and ring modulation, long decays |
 | **ACID** engine and **LINE** | EDIT, SEQ TOOLS | An acid bass of one voice with accent and slide; E4 throws bass lines in the track's key |
 | **PH-20** engine | EDIT | A mono synth after the classic two-filter layout: two oscillators, high-pass and low-pass in a row with singing peaks |
+| **PH-3** engine | EDIT | Three oscillators: three notes, or stacked on one (unison, octave, fifth, ring, swarm) |
 | **KICK** engine | EDIT | A resonator kick with pitch envelope, saturation, a dynamics stage and a sidechain (DUCK) |
 | **Voice filter** | EDIT 3 / EDIT 4 of STAB, CMPLX and METAL | LP24, LP12, LP6, BP, HP with its own AD-R envelope |
 | **Three LFOs** | LFO | LFO 2 and LFO 3 next to LFO 1, each with sync, trigger, one-shot, fade and steps |
@@ -247,6 +248,7 @@ the levels of T1–T4):
 | **METAL** | RATIO | FM | RING | CUTOFF |
 | **ACID** | CUTOFF | RESO | ENV | DECAY |
 | **PH-20** | LP | PEAK | DRIVE | HP |
+| **PH-3** | CUTOFF | PEAK | EG INT | DETUNE |
 | TDRUM | BD DEC | BD ATK | CH DEC | OH DEC |
 | **KICK** | FREQ | DEPTH | RESO | PUNCH |
 
@@ -301,7 +303,7 @@ TUNE (master tuning ±50 cents) is in MENU > AUDIO.
 - **SAVE > PRESETS** (SAVE tapped twice): the browser. KNOB 1 the sound, KNOB 2 the engine, KNOB 3 marks a favourite,
   KNOB 4 the list (ALL, FAV, BASS, LEAD, PAD, PLUCK, KEYS, DRUM, FX, OTHER).
 - **EDIT held** (the EDIT layer): the white keys pick an engine, in the PRESETS order: F3 RACK, G3 STAB, A3 CMPLX,
-  B3 METAL, C4 ACID, D4 PH-20, E4 ANALOG, F4 LOFI, G4 KICK, A4 TDRUM, B4 DRUM, C5 NOISE, then D5 INIT, E5 CLEAN INIT (Phreak no longer offers FM6 and PHASE;
+  B3 METAL, C4 ACID, D4 PH-20, E4 PH-3, F4 ANALOG, G4 LOFI, A4 KICK, B4 TDRUM, C5 DRUM, D5 NOISE, then E5 INIT, F5 CLEAN INIT (Phreak no longer offers FM6 and PHASE;
   old projects still play them). KNOB 1 ENG, KNOB 2
   the sound number, KNOB 3 FAV. On a DRUM / TDRUM track the black keys mute the kit's lanes.
 
@@ -327,6 +329,7 @@ A sound change keeps the track's steps. **SAVE held** undoes it (a kit too, with
 | METAL | COLD DUB, ANVIL, RAIL STAB, GLASS, GONG PAD, PIPE PLUCK, TUBE BASS, SCRAP |
 | ACID | ACID LINE, ACID DUB, SQUELCH, RUBBER, DEEP SUB, DIRTY ACID, SCREAM, HOLLOW |
 | PH-20 | FLAT BASS, RUBBER, FUZZ, WAH, KNARZ, NASAL, SCREAM, SUB GROWL |
+| PH-3 | KEYS POLY, UNISON LEAD, OCTAVE BASS, FIFTH STAB, RING BELL, POLY RING, HOOVER, ZAP |
 | KICK | BOOM, PUNCH, SUB, CLUB, DRIVE, TECHNO, RUMBLE, DUB |
 | TDRUM | TECHNO, HARD, DUB, TIGHT |
 
@@ -512,6 +515,31 @@ rubbery, dirty basses.
   an accent (velocity over 110) opens it further. The high-pass stays where it is set.
 - A **bend into each note**: ENV DEST PIT, or an LFO in ONE mode on PITCH.
 - PH-20 always has one voice: POLY and UNISON on VOICE play as LEG.
+
+### PH-3 – three oscillators, POLY or stacked **Phreak 2**
+
+After the small three-voice keys synths: three oscillators play three notes, or stack on one note. One envelope (the
+track's ENV) bends the pitch and opens the filter.
+
+| Page | Knob | Parameter | What it does |
+|---|---|---|---|
+| VOICE | 1 | MODE | POLY (three notes), UNISON, OCTAVE, FIFTH, UNI RNG, POLY RNG, SWARM |
+| | 2 | DETUNE | the stack's spread (up to ±30 cents; SWARM ±40) |
+| | 3 | PORTA | glide, up to 1 s |
+| | 4 | DRIFT | each oscillator wanders a little, slowly |
+| OSC | 1 | WAVE | SAW, SQR or TRI |
+| | 2 | PW | the square's width, 50 % … 10 % |
+| | 3 | SUB | a square an octave down |
+| | 4 | EG INT | the envelope on the pitch, ±2 octaves |
+| FILTER | 1 | CUTOFF | low-pass, 12 dB |
+| | 2 | PEAK | resonance |
+| | 3 | EG INT | the envelope on the cutoff, either way |
+| | 4 | DRIVE | how hard the oscillators hit the filter |
+
+- POLY and POLY RNG play up to three notes, each with its own filter; POLY RNG multiplies each with a square a fifth
+  above. The stacks (UNISON, OCTAVE, FIFTH, UNI RNG, SWARM) play one note on three oscillators into one filter, as LEG.
+- SWARM is the hoover: three saws wide apart, one an octave down; with CHO and PORTA (the HOOVER preset).
+- The LFOs (on PITCH or CUTOFF), ENV DEST and the matrix work as on every engine; for the delay, DLY.
 
 ### The voice filter (STAB, CMPLX) **Phreak**
 
@@ -978,7 +1006,7 @@ Any key sets the root; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
 
 ### EDIT held
 
-F3 RACK · G3 STAB · A3 CMPLX · B3 METAL · C4 ACID · D4 PH-20 · E4 ANALOG · F4 LOFI · G4 KICK · A4 TDRUM · B4 DRUM · C5 NOISE · D5 INIT · E5 CLEAN INIT;
+F3 RACK · G3 STAB · A3 CMPLX · B3 METAL · C4 ACID · D4 PH-20 · E4 PH-3 · F4 ANALOG · G4 LOFI · A4 KICK · B4 TDRUM · C5 DRUM · D5 NOISE · E5 INIT · F5 CLEAN INIT;
 KNOB 1 ENG, KNOB 2 sound number, KNOB 3 FAV. D1–D8 load RACK only; RACK, TDRUM and DRUM do not load on S1–S3.
 Black keys (a drum track): lane mutes.
 
@@ -1129,7 +1157,7 @@ CPU load and AUDIO: how long the last audio block took to render and the longest
 ## 22. Credits and licence
 
 Phreak © 2026 Phreak-o-Mat, based on Felucca © 2026 Leo Kuroshita, Hügelton Instruments. Free software under
-GPL-3.0-only; Phreak's engines (STAB, CMPLX, METAL, KICK, RACK, the voice filter) are MIT, ACID and PH-20 are GPL-3.0-or-later. Full credits in
+GPL-3.0-only; Phreak's engines (STAB, CMPLX, METAL, KICK, RACK, the voice filter) are MIT, ACID, PH-20 and PH-3 are GPL-3.0-or-later. Full credits in
 [CREDITS.md](../CREDITS.md) and [LICENSING.md](../LICENSING.md), on the device in MENU > SYSTEM > ABOUT.
 
 Phreak is an independent project, not made, endorsed or supported by Hügelton Instruments or M-VAVE. M-VAVE and FM-1

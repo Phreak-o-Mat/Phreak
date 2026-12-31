@@ -225,6 +225,7 @@ static const uint8_t MIDI_CC_ENG[NENGINES] = {
                                                        * the voice filter: vfilt.c, E8 E9) */
     0x64, 0x00, 0x9A, 0x23,                           /* KICK CHAR RESO, RACK -, METAL, ACID CUTOFF RESO (Phreak) */
     0xF0,                                             /* PH-20 LP (its PEAK, E15, past the nibble: CC 16..31 has it) */
+    0x9A,                                             /* PH-3 CUTOFF PEAK */
 };
 
 /* Phreak's CC map (MIDI_CC.md): the standard map above, and more on the same terms: on the track's channel EDIT 1..16

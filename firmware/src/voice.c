@@ -267,8 +267,8 @@ static uint32_t trk_nvoice(const track_t *t)
 static uint32_t trk_vmode(const track_t *t)
 {
 #if FELUCCA_STAB
-    if (t->engine == ENGI_ACID || t->engine == ENGI_PH20)   /* (Phreak 2) one voice: LEGATO (a SLIDE ties), MONO if set */
-        return t->p[P_VOICE] == V_MONO ? V_MONO : V_LEGATO;
+    if (t->engine == ENGI_ACID || t->engine == ENGI_PH20 || (t->engine == ENGI_PH3 && ph3_stacked(t->p)))
+        return t->p[P_VOICE] == V_MONO ? V_MONO : V_LEGATO;   /* (Phreak 2) one voice: LEGATO (a SLIDE ties), MONO if set */
 #endif
     return ENGINES[t->engine]->oneshot ? V_POLY : (uint32_t)t->p[P_VOICE];
 }
@@ -519,7 +519,7 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
  * engine's voice cap, spread by DETUNE over the same width) */
 static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int glide)
 {
-    uint32_t mode = (uint32_t)t->p[P_VOICE], nv = mode == V_UNISON ? trk_nvoice(t) : 1u, i;
+    uint32_t mode = trk_vmode(t), nv = mode == V_UNISON ? trk_nvoice(t) : 1u, i;   /* (trk_vmode: PH-3's stacks one voice) */
     for (i = 0; i < nv; i++) {
         voice_t *v = &t->v[i];
         int32_t k = 2 * (int32_t)i - (int32_t)(nv - 1u);   /* -7 .. 7 */

@@ -561,6 +561,48 @@ int main(void)
         snprintf(w, sizeof w, "PH-20: presets, 300 random ones, chords and any VOICE: one voice, %u silent, %u over, %u hang", silent, loud, hang);
         check_sn(w, ok && one && !silent && !loud && !hang);
     }
+    {   /* PH-3 (eng_ph3.c): every preset, then its 12 knobs at random, chords of three, any VOICE: sounds, stays bounded,
+         * three voices at most in POLY / POLY RING, one in the stacks, ends */
+        int32_t o[2 * CTL], pk;
+        uint32_t b, silent = 0, hang = 0, loud = 0, cap = 1, j;
+        fresh_sn();
+        song.sel = 1;
+        song.master_q12 = MASTER_FULL;
+        ok = eng_allowed(ENGI_PH3);
+        srand(3);
+        for (j = 0; j < ENG_PH3.npresets + 300u; j++) {
+            uint32_t nn = j < ENG_PH3.npresets ? 48u : 24u + (uint32_t)rand() % 60u, act = 0, mx;
+            set_engine_of(&trk[1], ENGI_PH3);
+            apply_preset_to(&trk[1], j % ENG_PH3.npresets);
+            if (j >= ENG_PH3.npresets) {
+                for (i = 0; i < 12u; i++) {
+                    const param_desc_t *d = &ENG_PH3.edit[i];
+                    trk[1].p[P_E0 + i] = (int16_t)(d->min + rand() % (d->max - d->min + 1));
+                }
+                if (trk[1].p[P_E8] < 30) trk[1].p[P_E8] = 30;   /* (a closed filter over a high note: silent as it should) */
+                trk[1].p[P_VOICE] = (int16_t)(rand() & 3);
+            }
+            mx = ph3_stacked(trk[1].p) ? 1u : 3u;
+            trk[1].p[P_DLY] = trk[1].p[P_REV] = trk[1].p[P_CHOR] = trk[1].p[P_DIST] = 0;
+            for (b = 0; b < 4u; b++) mix_block(o, CTL);
+            input_on(&trk[1], nn, 127);
+            input_on(&trk[1], nn + 4u, 100);
+            input_on(&trk[1], nn + 7u, 90);
+            input_on(&trk[1], nn + 11u, 90);
+            for (b = 0, pk = 0; b < 400u; b++) {
+                if (b == 200u) input_off(&trk[1], nn), input_off(&trk[1], nn + 4u), input_off(&trk[1], nn + 7u), input_off(&trk[1], nn + 11u);
+                memset(o, 0, sizeof o); mix_block(o, CTL);
+                for (i = 0; i < 2u * CTL; i++) pk = abs(o[i]) > pk ? abs(o[i]) : pk;
+                for (i = 0, act = 0; i < NVOICE; i++) act += trk[1].v[i].active && trk[1].v[i].stage != 4u;
+                cap &= act <= mx;
+            }
+            silent += pk < 300; loud += pk > 32767;
+            for (b = 0; b < 4000u; b++) mix_block(o, CTL);
+            for (i = 0; i < NVOICE; i++) hang += trk[1].v[i].active;
+        }
+        snprintf(w, sizeof w, "PH-3: presets, 300 random ones, chords of four, any VOICE: voices capped, %u silent, %u over, %u hang", silent, loud, hang);
+        check_sn(w, ok && cap && !silent && !loud && !hang);
+    }
     {   /* LINE (ui_tools.c): in the scale, step 1 plays, slides only into notes, the knobs, the next line, OCT- and the undo */
         static step_t was[NSTEP], a[NSTEP];
         track_t *t = &trk[1];

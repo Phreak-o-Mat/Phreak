@@ -19,7 +19,7 @@ FUNCS = ["analog_render", "phase_render", "phase_render_f", "lofi_render",
          "dv_metal_run", "dv_kick_run", "dv_snare_run", "dv_clap_run", "dv_hat_run", "dv_tom_run",   # drum_voice.c
          "dv_rim_run", "dv_bell_run", "dv_cym_run", "dv_out", "dv_metal_mix",
          "slicer_track",
-         "stab_render", "cmplx_render", "metal_render", "acid_render", "ph20_render",                   # STAB, CMPLX (eng_stab.c, eng_cmplx.c); TDRUM is drum_render
+         "stab_render", "cmplx_render", "metal_render", "acid_render", "ph20_render", "ph3_render",                   # STAB, CMPLX (eng_stab.c, eng_cmplx.c); TDRUM is drum_render
          "kick_render_e", "kick_comp",                      # KICK (eng_kick.c): its voice (Phreak: kick_render_e, RACK's KICK lanes too), its part's dynamics
          "rack_render", "rack_voice", "rack_post", "k2_render",   # Phreak: RACK (eng_rack.c): a lane (rack_render: straight or
                                                             # through rack_post's FILTER / PAN / sends), its voice (the drums' dv_*_run apart), KICK2
@@ -40,7 +40,8 @@ FUNCS = ["analog_render", "phase_render", "phase_render_f", "lofi_render",
          "rev_room", "rev_plate", "rev_hall", "rev_side_mix",   # the reverb bus (fx.c): REVERB TYPE ROOM / PLATE (SHIMR, ROOM2) / HALL (and its stereo)
          "track_insert", "ins_drive", "ins_swept"]          # the per-track INSERT (fx.c, 1.5), while a TYPE plays
 # absent from some builds: skipped then; present, checked against these
-OPTIONAL = {"uac_tap48": 642,           # (absent from a FELUCCA_UAC_48K=0 or FELUCCA_UAC=0 build; 507 until felucca-bsp
+OPTIONAL = {"ph3_render": 1000,         # (Phreak 2: a guess until the first chip build's value goes into target_budget.txt)
+            "uac_tap48": 642,           # (absent from a FELUCCA_UAC_48K=0 or FELUCCA_UAC=0 build; 507 until felucca-bsp
                                         # 14610bd (#16) put each multiply-accumulate out of line, a call a tap)
             "mix_part": 2677}           # (Phreak 7b/7c: LFO 2 / 3 a part, STAB's part filter: was 1754; Phreak 2: RACK's
                                         # lanes' PAN and sends, a second loop: was 2127)

@@ -107,6 +107,11 @@ static int gp_filter_of(const track_t *t, uint32_t *type, int32_t *cut, int32_t 
         *cut = t->p[VF_CUT], *reso = t->p[VF_RESO], *env = t->p[VF_ENVAMT];
         return 1;
     }
+    if (t->eng_req % NENGINES == ENGI_PH3) {             /* (Phreak 2) PH-3: a low-pass, CUTOFF PEAK EG INT on E8..E10 */
+        *type = 2u;
+        *cut = t->p[P_E8], *reso = t->p[P_E9], *env = t->p[P_E10];
+        return 1;
+    }
     if (t->eng_req % NENGINES == 0u) {                   /* ANALOG: TYPE LP / BP / HP, CUT RES on E4 E5 */
         static const uint8_t AT[3] = {2, 4, 5};
         *type = AT[clamp(t->p[P_FTYPE], 0, 2)];
@@ -203,6 +208,8 @@ static uint32_t gp_cut_id(const track_t *t)
         return VF_CUT;
     if (t->eng_req % NENGINES == ENGI_PH20)              /* (its LOWPASS: the one the modulation moves) */
         return P_E14;
+    if (t->eng_req % NENGINES == ENGI_PH3)
+        return P_E8;
     return t->eng_req % NENGINES == 0u ? P_E4 : P_COUNT;
 }
 /* (0.9.216) parameter id of track t as the modulation plays it now (mod.c mod_show_*): *v the value, 1 when the
@@ -633,6 +640,68 @@ static void graph_ph20(const track_t *t, uint32_t pi, uint16_t c)
         cv_text(PANEL_X0, 4, &AF_S, "INTO THE FILTERS", T_MID);
 }
 
+
+/* (Phreak 2) PH-3's VOICE and OSC pages (eng_ph3.c). VOICE: the three oscillators as three lines at their pitch against
+ * the played note (a stack), or three voices side by side (POLY); OSC: two cycles of the wave with SUB in it, and how far
+ * EG INT bends the pitch at the envelope's top */
+static void graph_ph3(const track_t *t, uint32_t pi, uint16_t c)
+{
+    static const char *const MD[7] = {"POLY", "UNISON", "OCTAVE", "FIFTH", "UNI RING", "POLY RING", "SWARM"};
+    static const int8_t OFS[7][3] = {{0, 0, 0}, {0, 0, 0}, {0, -12, 12}, {0, 7, -12}, {0, 0, 0}, {0, 0, 0}, {0, -12, 0}};
+    const int16_t *p = t->p;
+    uint32_t mode = (uint32_t)p[P_E0] % 7u, k;
+    int32_t top = 26, bot = 104, mid = (top + bot) / 2, i, px = 0, py = 0;
+    char b[24];
+    uint16_t fb[4];
+    if (pi == 0u) {
+        cv_text(PANEL_X0, 4, &AF_S, MD[mode], c);
+        if (mode == 0u || mode == 5u) {                   /* three voices, a note each */
+            for (k = 0; k < 3u; k++) {
+                int32_t x = PANEL_X0 + 6 + (int32_t)k * (PANEL_W - 12) / 3;
+                cv_rrect(x, 40, (PANEL_W - 12) / 3 - 8, 50, 4, T_RAISE, T_SURF);
+                cv_text(x + 6, 46, &AF_S, k == 0u ? "VOICE 1" : k == 1u ? "VOICE 2" : "VOICE 3", T_MID);
+                cv_rect(x + 6, 74, (PANEL_W - 12) / 3 - 20, 3, c);
+                if (mode == 5u)
+                    cv_text(x + 6, 80, &AF_S, "x 5TH", T_DIM);
+            }
+            cv_text_r(228, 4, &AF_S, "3 NOTES", T_TEXT, T_SURF);
+            return;
+        }
+        for (i = -24; i <= 24; i += 12)                   /* octaves */
+            cv_rect(PANEL_X0, mid - i * (bot - top) / 52, PANEL_W, 1, i ? T_GRID : T_LINE);
+        for (k = 0; k < 3u; k++) {
+            int32_t o = OFS[mode][k], y;
+            y = mid - o * (bot - top) / 52;
+            if (mode == 1u || mode == 4u || mode == 6u)   /* apart by DETUNE (drawn larger) */
+                y += (int32_t)(k == 1u ? -1 : k == 2u ? 1 : 0) * (2 + p[P_E1] / 16);
+            cv_rrect(PANEL_X0 + 20 + (int32_t)k * 60, y - 2, 52, 5, 2, k ? ux_mix_rgb(c, T_SURF, 30) : c, T_SURF);
+        }
+        cv_text(PANEL_X0, 108, &AF_S, "-2 OCT", T_DIM);
+        cv_text_r(228, 108, &AF_S, "+2 OCT", T_DIM, T_SURF);
+        cv_text_r(228, 4, &AF_S, "ONE NOTE", T_TEXT, T_SURF);
+        return;
+    }
+    cv_rect(PANEL_X0, mid, PANEL_W, 1, T_LINE);
+    cv_fill_bands(fb);
+    for (i = 0; i < PANEL_W; i++) {                       /* two cycles, SUB an octave down under them */
+        uint32_t ph = (uint32_t)i * (0xFFFFFFFFu / (uint32_t)PANEL_W) * 2u, pw = 0x80000000u - (uint32_t)p[P_E5] * 13527440u;
+        uint32_t w = (uint32_t)p[P_E4] % 3u;
+        int32_t v = w == 0u ? (int32_t)(ph >> 16) - 32768 : w == 1u ? (ph < pw ? 30000 : -30000) : osc_tri(ph), y;
+        v = (v * 3) >> 2;
+        v += (i < PANEL_W / 2 ? 10000 : -10000) * p[P_E6] / 127;   /* SUB: one cycle across the two */
+        y = mid - clamp(v, -32767, 32767) * ((bot - top) / 2 - 2) / 32767;
+        cv_fill_col(PANEL_X0 + i, y, mid, top, bot, fb, y > mid);
+        if (i)
+            cv_line_t(px, py, PANEL_X0 + i, y, c, 2);
+        px = PANEL_X0 + i, py = y;
+    }
+    cv_text(PANEL_X0, 4, &AF_S, (uint32_t)p[P_E4] % 3u == 0u ? "SAW" : (uint32_t)p[P_E4] % 3u == 1u ? "SQR" : "TRI", c);
+    str_cpy(b, "EG INT ", sizeof b);
+    fmt_int(b + str_len(b), p[P_E7] * 24 / 64);
+    str_cpy(b + str_len(b), " ST", 4);
+    cv_text_r(228, 4, &AF_S, b, T_TEXT, T_SURF);
+}
+
 /* which picture a page without one of its own gets */
 static int gp_page_is(const page_t *pg, const char *t0) { return str_eq(pg->title, t0); }
 static void graph_phreak(const page_t *pg, const track_t *t, uint16_t c)
@@ -649,6 +718,10 @@ static void graph_phreak(const page_t *pg, const track_t *t, uint16_t c)
             graph_chorus(c);
         else
             graph_sound(t, c);
+        return;
+    }
+    if (ti && t->eng_req == ENGI_PH3 && pg->id[0] < P_E8) {
+        graph_ph3(t, (uint32_t)(pg->id[0] - P_E0) / 4u, c);
         return;
     }
     if (ti && t->eng_req == ENGI_PH20) {

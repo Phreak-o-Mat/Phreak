@@ -1155,6 +1155,7 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, 0, 162, 67, 0, 0, 0, 0, 0, 0, 
                                              280,             /* (Phreak 2) METAL: a little under STAB */
                                              480,             /* (Phreak 2) ACID: its one voice, at twice the rate (host: 1.6 x a STAB voice) */
                                              300,             /* (Phreak 2) PH-20: its one voice, two filters at the sample rate */
+                                             160,             /* (Phreak 2) PH-3: a voice (a stack: three oscillators, one filter) */
 #endif
 };
 #endif

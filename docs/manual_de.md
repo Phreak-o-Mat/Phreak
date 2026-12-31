@@ -54,6 +54,7 @@ Display erscheinen.
 | **METAL**-Engine | EDIT | Glocken, Gongs, Schienen: FM mit krummem Verhältnis und Ringmodulation, lange Ausklänge |
 | **ACID**-Engine und **LINE** | EDIT, SEQ TOOLS | Einstimmiger Acid-Bass mit Akzent und Slide; E4 würfelt Basslinien in der Tonart der Spur |
 | **PH-20**-Engine | EDIT | Monosynth nach dem klassischen Zwei-Filter-Aufbau: zwei Oszillatoren, Hochpass und Tiefpass hintereinander mit singender Resonanz |
+| **PH-3**-Engine | EDIT | Drei Oszillatoren: drei Töne, oder gestapelt auf einem (Unisono, Oktave, Quinte, Ring, Swarm) |
 | **KICK**-Engine | EDIT | Resonator-Kick mit Pitch-Hüllkurve, Sättigung, Dynamikstufe und Sidechain (DUCK) |
 | **Voice-Filter** | EDIT 3 / EDIT 4 bei STAB, CMPLX und METAL | LP24, LP12, LP6, BP, HP mit eigener AD-R-Hüllkurve |
 | **Drei LFOs** | LFO | LFO 2 und LFO 3 neben LFO 1, jeweils mit Sync, Trigger, One-Shot, Fade und Stufen |
@@ -255,6 +256,7 @@ LEVELS die Lautstärken von T1–T4):
 | **METAL** | RATIO | FM | RING | CUTOFF |
 | **ACID** | CUTOFF | RESO | ENV | DECAY |
 | **PH-20** | LP | PEAK | DRIVE | HP |
+| **PH-3** | CUTOFF | PEAK | EG INT | DETUNE |
 | TDRUM | BD DEC | BD ATK | CH DEC | OH DEC |
 | **KICK** | FREQ | DEPTH | RESO | PUNCH |
 
@@ -308,7 +310,7 @@ TUNE (Gesamtstimmung ±50 Cent) liegt in MENU > AUDIO.
 - **SAVE > PRESETS** (SAVE zweimal tippen): der Browser. KNOB 1 der Sound, KNOB 2 die Engine, KNOB 3 markiert einen
   Favoriten, KNOB 4 die Liste (ALL, FAV, BASS, LEAD, PAD, PLUCK, KEYS, DRUM, FX, OTHER).
 - **EDIT halten** (der EDIT-Layer): Die weißen Tasten wählen eine Engine, in der Reihenfolge von PRESETS: F3 RACK,
-  G3 STAB, A3 CMPLX, B3 METAL, C4 ACID, D4 PH-20, E4 ANALOG, F4 LOFI, G4 KICK, A4 TDRUM, B4 DRUM, C5 NOISE, dann D5 INIT, E5 CLEAN INIT. FM6 und PHASE
+  G3 STAB, A3 CMPLX, B3 METAL, C4 ACID, D4 PH-20, E4 PH-3, F4 ANALOG, G4 LOFI, A4 KICK, B4 TDRUM, C5 DRUM, D5 NOISE, dann E5 INIT, F5 CLEAN INIT. FM6 und PHASE
   gibt es in Phreak nicht mehr zur Auswahl (alte Projekte spielen sie noch).
   KNOB 1 ENG, KNOB 2 die Sound-Nummer, KNOB 3 FAV. Auf einer DRUM-/TDRUM-Spur schalten die schwarzen Tasten die Lanes des Kits
   stumm.
@@ -336,6 +338,7 @@ Ein Soundwechsel behält die Steps der Spur. **SAVE halten** macht ihn rückgän
 | METAL | COLD DUB, ANVIL, RAIL STAB, GLASS, GONG PAD, PIPE PLUCK, TUBE BASS, SCRAP |
 | ACID | ACID LINE, ACID DUB, SQUELCH, RUBBER, DEEP SUB, DIRTY ACID, SCREAM, HOLLOW |
 | PH-20 | FLAT BASS, RUBBER, FUZZ, WAH, KNARZ, NASAL, SCREAM, SUB GROWL |
+| PH-3 | KEYS POLY, UNISON LEAD, OCTAVE BASS, FIFTH STAB, RING BELL, POLY RING, HOOVER, ZAP |
 | KICK | BOOM, PUNCH, SUB, CLUB, DRIVE, TECHNO, RUMBLE, DUB |
 | TDRUM | TECHNO, HARD, DUB, TIGHT |
 
@@ -523,6 +526,32 @@ schwingt und knarzt. Gemacht für gummiartige, dreckige Bässe.
   ihn wabbeln, ein Akzent (Velocity über 110) öffnet ihn weiter. Der Hochpass bleibt, wo er eingestellt ist.
 - **Einknicken der Tonhöhe** bei jedem Ton: ENV DEST PIT, oder ein LFO im Modus ONE auf PITCH.
 - PH-20 hat immer eine Stimme: POLY und UNISON auf VOICE spielen wie LEG.
+
+### PH-3 – drei Oszillatoren, POLY oder gestapelt **Phreak 2**
+
+Nach dem Vorbild der kleinen dreistimmigen Keys-Synths: Drei Oszillatoren spielen drei Töne oder liegen gestapelt auf
+einem. Eine Hüllkurve (die ENV der Spur) biegt die Tonhöhe und öffnet den Filter.
+
+| Seite | Regler | Parameter | Wirkung |
+|---|---|---|---|
+| VOICE | 1 | MODE | POLY (drei Töne), UNISON, OCTAVE, FIFTH, UNI RNG, POLY RNG, SWARM |
+| | 2 | DETUNE | wie weit der Stapel auseinanderliegt (bis ±30 Cent; SWARM ±40) |
+| | 3 | PORTA | Gleiten, bis 1 s |
+| | 4 | DRIFT | jeder Oszillator wandert langsam ein wenig |
+| OSC | 1 | WAVE | SAW, SQR oder TRI |
+| | 2 | PW | Pulsbreite des Rechtecks, 50 % … 10 % |
+| | 3 | SUB | ein Rechteck eine Oktave tiefer |
+| | 4 | EG INT | die Hüllkurve auf die Tonhöhe, ±2 Oktaven |
+| FILTER | 1 | CUTOFF | Tiefpass, 12 dB |
+| | 2 | PEAK | Resonanz |
+| | 3 | EG INT | die Hüllkurve auf den Cutoff, in beide Richtungen |
+| | 4 | DRIVE | wie hart die Oszillatoren den Filter anfahren |
+
+- POLY und POLY RNG spielen bis zu drei Töne, jeder mit eigenem Filter; POLY RNG multipliziert jeden mit einem Rechteck
+  eine Quinte höher. Die Stapel (UNISON, OCTAVE, FIFTH, UNI RNG, SWARM) spielen einen Ton auf drei Oszillatoren in einen
+  Filter, wie LEG.
+- SWARM ist der Hoover: drei weit verstimmte Sägezähne, einer eine Oktave tiefer; mit CHO und PORTA (Preset HOOVER).
+- LFOs (auf PITCH oder CUTOFF), ENV DEST und die Matrix wirken wie bei jeder Engine; fürs Delay DLY.
 
 ### Das Voice-Filter (STAB, CMPLX) **Phreak**
 
@@ -1001,7 +1030,7 @@ Jede Taste setzt den Grundton; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
 
 ### EDIT halten
 
-F3 RACK · G3 STAB · A3 CMPLX · B3 METAL · C4 ACID · D4 PH-20 · E4 ANALOG · F4 LOFI · G4 KICK · A4 TDRUM · B4 DRUM · C5 NOISE · D5 INIT · E5 CLEAN INIT;
+F3 RACK · G3 STAB · A3 CMPLX · B3 METAL · C4 ACID · D4 PH-20 · E4 PH-3 · F4 ANALOG · G4 LOFI · A4 KICK · B4 TDRUM · C5 DRUM · D5 NOISE · E5 INIT · F5 CLEAN INIT;
 KNOB 1 ENG, KNOB 2 Sound-Nummer, KNOB 3 FAV. D1–D8 laden nur RACK; RACK, TDRUM und DRUM laden nicht auf S1–S3.
 Schwarze Tasten (auf einer Drum-Spur): Lane-Mutes.
 
