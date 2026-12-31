@@ -118,11 +118,12 @@ static struct {
 
 static inline uint16_t ux_gray(uint32_t x5) { return (uint16_t)((x5 << 11) | (x5 << 6) | x5); }
 /* a + (b - a) * pct / 100 per channel, rounded; GREY on the red channel, so it stays gray */
+static int ux_is_gray(uint16_t c) { return (c >> 11) == (c & 31u) && ((c >> 5) & 63u) >> 1 == (c >> 11); }
 static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
 {
     static const uint8_t SH[3] = {11, 5, 0}, MK[3] = {31, 63, 31};
     uint32_t out = 0, k;
-    if (ux.mono) {
+    if (ux.mono && ux_is_gray(a) && ux_is_gray(b)) {   /* (0.9.223: a colour on GREY, a track's, mixes by channel) */
         int32_t x = a >> 11, d = ((b >> 11) - x) * pct;
         return ux_gray((uint32_t)(x + (d + (d >= 0 ? 50 : -50)) / 100));
     }
@@ -135,12 +136,7 @@ static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
 /* (0.9.223) ux_mix by channel on every palette, GREY too: a mix that keeps the ACCENT's colour (a sounding tile) */
 static uint16_t ux_mix_rgb(uint16_t a, uint16_t b, int32_t pct)
 {
-    int mono = ux.mono;
-    uint16_t c;
-    ux.mono = 0;
-    c = ux_mix(a, b, pct);
-    ux.mono = (uint8_t)mono;
-    return c;
+    return ux_mix(a, b, pct);                    /* (ux_mix keeps a colour on GREY; two grays stay gray) */
 }
 static uint32_t ux_luma(uint16_t c)        /* 0..255 */
 {
@@ -435,7 +431,7 @@ static const uint16_t *ramp(uint16_t fg, uint16_t bg)
     for (a = 0; a < 16u; a++) {
         uint32_t out = 0;
         int32_t w = cv[a];
-        if (ux.mono) {
+        if (ux.mono && ux_is_gray(fg) && ux_is_gray(bg)) {   /* (0.9.223: text on a track's colour keeps it) */
             int32_t x = bg >> 11;
             out = ux_gray((uint32_t)(x + ((((fg >> 11) - x) * w + 128) >> 8)));
         } else {

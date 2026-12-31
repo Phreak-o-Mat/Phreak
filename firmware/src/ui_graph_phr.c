@@ -362,23 +362,23 @@ static void graph_home_vt(uint16_t c)
         if (mu)
             cv_frame(x, y, w, h, T_REC);
         else if (!lit)
-            cv_rect(x + 2, y + h - 4, w - 4, 2, vt_hue(v));   /* (0.9.223) its colour: a line along the bottom */
+            cv_rect(x + 3, y + h - 2, w - 22, 2, vt_hue(v));  /* (0.9.223) its colour: a line along the bottom, clear of the D label */
         vt_label(v, lb);
         if (v < NLANE) {
             cv_text_on(x + 5, y + 3, &AF_M, vt_abbr(v), ink, f);
-            cv_text_r(x + w - 4, y + 17, &AF_S, mu ? "MUTE" : lb, mu ? T_REC : sel ? T_INK : T_DIM, f);
+            cv_text_r(x + w - 4, y + 17, &AF_S, mu ? "MUTE" : lb, mu ? T_REC : sel ? T_INK : lit ? ux_mix_rgb(f, 0xFFFFu, 55) : T_DIM, f);
         } else {
             const track_t *t = &trk[v - NLANE + 1u];
             str_cpy(b, lb, sizeof b);
             str_cpy(b + 2, " ", 2);
             str_cpy(b + 3, ENGINES[t->eng_req % NENGINES]->name, sizeof b - 3);
-            cv_text_on(x + 5, y + 3, &AF_S, b, sel ? T_INK : T_MID, f);
+            cv_text_on(x + 5, y + 3, &AF_S, b, sel ? T_INK : lit ? ux_mix_rgb(f, 0xFFFFu, 60) : T_MID, f);
             sound_name(t, b);
             cv_text_fit(x + 5, y + 17, &AF_S, b, ink, f, w - 10);
             if (mu)
                 cv_text_r(x + w - 4, y + h - 13, &AF_S, "MUTE", T_REC, f);
             else if (cg_set[(v - NLANE + 1u) % NTRK][CG_ON])
-                cv_text_r(x + w - 4, y + h - 13, &AF_S, "CHD", sel ? T_INK : T_ACCENT, f);
+                cv_text_r(x + w - 4, y + h - 13, &AF_S, "CHD", sel ? T_INK : lit ? ux_mix_rgb(f, 0xFFFFu, 70) : vt_hue(v), f);
         }
         if (((snd >> v) & 1u) && !lit && !mu)                    /* sounding (muted: none): a dot */
             cv_rrect(x + 6, y + h - 7, 4, 4, 2, sel ? T_INK : T_ACCENT, f);
