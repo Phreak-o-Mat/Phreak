@@ -518,6 +518,49 @@ int main(void)
         snprintf(w, sizeof w, "ACID: presets, 300 random ones, chords and any VOICE: one voice, %u silent, %u over, %u hang", silent, loud, hang);
         check_sn(w, ok && one && !silent && !loud && !hang);
     }
+    {   /* PH-20 (eng_ph20.c): every preset, then all 16 knobs at random over the keyboard and velocities: sounds, stays
+         * bounded, one voice, ends; PEAK 127 on both (the filters oscillating): still bounded */
+        int32_t o[2 * CTL], pk;
+        uint32_t b, silent = 0, hang = 0, loud = 0, one = 1, j;
+        fresh_sn();
+        song.sel = 1;
+        song.master_q12 = MASTER_FULL;
+        ok = eng_allowed(ENGI_PH20);
+        srand(20);
+        for (j = 0; j < ENG_PH20.npresets + 300u; j++) {
+            uint32_t nn = j < ENG_PH20.npresets ? 33u : 16u + (uint32_t)rand() % 60u, act = 0;
+            set_engine_of(&trk[1], ENGI_PH20);
+            apply_preset_to(&trk[1], j % ENG_PH20.npresets);
+            ok &= trk[1].p[P_VOICE] == V_LEGATO;
+            if (j >= ENG_PH20.npresets) {
+                for (i = 0; i < 16u; i++) {
+                    const param_desc_t *d = &ENG_PH20.edit[i];
+                    trk[1].p[P_E0 + i] = (int16_t)(d->min + rand() % (d->max - d->min + 1));
+                }
+                if (j % 7u == 0) trk[1].p[P_E13] = trk[1].p[P_E15] = 127;
+                if (trk[1].p[P_E8] + trk[1].p[P_E9] + trk[1].p[P_E10] < 40) trk[1].p[P_E8] = 100;   /* (all levels down: silent) */
+                if (trk[1].p[P_E14] < 30) trk[1].p[P_E14] = 30;    /* (a high note under a closed filter: silent as it should) */
+                if (trk[1].p[P_E12] > trk[1].p[P_E14] - 20) trk[1].p[P_E12] = (int16_t)(trk[1].p[P_E14] - 20);   /* (HP over LP: no band left) */
+                trk[1].p[P_VOICE] = (int16_t)(rand() & 3);
+            }
+            trk[1].p[P_DLY] = trk[1].p[P_REV] = trk[1].p[P_CHOR] = trk[1].p[P_DIST] = 0;
+            for (b = 0; b < 4u; b++) mix_block(o, CTL);
+            input_on(&trk[1], nn, 127);
+            input_on(&trk[1], nn + 3u, 90);
+            for (b = 0, pk = 0; b < 400u; b++) {
+                if (b == 200u) input_off(&trk[1], nn), input_off(&trk[1], nn + 3u);
+                memset(o, 0, sizeof o); mix_block(o, CTL);
+                for (i = 0; i < 2u * CTL; i++) pk = abs(o[i]) > pk ? abs(o[i]) : pk;
+                for (i = 0, act = 0; i < NVOICE; i++) act += trk[1].v[i].active;
+                one &= act < 2u;
+            }
+            silent += pk < 300; loud += pk > 32767;
+            for (b = 0; b < 4000u; b++) mix_block(o, CTL);
+            for (i = 0; i < NVOICE; i++) hang += trk[1].v[i].active;
+        }
+        snprintf(w, sizeof w, "PH-20: presets, 300 random ones, chords and any VOICE: one voice, %u silent, %u over, %u hang", silent, loud, hang);
+        check_sn(w, ok && one && !silent && !loud && !hang);
+    }
     {   /* LINE (ui_tools.c): in the scale, step 1 plays, slides only into notes, the knobs, the next line, OCT- and the undo */
         static step_t was[NSTEP], a[NSTEP];
         track_t *t = &trk[1];

@@ -1154,6 +1154,7 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, 0, 162, 67, 0, 0, 0, 0, 0, 0, 
                                                                * ballpark; the device measures: part_tk) */
                                              280,             /* (Phreak 2) METAL: a little under STAB */
                                              480,             /* (Phreak 2) ACID: its one voice, at twice the rate (host: 1.6 x a STAB voice) */
+                                             300,             /* (Phreak 2) PH-20: its one voice, two filters at the sample rate */
 #endif
 };
 #endif

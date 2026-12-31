@@ -56,7 +56,7 @@ Black keys 1–8 play and select D1–D8, 9–11 jump to S1–S3. On SEQ they pi
 | GLO | **Black 1–11 mute D1–D8, S1–S3** · F3 solo all drums, G3 A3 B3 solo S1 S2 S3 · C4 unmute all · D4 MIDI LEARN · E4 FILL · F4 TAP | Levels drums, S1, S2, S3 |
 | FX | Performance effects (below); black 1–4 mute drums, S1, S2, S3 while held | FILTER, CRUSH, THROW, DEPTH |
 | SCL | Any key = root | ROOT, SCL, CHRD, VOIC |
-| EDIT | On S1–S3: G3 STAB · A3 CMPLX · B3 METAL · C4 ACID · D4 ANALOG · E4 LOFI · F4 KICK · B4 NOISE · C5 INIT · D5 CLEAN | ENG, No., FAV |
+| EDIT | On S1–S3: G3 STAB · A3 CMPLX · B3 METAL · C4 ACID · D4 PH-20 · E4 ANALOG · F4 LOFI · G4 KICK · C5 NOISE · D5 INIT · E5 CLEAN | ENG, No., FAV |
 | SEQ | Tools (below) | LEN, DIV, SWING, GATE |
 | REC | F3 CLEAR · G3 CLICK · A3 COUNT-IN · B3 CLICK LEVEL | CLICK, COUNT-IN, LEVEL |
 | LFO | – | Momentary changes · OCT+ keeps |
@@ -99,6 +99,7 @@ GEN · RATE · DENS · DJVU / SPRD · BIAS · LEN · ROOT / OCT · SEQ · VLEAD 
 | CMPLX | INDEX | WAVE | FOLD | RING |
 | METAL | RATIO | FM | RING | CUTOFF |
 | ACID | CUTOFF | RESO | ENV | DECAY |
+| PH-20 | LP | PEAK | DRIVE | HP |
 | KICK | FREQ | DEPTH | RESO | PUNCH |
 
 Filter of STAB, CMPLX, METAL: EDIT 3 TYPE CUTOFF RESO DRIVE · EDIT 4 ENV ATK DEC REL

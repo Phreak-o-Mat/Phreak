@@ -53,6 +53,7 @@ Display erscheinen.
 | **CMPLX**-Engine | EDIT | Roher Komplex-Oszillator (drei Oszillatoren, Fold, Ring) mit optionalem Filter |
 | **METAL**-Engine | EDIT | Glocken, Gongs, Schienen: FM mit krummem Verhältnis und Ringmodulation, lange Ausklänge |
 | **ACID**-Engine und **LINE** | EDIT, SEQ TOOLS | Einstimmiger Acid-Bass mit Akzent und Slide; E4 würfelt Basslinien in der Tonart der Spur |
+| **PH-20**-Engine | EDIT | Monosynth nach dem klassischen Zwei-Filter-Aufbau: zwei Oszillatoren, Hochpass und Tiefpass hintereinander mit singender Resonanz |
 | **KICK**-Engine | EDIT | Resonator-Kick mit Pitch-Hüllkurve, Sättigung, Dynamikstufe und Sidechain (DUCK) |
 | **Voice-Filter** | EDIT 3 / EDIT 4 bei STAB, CMPLX und METAL | LP24, LP12, LP6, BP, HP mit eigener AD-R-Hüllkurve |
 | **Drei LFOs** | LFO | LFO 2 und LFO 3 neben LFO 1, jeweils mit Sync, Trigger, One-Shot, Fade und Stufen |
@@ -253,6 +254,7 @@ LEVELS die Lautstärken von T1–T4):
 | **CMPLX** | INDEX | WAVE | FOLD | RING |
 | **METAL** | RATIO | FM | RING | CUTOFF |
 | **ACID** | CUTOFF | RESO | ENV | DECAY |
+| **PH-20** | LP | PEAK | DRIVE | HP |
 | TDRUM | BD DEC | BD ATK | CH DEC | OH DEC |
 | **KICK** | FREQ | DEPTH | RESO | PUNCH |
 
@@ -306,7 +308,7 @@ TUNE (Gesamtstimmung ±50 Cent) liegt in MENU > AUDIO.
 - **SAVE > PRESETS** (SAVE zweimal tippen): der Browser. KNOB 1 der Sound, KNOB 2 die Engine, KNOB 3 markiert einen
   Favoriten, KNOB 4 die Liste (ALL, FAV, BASS, LEAD, PAD, PLUCK, KEYS, DRUM, FX, OTHER).
 - **EDIT halten** (der EDIT-Layer): Die weißen Tasten wählen eine Engine, in der Reihenfolge von PRESETS: F3 RACK,
-  G3 STAB, A3 CMPLX, B3 METAL, C4 ACID, D4 ANALOG, E4 LOFI, F4 KICK, G4 TDRUM, A4 DRUM, B4 NOISE, dann C5 INIT, D5 CLEAN INIT. FM6 und PHASE
+  G3 STAB, A3 CMPLX, B3 METAL, C4 ACID, D4 PH-20, E4 ANALOG, F4 LOFI, G4 KICK, A4 TDRUM, B4 DRUM, C5 NOISE, dann D5 INIT, E5 CLEAN INIT. FM6 und PHASE
   gibt es in Phreak nicht mehr zur Auswahl (alte Projekte spielen sie noch).
   KNOB 1 ENG, KNOB 2 die Sound-Nummer, KNOB 3 FAV. Auf einer DRUM-/TDRUM-Spur schalten die schwarzen Tasten die Lanes des Kits
   stumm.
@@ -333,6 +335,7 @@ Ein Soundwechsel behält die Steps der Spur. **SAVE halten** macht ihn rückgän
 | CMPLX | RAW FM, SQR BASS, WEST FOLD, CHEBY, RING BELL, DETUNE |
 | METAL | COLD DUB, ANVIL, RAIL STAB, GLASS, GONG PAD, PIPE PLUCK, TUBE BASS, SCRAP |
 | ACID | ACID LINE, ACID DUB, SQUELCH, RUBBER, DEEP SUB, DIRTY ACID, SCREAM, HOLLOW |
+| PH-20 | FLAT BASS, RUBBER, FUZZ, WAH, KNARZ, NASAL, SCREAM, SUB GROWL |
 | KICK | BOOM, PUNCH, SUB, CLUB, DRIVE, TECHNO, RUMBLE, DUB |
 | TDRUM | TECHNO, HARD, DUB, TIGHT |
 
@@ -490,6 +493,36 @@ Ein einstimmiger Bass-Synth für S1–S3: ein Oszillator durch ein Dioden-Ladder
   Hüllkurve nicht neu startet. Beim Spielen auf den Tasten oder über MIDI zählt eine Velocity über 100 als Akzent.
 - ACID hat immer eine Stimme: POLY und UNISON auf VOICE spielen wie LEG.
 - Richtig dreckig wird es mit **DIST** auf der FX-Seite, dubbig mit DLY.
+
+### PH-20 – zwei Oszillatoren, zwei Filter **Phreak 2**
+
+Ein Monosynth für S1–S3 nach dem Aufbau eines Halbmodularen der späten 70er: zwei Oszillatoren und Rauschen in einen Mixer,
+dann Hochpass und Tiefpass hintereinander, je 12 dB, mit einer Resonanz (PEAK), die singt und ganz aufgedreht selbst
+schwingt und knarzt. Gemacht für gummiartige, dreckige Bässe.
+
+| Seite | Regler | Parameter | Wirkung |
+|---|---|---|---|
+| OSC 1 | 1 | WAVE | TRI, SAW, PLS oder NOISE |
+| | 2 | PW | Pulsbreite (PLS), 50 % … 5 % |
+| | 3 | SCALE | 32', 16', 8' oder 4' |
+| | 4 | TUNE | ±50 Cent: verstimmt OSC 1 gegen OSC 2 |
+| OSC 2 | 1 | WAVE | SAW, SQR, PLS (schmal) oder RING (OSC 1 mal OSC 2) |
+| | 2 | PITCH | −12 … +12 Halbtöne |
+| | 3 | SCALE | 16', 8', 4' oder 2' (PITCH −12 mit SQR: ein Sub-Oszillator) |
+| | 4 | PORTA | Gleiten von Ton zu Ton, bis 1,5 s |
+| MIXER | 1 | VCO 1 | sein Pegel |
+| | 2 | VCO 2 | sein Pegel |
+| | 3 | NOISE | weißes Rauschen |
+| | 4 | DRIVE | wie hart sie den Tiefpass anfahren; die Pegel fahren ihn auch an |
+| FILTER | 1 | HP | Cutoff des Hochpasses |
+| | 2 | PEAK | seine Resonanz |
+| | 3 | LP | Cutoff des Tiefpasses |
+| | 4 | PEAK | seine Resonanz; ganz oben schwingt er selbst |
+
+- Die Lautstärke macht die **ENV** der Spur. **ENV DEST FLT** bewegt den Tiefpass mit der Hüllkurve, ein LFO auf CUTOFF lässt
+  ihn wabbeln, ein Akzent (Velocity über 110) öffnet ihn weiter. Der Hochpass bleibt, wo er eingestellt ist.
+- **Einknicken der Tonhöhe** bei jedem Ton: ENV DEST PIT, oder ein LFO im Modus ONE auf PITCH.
+- PH-20 hat immer eine Stimme: POLY und UNISON auf VOICE spielen wie LEG.
 
 ### Das Voice-Filter (STAB, CMPLX) **Phreak**
 
@@ -968,7 +1001,7 @@ Jede Taste setzt den Grundton; KNOB 1–4 ROOT, SCL, CHRD, VOIC.
 
 ### EDIT halten
 
-F3 RACK · G3 STAB · A3 CMPLX · B3 METAL · C4 ACID · D4 ANALOG · E4 LOFI · F4 KICK · G4 TDRUM · A4 DRUM · B4 NOISE · C5 INIT · D5 CLEAN INIT;
+F3 RACK · G3 STAB · A3 CMPLX · B3 METAL · C4 ACID · D4 PH-20 · E4 ANALOG · F4 LOFI · G4 KICK · A4 TDRUM · B4 DRUM · C5 NOISE · D5 INIT · E5 CLEAN INIT;
 KNOB 1 ENG, KNOB 2 Sound-Nummer, KNOB 3 FAV. D1–D8 laden nur RACK; RACK, TDRUM und DRUM laden nicht auf S1–S3.
 Schwarze Tasten (auf einer Drum-Spur): Lane-Mutes.
 

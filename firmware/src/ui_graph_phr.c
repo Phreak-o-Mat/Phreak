@@ -201,6 +201,8 @@ static uint32_t gp_cut_id(const track_t *t)
         return P_COUNT;
     if (e->edit[15].names == N_VF_TYPE)
         return VF_CUT;
+    if (t->eng_req % NENGINES == ENGI_PH20)              /* (its LOWPASS: the one the modulation moves) */
+        return P_E14;
     return t->eng_req % NENGINES == 0u ? P_E4 : P_COUNT;
 }
 /* (0.9.216) parameter id of track t as the modulation plays it now (mod.c mod_show_*): *v the value, 1 when the
@@ -528,6 +530,109 @@ static void graph_chorus(uint16_t c)
     cv_text(PANEL_X0, 4, &AF_S, "CHORUS", T_MID);
 }
 
+
+/* (Phreak 2) PH-20's pages (eng_ph20.c). OSC 1 / OSC 2: the oscillator's wave, two cycles (OSC 2's at its SCALE and
+ * PITCH against OSC 1's); MIXER: what goes into the filters, the levels and DRIVE in it; FILTER: the high-pass and the
+ * low-pass as one band, the pass filled, the low-pass where the modulation has it now (the set one dim) */
+static int32_t ph20_wave(uint32_t w, uint32_t ph, uint32_t pw)   /* one sample of a wave at phase ph, +-32767 */
+{
+    int32_t s = (int32_t)(ph >> 16) - 32768;
+    switch (w) {
+    case 0:  return osc_tri(ph);
+    case 1:  return s;
+    case 2:  return ph < pw ? 30000 : -30000;
+    default: return 0;
+    }
+}
+static void graph_ph20(const track_t *t, uint32_t pi, uint16_t c)
+{
+    static const int8_t SC1[4] = {-24, -12, 0, 12}, SC2[4] = {-12, 0, 12, 24};
+    static const char *const T1[] = {"TRI", "SAW", "PLS", "NOISE"}, *const T2[] = {"SAW", "SQR", "PLS", "RING"};
+    const int16_t *p = t->p;
+    int32_t top = 26, bot = 104, mid = (top + bot) / 2, amp = (bot - top) / 2 - 2, i, px = 0, py = 0;
+    uint32_t w1 = (uint32_t)p[P_E0] & 3u, w2 = (uint32_t)p[P_E4] & 3u, pw = 0x80000000u - (uint32_t)p[P_E1] * 15218388u;
+    int32_t semi = SC2[p[P_E6] & 3] - SC1[p[P_E2] & 3] + clamp(p[P_E5], -12, 12);
+    uint32_t r2, seed = 0x2545F491u;
+    char b[24];
+    uint16_t fb[4];
+    {   /* OSC 2's rate against OSC 1's: 2^(semi / 12), Q16 */
+        int32_t o = semi >= 0 ? semi / 12 : -((-semi + 11) / 12), st = semi - o * 12;
+        static const uint16_t ST[12] = {32768, 34716, 36781, 38968, 41285, 43740, 46341, 49097, 52016, 55109, 58386, 61858};
+        r2 = (uint32_t)ST[st] << 1;
+        r2 = o >= 0 ? r2 << o : r2 >> -o;
+    }
+    if (pi == 3u) {                                       /* FILTER */
+        int32_t z = 24 + 86 * 18 / 54, live, hc = p[P_E12], lc = p[P_E14], pass;
+        for (i = 1; i < 10; i++)
+            cv_rect(PANEL_X0 + i * PANEL_W / 10, 24, 1, 86, T_GRID);
+        if (!mod_live(t, P_E14, &live))
+            live = lc;
+        live = clamp(live, 0, 127);
+        cv_fill_bands(fb);
+        for (pass = live != lc ? 0 : 1; pass < 2; pass++) {
+            int32_t l = pass ? live : lc;
+            for (i = 0; i < PANEL_W; i++) {
+                int32_t oh = (i - hc * PANEL_W / 127) * 640 / PANEL_W, ol = (i - l * PANEL_W / 127) * 640 / PANEL_W;
+                int32_t db = gp_resp(5, oh, p[P_E13]) + gp_resp(2, ol, p[P_E15]), yy = clamp(z - db * 86 / (54 * 16), 24, 110);
+                if (pass)
+                    cv_fill_col(PANEL_X0 + i, yy, 110, 24, 110, fb, 0);
+                if (i)
+                    cv_line_t(px, py, PANEL_X0 + i, yy, pass ? c : T_DIM, pass ? 2 : 1);
+                px = PANEL_X0 + i, py = yy;
+            }
+        }
+        cv_rect(PANEL_X0, z, PANEL_W, 1, T_LINE);
+        cv_text(PANEL_X0, 4, &AF_S, "HP > LP", c);
+        str_cpy(b, "HP ", sizeof b);
+        fmt_int(b + str_len(b), hc);
+        str_cpy(b + str_len(b), "  LP ", 6);
+        fmt_int(b + str_len(b), lc);
+        cv_text_r(228, 4, &AF_S, b, T_TEXT, T_SURF);
+        cv_text(PANEL_X0, 108, &AF_S, "20", T_DIM);
+        cv_text_r(228, 108, &AF_S, "20K", T_DIM, T_SURF);
+        return;
+    }
+    cv_rect(PANEL_X0, mid, PANEL_W, 1, T_LINE);
+    cv_fill_bands(fb);
+    for (i = 0; i < PANEL_W; i++) {                       /* two cycles of OSC 1 across */
+        uint32_t ph1 = (uint32_t)i * (0xFFFFFFFFu / (uint32_t)PANEL_W) * 2u;
+        uint32_t ph2 = (uint32_t)(((uint64_t)ph1 * r2) >> 16);
+        int32_t a = ph20_wave(w1, ph1, pw), v, y;
+        if (w1 == 3u) {
+            seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5;
+            a = (int32_t)(seed >> 16) - 32768;
+        }
+        int32_t bq = w2 == 3u ? (ph2 < 0x80000000u ? a : -a) : ph20_wave(w2 == 0u ? 1u : 2u, ph2, w2 == 1u ? 0x80000000u : 0x20000000u);
+        if (pi == 0u)
+            v = a;
+        else if (pi == 1u)
+            v = bq;
+        else {                                            /* MIXER: the levels, NOISE, DRIVE (a tanh) */
+            int32_t nz;
+            seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5;
+            nz = (int32_t)(seed >> 16) - 32768;
+            v = (a * p[P_E8] + bq * p[P_E9] + nz * p[P_E10] * 200 / 256) >> 7;
+            v = vf_tanh(clamp(v, -150000, 150000) * (16 + p[P_E11] * 112 / 127) >> 5);
+        }
+        y = mid - clamp(v, -32767, 32767) * amp / 32767;
+        cv_fill_col(PANEL_X0 + i, y, mid, top, bot, fb, y > mid);
+        if (i)
+            cv_line_t(px, py, PANEL_X0 + i, y, c, 2);
+        px = PANEL_X0 + i, py = y;
+    }
+    if (pi == 0u) {
+        cv_text(PANEL_X0, 4, &AF_S, "VCO 1", T_MID);
+        cv_text_r(228, 4, &AF_S, T1[w1], c, T_SURF);
+    } else if (pi == 1u) {
+        cv_text(PANEL_X0, 4, &AF_S, "VCO 2", T_MID);
+        str_cpy(b, T2[w2], sizeof b);
+        str_cpy(b + str_len(b), semi >= 0 ? "  +" : "  ", 4);
+        fmt_int(b + str_len(b), semi);
+        cv_text_r(228, 4, &AF_S, b, c, T_SURF);
+    } else
+        cv_text(PANEL_X0, 4, &AF_S, "INTO THE FILTERS", T_MID);
+}
+
 /* which picture a page without one of its own gets */
 static int gp_page_is(const page_t *pg, const char *t0) { return str_eq(pg->title, t0); }
 static void graph_phreak(const page_t *pg, const track_t *t, uint16_t c)
@@ -544,6 +649,10 @@ static void graph_phreak(const page_t *pg, const track_t *t, uint16_t c)
             graph_chorus(c);
         else
             graph_sound(t, c);
+        return;
+    }
+    if (ti && t->eng_req == ENGI_PH20) {
+        graph_ph20(t, (uint32_t)(pg->id[0] - P_E0) / 4u % 4u, c);
         return;
     }
     if ((ti && str_eq(ti, "FILTER")) || gp_page_is(pg, "FILTER")) {
