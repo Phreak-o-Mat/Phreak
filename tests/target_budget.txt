@@ -26,6 +26,7 @@ stab_render 119
 cmplx_render 213
 metal_render 140
 acid_render 1386
+ph20_render 804
 kick_render_e 193
 rack_voice 373
 rack_render 39

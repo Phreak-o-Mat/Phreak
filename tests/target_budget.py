@@ -40,9 +40,7 @@ FUNCS = ["analog_render", "phase_render", "phase_render_f", "lofi_render",
          "rev_room", "rev_plate", "rev_hall", "rev_side_mix",   # the reverb bus (fx.c): REVERB TYPE ROOM / PLATE (SHIMR, ROOM2) / HALL (and its stereo)
          "track_insert", "ins_drive", "ins_swept"]          # the per-track INSERT (fx.c, 1.5), while a TYPE plays
 # absent from some builds: skipped then; present, checked against these
-OPTIONAL = {"ph20_render": 1400,        # (Phreak 2, 0.9.225: a guess until the first chip build's value goes into
-                                        # target_budget.txt; its line printed then)
-            "uac_tap48": 642,           # (absent from a FELUCCA_UAC_48K=0 or FELUCCA_UAC=0 build; 507 until felucca-bsp
+OPTIONAL = {"uac_tap48": 642,           # (absent from a FELUCCA_UAC_48K=0 or FELUCCA_UAC=0 build; 507 until felucca-bsp
                                         # 14610bd (#16) put each multiply-accumulate out of line, a call a tap)
             "mix_part": 2677}           # (Phreak 7b/7c: LFO 2 / 3 a part, STAB's part filter: was 1754; Phreak 2: RACK's
                                         # lanes' PAN and sends, a second loop: was 2127)
